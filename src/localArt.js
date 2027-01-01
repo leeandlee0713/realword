@@ -7,6 +7,89 @@ import rosterArt from '../data/roster.webp'
 const regular='"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",Arial,sans-serif'
 const serif='"Batang","AppleMyungjo","Noto Serif KR",serif'
 const sans='Arial,"Malgun Gothic","Apple SD Gothic Neo",sans-serif'
+// Faces that sign shops cut their lettering in. They are used where the
+// textures are baked; a device without them falls back to the plain stack.
+const head='"HYHeadLine-Medium","HY헤드라인M",'+regular
+const block='"HYGothic-Extra","HY견고딕",'+regular
+const soft='"HYGraphic-Medium","HY그래픽M","Gulim",'+regular
+const calli='"HYGungSo-Bold","HY궁서B","Gungsuh",'+serif
+const grot='"Arial Black","Franklin Gothic Heavy",'+sans
+const narrow='"Franklin Gothic Demi Cond","Arial Narrow",'+sans
+const code=s=>[...s].reduce((a,b)=>a+b.charCodeAt(0),0)
+
+// Boards redrawn from the road view of July 2026: the colours, the split of
+// each board and the weight of the lettering are the ones seen there. They
+// are drawings made for this game, not pieces of the photographs.
+const surveyed={
+  LG공인중개사사무소({fill,text}){
+    fill('#ffd21c',0,0,512,100)
+    text('LG 공인중개사',256,33,60,'#151515',488,block)
+    fill('#17181a',0,64,512,36)
+    text('(대) 298-7700',256,83,33,'#ffd21c',372,grot)
+  },
+  금곡LG칠보공인중개사사무소({ctx,fill,text}){
+    fill('#cf2128',0,0,512,100)
+    ctx.fillStyle='#ffd21c';ctx.beginPath();ctx.roundRect(12,11,146,78,9);ctx.fill()
+    text('칠보',85,52,64,'#cf2128',126,block)
+    text('부동산',266,52,68,'#ffffff',196,block)
+    fill('#121314',376,13,124,74)
+    text('금곡 LG',438,33,20,'#f3f3f0',108,regular,700)
+    text('295-8811',438,63,29,'#ffffff',112,grot)
+  },
+  'LG빌리지 종합상가'({fill,text}){
+    fill('#d6206b',0,0,512,100)
+    fill('#ffffff30',0,4,512,2)
+    text('LG빌리지종합상가',256,52,66,'#ffffff',470,head)
+  },
+  '지혜의 숲'({ctx,fill,text}){
+    fill('#141519',0,0,512,100)
+    text('지혜의 숲',196,54,62,'#f4f1ea',300,regular,700)
+    // A brush mark stands to the right of the name.
+    ctx.strokeStyle='#f4f1ea';ctx.lineCap='round'
+    for(const [w,a,b,c,d,e,f] of [[7,378,66,402,18,430,44],[5,424,30,446,52,462,74],[4,392,76,430,70,470,80],[3,446,24,458,20,468,30]]){
+      ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(a,b);ctx.quadraticCurveTo(c,d,e,f);ctx.stroke()
+    }
+  },
+  하나로마트({ctx,fill,text}){
+    fill('#1c9b52',0,0,512,100)
+    ctx.fillStyle='#1468b3';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(214,0);ctx.quadraticCurveTo(150,52,0,66);ctx.fill()
+    ctx.strokeStyle='#f3f7f0';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(214,0);ctx.quadraticCurveTo(150,52,0,66);ctx.stroke()
+    text('NH',50,27,34,'#ffffff',78,grot)
+    text('하나로마트',326,55,66,'#ffffff',330,soft)
+  },
+  숙명피아노({ctx,fill,text}){
+    fill('#4b2c5f',0,0,512,100)
+    ctx.strokeStyle='#ffffff';ctx.lineWidth=6;ctx.lineJoin='round'
+    ctx.beginPath();ctx.moveTo(26,52);ctx.lineTo(66,18);ctx.lineTo(106,52);ctx.stroke()
+    fill('#ffffff',40,52,52,32)
+    text('♪',66,68,30,'#4b2c5f',40,sans)
+    text('숙명피아노',310,52,70,'#ffffff',372,head)
+  },
+  '화인아트 미술'({fill,text}){
+    fill('#f8f8f3',0,0,512,100)
+    fill('#25ace0',0,0,512,19)
+    fill('#25ace0',0,93,512,7)
+    text('화인아트 미술',256,58,68,'#e6501e',478,head)
+  },
+  'Annie 영어'({fill,text}){
+    fill('#f6d316',0,0,512,100)
+    text('Annie',176,51,86,'#151515',300,grot)
+    text('영어',408,55,54,'#151515',150,head)
+  },
+  경희대태권도({fill,text}){
+    fill('#1d4fa3',0,0,512,100)
+    text('경희대태권도',256,52,70,'#ffe23a',470,head)
+  },
+  'JOY 음악학원'({fill,text}){
+    fill('#c3186b',0,0,512,100)
+    text('JOY',96,51,78,'#ffe23a',160,grot)
+    text('음악학원',332,53,66,'#ffffff',300,head)
+  },
+  '생각의 힘'({fill,text}){
+    fill('#f6d31c',0,0,512,100)
+    text('생각의 힘',256,53,74,'#161616',440,calli)
+  }
+}
 
 // Lay out large fascias before short street numbers. Each tile has a solid
 // edge so even mipmapped, oblique signage doesn't bleed into adjacent signs.
@@ -55,7 +138,24 @@ export async function makeDirectoryAtlas(map){
       ctx.fillText(s,x,y,max)
     }
     const fill=(color,u,v,a,b)=>{ctx.fillStyle=color;ctx.fillRect(u,v,a,b)}
-    if(style==='flag'){
+    // A sign face is lit unevenly by the tubes behind it, and rain leaves
+    // faint runs below the cap of its box.
+    const weather=()=>{
+      ctx.shadowColor='transparent'
+      const glow=ctx.createLinearGradient(0,0,0,100)
+      glow.addColorStop(0,'#00000026');glow.addColorStop(.2,'#00000000')
+      glow.addColorStop(.78,'#00000000');glow.addColorStop(1,'#00000030')
+      ctx.fillStyle=glow;ctx.fillRect(0,0,512,100)
+      const seed=code(name)
+      for(let j=0;j<5;j++){
+        const u=(seed*(37+j*29)+j*113)%500+6
+        fill('#1a1a1a10',u,0,3+(seed+j)%5,22+(seed*(j+3))%52)
+      }
+    }
+    if(surveyed[name]&&['','lobby','strip','poster'].includes(style)){
+      surveyed[name]({ctx,fill,text})
+      weather()
+    }else if(style==='flag'){
       // 3:2 field. Draw the taegeuk and the four trigrams along the diagonals.
       ctx.translate(256,50);ctx.scale(512/150,1)
       const angle=Math.atan2(2,3)
@@ -288,8 +388,15 @@ export async function makeDirectoryAtlas(map){
         ctx.shadowColor='#0000005c';ctx.shadowOffsetX=1.1;ctx.shadowOffsetY=1.7;ctx.shadowBlur=1.5
       }
       const size=second?59:letter?74:title.length<6?77:72
-      text(title,256,second?35:50,size,fg,style==='strip'?465:440,letter?sans:light?regular:/한우|양꼬치|구이|국수|소고기|식당|족발|갈비|국밥|짚불/.test(name)?serif:regular,light?600:900)
+      // Shops order their boards from different sign makers. Take the
+      // face from the name, so a row of shops does not share one cut.
+      const shop=!light&&style!=='stop',pick=code(name)
+      const face=letter?(shop?[sans,grot,narrow,sans][pick%4]:sans):light?regular:
+        /한우|양꼬치|구이|국수|소고기|식당|족발|갈비|국밥|짚불/.test(name)?(pick%2?calli:serif):
+        shop?[regular,head,block,head,soft,regular][pick%6]:regular
+      text(title,256,second?35:50,size,fg,style==='strip'?465:440,face,light?600:900)
       if(second)text(second,256,79,style==='stop'?33:24,fg,419,sans,700)
+      if(shop)weather()
     }
     ctx.restore()
   })

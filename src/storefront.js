@@ -17,13 +17,18 @@ const bayKey=(x,z)=>Math.round(x*100)+','+Math.round(z*100)
 export const signWidth=(w,h)=>Math.min(w,h*6.5)
 export function signBand(m,f,x,y,z,w,h,key){
   const print=signWidth(w,h),side=(w-print)/2
-  m.wall(f,x,y,z,print,h,white,key,FX.local)
-  if(side<.01)return
-  for(const s of [-1,1]){
+  m.wall(f,x,y,z,print,h,white,key,FX.signbox)
+  if(side>=.01)for(const s of [-1,1]){
     const a=x+s*print/2,b=x+s*w/2,l=Math.min(a,b),r=Math.max(a,b)
-    m.quad(f.point(l,y,z),f.point(r,y,z),f.point(r,y+h,z),f.point(l,y+h,z),f.normal(0,0,1),white,key,FX.local,.003,1,.006)
+    m.quad(f.point(l,y,z),f.point(r,y,z),f.point(r,y+h,z),f.point(l,y+h,z),f.normal(0,0,1),white,key,FX.signbox,.003,1,.006)
   }
+  // The face is held in an aluminium box, which shows as a dark trim round
+  // the print and as the depth of the sign seen from the side.
+  // Its front stays 3 cm behind the print: any closer and the two planes
+  // flicker into each other from across the street.
+  m.box(f,x,y-signTrim,z-.075,w+2*signTrim,h+2*signTrim,.09,0x33383c,0x4b5156)
 }
+export const signTrim=.028
 // Canvas colours seen over surveyed shopfronts.
 const awnings={빽다방:0x172f54,보영만두:0xb3262b,깡우동:0x9c3f38,YUM:0x2a66ad,해물포차:0xd98a2b}
 
@@ -249,7 +254,7 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
   }else if(label&&w>6&&id!==7&&id%3&&!galbi){
     const hang=f.move(span-.161,1.085,Math.PI*.5)
     m.box(hang,0,3.491,0,1.45,.59,.126,shade(tint,.52))
-    for(const angle of [0,Math.PI])m.wall(hang.move(0,0,angle),0,3.519,.073,1.401,.533,white,label.key,FX.local)
+    for(const angle of [0,Math.PI])m.wall(hang.move(0,0,angle),0,3.519,.073,1.401,.533,white,label.key,FX.signbox)
     for(const y of [3.56,3.96])m.box(hang,.813,y,0,.51,.053,.053,frame)
   }else if(!label&&id%4!==2){
     const sign=f.move((id%3===0?-1:1)*(span-.147),.918,Math.PI*.5)

@@ -1477,14 +1477,60 @@ test('a long fascia keeps its lettering at the drawn proportions',async()=>{
   const short=new MeshData(),long=new MeshData()
   signBand(short,f,0,3,0,6,1.2,'none')
   signBand(long,f,0,3,0,27,1.2,'none')
-  assert.equal(short.indices.length,6)
-  assert.equal(long.indices.length,18)
+  // The face comes first: one quad for the print, and two more where the
+  // board is longer than the print. The aluminium box behind follows.
+  const box=new MeshData()
+  box.box(f,0,0,0,1,1,1,0)
+  const trim=box.indices.length
+  assert.ok(trim>=24)
+  assert.equal(short.indices.length,6+trim)
+  assert.equal(long.indices.length,18+trim)
   const xs=[]
-  for(let i=0;i<long.p.length;i+=3)xs.push(long.p[i])
+  for(let i=0;i<36;i+=3)xs.push(long.p[i])
   assert.ok(Math.abs(Math.min(...xs)+13.5)<1e-9&&Math.abs(Math.max(...xs)-13.5)<1e-9)
   // The print spans its natural width. The extensions sample a thin strip
   // of background, so no letter is stretched across them.
   assert.deepEqual(xs.slice(0,4).map(x=>+x.toFixed(3)),[-3.9,3.9,3.9,-3.9])
-  for(let i=8;i<long.uv.length;i+=2)assert.ok(long.uv[i]>=.006&&long.uv[i]<=.0091)
+  for(let i=8;i<24;i+=2)assert.ok(long.uv[i]>=.006&&long.uv[i]<=.0091)
+  // The box shows as a narrow trim round the whole board. It stays at
+  // least 2 cm behind the face, so the two planes never flicker together.
+  const {signTrim}=await import('../src/storefront.js')
+  const all=[],depth=[]
+  for(let i=36;i<long.p.length;i+=3){all.push(long.p[i]);depth.push(long.p[i+2])}
+  assert.ok(Math.abs(Math.min(...all)+13.5+signTrim)<1e-9&&Math.abs(Math.max(...all)-13.5-signTrim)<1e-9)
+  assert.ok(signTrim>.015&&signTrim<.05)
+  assert.ok(Math.max(...depth)<=-.02&&Math.min(...depth)>-.15)
+})
+
+test('the steps behind the LG arcade bus stop climb a real bank',async()=>{
+  const {elevation,lgBank}=await import('../src/terrain.js')
+  const at=(a,b)=>elevation(lgBank.x+a*lgBank.u-b*lgBank.v,lgBank.z+a*lgBank.v+b*lgBank.u)
+  // Eight risers were counted on the road view: about 1.2 to 1.4 m.
+  const head=at(-.5,lgBank.top),foot=at(-.5,lgBank.top+lgBank.run)
+  assert.ok(head-foot>1.15&&head-foot<1.45)
+  // The car park above is close to level, and so is the pavement below.
+  assert.ok(Math.abs(at(-.5,2)-at(-.5,18))<.25)
+  assert.ok(Math.abs(at(-.5,lgBank.top+lgBank.run+.5)-at(-.5,lgBank.top+lgBank.run+4))<.2)
+  // The bank falls steadily, without a ledge or a pit.
+  let last=head
+  for(let i=1;i<=24;i++){
+    const h=at(-.5,lgBank.top+lgBank.run*i/24)
+    assert.ok(h<=last+1e-6&&last-h<.12)
+    last=h
+  }
+  // The shelter stands on the pavement between the bank and the kerb.
+  const stop=map.bus.find(b=>b[4].startsWith('LG빌리지3차'))
+  const a=(stop[0]-lgBank.x)*lgBank.u+(stop[1]-lgBank.z)*lgBank.v
+  const b=(stop[1]-lgBank.z)*lgBank.u-(stop[0]-lgBank.x)*lgBank.v
+  assert.ok(b>lgBank.top+lgBank.run+1&&b<30)
+  assert.ok(a<-2.5&&a>-14)
+  // A walker can go up the flight, and is stopped by the planted bank.
+  for(let i=0;i<=10;i++){
+    const t=lgBank.top-1+i*(lgBank.run+2)/10
+    const x=lgBank.x-.5*lgBank.u-t*lgBank.v,z=lgBank.z-.5*lgBank.v+t*lgBank.u
+    assert.ok(!barriers.check(x,z,.38))
+  }
+  const sx=lgBank.x+8*lgBank.u-(lgBank.top+1.2)*lgBank.v,sz=lgBank.z+8*lgBank.v+(lgBank.top+1.2)*lgBank.u
+  assert.ok(barriers.check(sx,sz,.38))
 })
 

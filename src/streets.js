@@ -5,6 +5,7 @@ import {isBranch,scramble,jungchon,yellowZebra} from './signals.js'
 import {origin as o,MeshData,FX,Frame,shade} from './mesh.js'
 import {directory} from './directory.js'
 import {boulevardStreet} from './boulevard.js'
+import {lgGround} from './lgRoad.js'
 import {Instances} from './instances.js'
 import {random,TAU,nearLine} from './space.js'
 import {roads} from './art.js'
@@ -216,6 +217,9 @@ export function streets(world,map){
     if(id>=0)m.wall(face,west?-2.48:2.27,5.03,.086,2.5,1.18,white,'road'+id,FX.sign)
   }
   world.tiles(m)
+  const level=new MeshData()
+  lgGround(level)
+  world.tiles(level,false)
   const pools=[],make=(fn,cap,material,shadow)=>{
     const inst=new Instances(world,fn,cap,material,shadow)
     pools.push(inst);return inst

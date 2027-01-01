@@ -3,7 +3,7 @@ import {FX} from './mesh.js'
 const wall=0xe8e8e5,white=0xffffff,ash=0xbdbebd,steel=0x687174
 const dark=0x192226,red=0xc12035,scarlet=0xda2e46,blue=0x166095
 const skin=(m,f,x,y,z,w,h,c=wall)=>m.wall(f,x,y,z,w,h,c,null,FX.panel,Math.round(w/2.25),Math.max(1,Math.round(h/.794)))
-const sign=(m,f,x,y,z,w,h,g)=>m.wall(f,x,y,z,w,h,white,g.key,FX.local)
+const sign=(m,f,x,y,z,w,h,g)=>m.wall(f,x,y,z,w,h,white,g.key,FX.signbox)
 
 function awning(m,f,x,y,z,w){
   const a=x-w/2,b=x+w/2

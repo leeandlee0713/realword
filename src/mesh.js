@@ -15,7 +15,7 @@ export const origin=new Frame()
 export const FX={plain:0,glass:1,sign:2,leaf:3,water:4,window:5,light:6,ground:7,tail:8,shade:9,road:10,store:11,signal:12,signal2:13,glow:14,bark:15,
   photo:16,brand:17,glaze:18,street:19,metal:20,finish:21,interior:22,plant:23,tiles:24,plaster:25,curtain:26,vent:27,paving:28,tactile:29,
   face:30,skin:31,hair:32,fabric:33,paint:34,carWindow:35,headlamp:36,beams:37,reed:38,rock:39,local:40,ribbon:41,panel:42,clock:43,amber:44,greenSide:45,redSide:46,amberSide:47,pedRed:48,pedGreen:49,
-  balcony:50,rearWindows:51,moaFront:52,moaBack:53,moaGable:54,brick:55,zinc:56,letter:57,hardwood:58,acrylic:59,mesh:60,branch:61,marking:62}
+  balcony:50,rearWindows:51,moaFront:52,moaBack:53,moaGable:54,brick:55,zinc:56,letter:57,hardwood:58,acrylic:59,mesh:60,branch:61,marking:62,signbox:63}
 export const palette={}
 export function color(c){
   if(Array.isArray(c))return c

@@ -311,7 +311,7 @@ export function boulevardStreet(m,signs){
   for(const [i,{f,w,d,h,kind,opt}] of list.entries()){
     if(kind==='wire'||kind==='notice'||kind==='pot')hallItems(m,f,kind,w,d,h,signs)
     westItem(m,f,kind,opt)
-    lgItem(m,f,kind,w,h,opt,signs)
+    lgItem(m,f,kind,w,h,opt,signs,d)
     if(kind==='hedge')hedge(m,f,w,d,h,i)
     if(kind==='hydrant')hydrant(m,f)
     if(kind==='median')median(m,f,w)

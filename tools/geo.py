@@ -256,10 +256,12 @@ for j,(g,n,w,s) in enumerate(roads):
             if Point(x,z).distance(solid)<3 or Point(x,z).distance(asphalt)<1:continue
             if all(math.hypot(x-a,z-b)>12 for a,b,*_ in bus):bus.append([round(x,1),round(z,1),dx,dz,title.replace(',','.').replace('철보마을','칠보마을').replace('중촌고교','중촌초교')])
 # The platform on the outside of the circle is on a link road, so the
-# projection onto a through road above does not find it.
+# projection onto a through road above does not find it. The map node is
+# some metres back from the road, inside the planted bank, so the shelter
+# is placed where the road view shows it: at the kerb, beside the steps.
 for pt,title in stops:
     if title.startswith('LG빌리지3차') and not any(math.hypot(x-pt.x,y-pt.y)<11 for x,y,*_ in bus):
-        bus.append([round(pt.x,2),round(pt.y,2),.602,.7986,title])
+        bus.append([-1065.22,7.31,.602,.7986,title])
 # Geumgok-dong Gangnam stops. Project the two separately onto the curb
 # according to each direction of travel, including the terminal on the east.
 bus.extend([[394.4,-580.54,.356,.9345,'금곡동강남아파트'],[410.29,-614.73,-.356,-.9345,'금곡동강남아파트']])

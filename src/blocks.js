@@ -16,7 +16,7 @@ const skin=(m,f,x,y,z,w,h,c,s=1.15,r=.68)=>{
 }
 function fascia(m,f,x,y,z,w,h,sign,detail){
   if(detail)m.box(f,x,y-.042,z-.117,w+.072,h+.079,.172,shade(sign.tint,.68),shade(sign.tint,1.06))
-  m.wall(f,x,y,z,w,h,white,sign.key,FX.local)
+  m.wall(f,x,y,z,w,h,white,sign.key,FX.signbox)
 }
 function lip(m,f,y,z,w,h,c,detail){
   if(detail)m.box(f,0,y,z/2,w,h,z,c,shade(c,1.05))

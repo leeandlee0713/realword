@@ -1,9 +1,15 @@
 import {Frame,FX,shade} from './mesh.js'
 import {Track,TAU,random,rad} from './space.js'
 import {cx,cz,ringPoint} from './lgRoutes.js'
+import {elevation,lgBank} from './terrain.js'
 const ring=new Frame(cx,cz)
 const chalk=0xf1eee7,steel=0x4d5453,iron=0x303a3c,orange=0xf6b732,curb=0xc2c2be
-const mall=new Frame(-1091.15,19.7,-.63513,-.77240)
+const mall=new Frame(lgBank.x,lgBank.z,lgBank.u,lgBank.v)
+// Eight steps climb the planted bank from the pavement beside the bus
+// shelter to the car park. The crest of the bank runs along the front and
+// turns in towards the arcade north-west of the steps, as the road does.
+const flight={x:-.5,width:3.6,risers:8}
+const crest=a=>lgBank.top-Math.max(0,a-3)*.2331
 const towardSchool=new Track([[-1047,35],[-1050,53.5],[-1073,150.4],[-1076.3,184.5],[-1069.9,228.2],[-1064.3,249.2],[-1030.6,382.1]])
 const station=d=>new Frame(...towardSchool.at(d))
 
@@ -32,17 +38,29 @@ export function lgFurniture(add,parking){
   for(const s of [-1,1]){
     add('schoolLimit',station(45.4).move(0,s*10.835,s>0?-Math.PI/2:Math.PI/2),.101,.101,4.45)
   }
-  for(const [a,b] of [[-21,-3.083],[1.683,16.615]]){
-    add('hedge',mall.move((a+b)*.5,19.93),b-a,1.11,1.78)
-    add('wallLG',mall.move((a+b)*.5,20.446),b-a,.21,.63)
+  // Shrubs cover the bank from behind its crest down to the pavement, and
+  // go round its south-east corner. The steps and cheek walls stay clear.
+  const open=flight.width*.5+.32
+  for(const [from,to] of [[-18.5,flight.x-open],[flight.x+open,21]]){
+    const count=Math.ceil((to-from)/1.9),size=(to-from)/count
+    for(let i=0;i<count;i++){
+      const a=from+(i+.5)*size,turned=a>3
+      const back=crest(a)-1.25,front=crest(a)+(turned?1.64:lgBank.run)+.3
+      add('bankShrub',mall.move(a,(back+front)*.5,turned?-.229:0),size+.06,front-back,1.35,i)
+    }
   }
+  for(let i=0;i<3;i++){
+    const t=(i+.5)*2.13,depth=lgBank.run+1.55
+    add('bankShrub',mall.move(-18.4-.64*t-.768*.725,lgBank.top-.768*t+.64*.725,.876),2.19,depth,1.35,i+40)
+  }
+  for(const side of [-1,1])add('cheek',mall.move(flight.x+side*(flight.width*.5+.13),lgBank.top+lgBank.run*.5,Math.PI/2),lgBank.run+.5,.26,.48)
+  add('stairRail',mall.move(flight.x,lgBank.top+lgBank.run*.5,Math.PI/2),lgBank.run+.3,0,.92)
   // Keep the staircase axis and the centre entrance open.
   for(const [i,id] of [4,1,-1,0,3,0,-1,-1,-1,2,4,-1,0,3].entries()){
     const spot=mall.move((i-6.88)*2.616,15.281)
     const f=spot.move(-.042*Math.cos(i),.114*Math.sin(i),i%3===1?.027:Math.PI+.022*Math.cos(i))
     parking.push({spot,f,id,spacing:2.616,lg:true})
   }
-  for(const side of [-1,1])add('shortRail',mall.move(side*1.656-.544,19.794,Math.PI/2),3.69,.104,1.002)
   const bank=new Frame(-1068.9,80.14,-.231,.97295)
   for(const q of [-1,1])add('churchFence',bank.move(q*9.09,.5),12.56,.235,1.597)
   const reg=new Frame(-1083.85,-19.84,.932,.3624)
@@ -119,7 +137,7 @@ function island(m){
   pine(m)
 }
 
-function fence(m,f,w,church,low=false){
+function fence(m,f,w,church){
   const c=church?0xe4ded2:iron
   const height=church?1.631:1.12,base=church?.806:.118
   const posts=Math.ceil(w/(church?1.85:2.65)),size=w/posts
@@ -127,7 +145,7 @@ function fence(m,f,w,church,low=false){
   for(let i=0;i<=posts;i++){
     const x=-w*.5+size*i
     m.box(f,x,base,0,.089,height-base,.089,c)
-    if(!church&&!low)m.wall(f,x,.852,.054,.094,.074,0xeeb266)
+    if(!church)m.wall(f,x,.852,.054,.094,.074,0xeeb266)
     if(church&&i){
       for(let j=1;j<=8;j++){
         const u=x-j*size/9
@@ -135,7 +153,7 @@ function fence(m,f,w,church,low=false){
       }
     }
   }
-  for(const y of church?[.94,1.479,1.553]:low?[.67,1.037]:[.385,.698,1.073])m.box(f,0,y,0,w+.04,.041,.056,c)
+  for(const y of church?[.94,1.479,1.553]:[.385,.698,1.073])m.box(f,0,y,0,w+.04,.041,.056,c)
 }
 const groutColour=0xc4b8ad
 function speedPost(m,f,limit,signs){
@@ -148,7 +166,27 @@ function speedPost(m,f,limit,signs){
     m.wall(f,0,2.153,.085,1.426,.49,0xffffff,signs.parkChild.key,FX.local)
   }
 }
-export function lgItem(m,f,kind,w,h,n,signs){
+export function lgItem(m,f,kind,w,h,n,signs,d){
+  if(kind==='bankShrub'){
+    // A dark core keeps the bank from showing through; the leaves on top
+    // and at the front are loose clumps, so the mass has no flat faces.
+    const rand=random(811+n*37),greens=[0x4d7a35,0x5b8638,0x456f33,0x6a913c]
+    m.box(f,0,.02,0,w,h-.45,d-.6,0x3c5a2d)
+    const deep=Math.round(d/.95)
+    for(let j=0;j<deep;j++)for(const i of [-1,1]){
+      const x=i*w*.25+(rand()-.5)*.3,z=((j+.5)/deep-.5)*d+(rand()-.5)*.25
+      tuft(m,f.point(x,h-.4+rand()*.32,z),1.3+rand()*.5,greens[(j+n+(i>0))%4],rand()*3)
+    }
+    for(const i of [-1,1])for(const z of [d*.5-.2,-d*.5+.2]){
+      tuft(m,f.point(i*w*.25+(rand()-.5)*.3,.5+rand()*.2,z),1.25+rand()*.3,greens[(n+(i>0)+(z>0))%4],rand()*3)
+    }
+  }
+  if(kind==='cheek')m.box(f,0,-.12,0,w,h+.12,.26,0xb4b2a9,0xc8c6bd)
+  if(kind==='stairRail'){
+    const tube=0xb7bdc0,end=w*.5-.12
+    for(const x of [-end,0,end])m.beam(f.point(x,0,0),f.point(x,h,0),.024,tube,.024,6)
+    for(const y of [h,h*.55])m.beam(f.point(-end,y,0),f.point(end,y,0),.024,tube,.024,6)
+  }
   if(kind==='gardenRail'){
     m.box(f,0,.076,0,w+.014,.176,2.336,curb,0x70716a)
     const count=Math.ceil(w/.954)
@@ -184,8 +222,7 @@ export function lgItem(m,f,kind,w,h,n,signs){
     m.floor(f,0,.965,0,1.306,1.327,shade(c,1.682),'lawn',FX.ground)
     m.floor(f,0,.985,0,1.622,1.571,0x7aa247,'foliage',FX.leaf)
   }
-  if(kind==='churchFence'||kind==='schoolRail'||kind==='shortRail')fence(m,f,w,kind==='churchFence',kind==='shortRail')
-  if(kind==='wallLG')m.box(f,0,.049,0,w,h,.266,0x9c9b93,0xdedbd0)
+  if(kind==='churchFence'||kind==='schoolRail')fence(m,f,w,kind==='churchFence')
 }
 export function lgPaint(m,signs){
   island(m)
@@ -196,20 +233,12 @@ export function lgPaint(m,signs){
     [[-1060.76,-25.24],[-1053.52,-26.828],[-1048.95,-27.481],[-1038.2,-26.2],[-1035.72,-21.12],[-1051.3,-17.39]],
     [[-1040.51,11.996],[-1036.741,-7.38],[-1028.33,-9.28],[-1030.03,-4.1],[-1035.939,7.873],[-1036.3,19.12]]
   ])m.poly(p,.078,0xd0d0d7,'asphalt',FX.road,7)
-  m.floor(mall,0,.051,15.1,39.2,7.744,0xd4d3ca,'asphalt',FX.road,6.552,1.322)
-  m.floor(mall,0,.043,6.63,42.804,11.34,0xe5e3db,'pave',FX.paving,7,2.1)
-  m.floor(mall,-.483,.081,20.384,3.631,5.127,0xbbb7b0,'pave',FX.paving,1,1.452)
-  for(let j=0;j<9;j++){
-    m.box(mall,-.488,.062,18.246+j*.446,3.229,.071,.423,0xbcbabb,0xd9d9d4)
-    m.floor(mall,-.488,.139,18.431+j*.446,3.229,.058,0x969690)
-  }
-  m.floor(mall,-.488,.148,18.556,3.181,.357,0xffffff,'tactile',FX.tactile,9,1)
   const centre=new Frame(-1084.142,-19.481,.932,.3624)
   for(const s of [-1,1])m.floor(centre,1.689,.109,s*1.224,23.672,.143,orange)
   for(let j=-3;j<6;j++)m.floor(centre.move(j*2.332,0,.647),0,.108,0,3.832,.144,chalk)
-  // Blue pull-in marks parallel to the curved glass bus shelter.
-  const stop=new Frame(-1069.84,8.8,.602,.7986)
-  for(const q of [-1,1])m.floor(stop,0,.111,-3.972+q*1.732,11.683,.143,0x6aafc6)
+  // Blue pull-in marks on the road in front of the bus shelter.
+  const stop=new Frame(-1065.22,7.31,.602,.7986)
+  for(const q of [-1,1])m.floor(stop,0,.111,-4.425+q*1.575,11.683,.143,0x6aafc6)
   for(const n of [-1,1]){
     for(const x of [61.014,128.46,216.32])for(const u of [3.591,7.838]){
       const p=station(x).move(0,n*u,-n*Math.PI/2)
@@ -224,6 +253,35 @@ export function lgPaint(m,signs){
       const shift=z=>f.point(z-d+.412,.109,z)
       m.quad(pos(l),shift(l),shift(r),pos(r),[0,1,0],j%2?chalk:0xebba49)
     }
+  }
+}
+// The floors in front of the arcade cross the bank's lattice in the terrain.
+// They are kept apart from the street furniture so that they are split on
+// its lines with the rest of the ground.
+export function lgGround(m){
+  m.floor(mall,0,.051,15.1,39.2,7.744,0xd4d3ca,'asphalt',FX.road,6.552,1.322)
+  m.floor(mall,0,.043,6.63,42.804,11.34,0xe5e3db,'pave',FX.paving,7,2.1)
+  // The pavement reaches from the kerb back to the foot of the bank, and a
+  // paved landing joins the head of the steps to the car park.
+  const {top,run}=lgBank,half=flight.width*.5
+  m.floor(mall,-7.5,.046,top+run+2.6,33,5.3,0xf9fafa,'pave',FX.paving,5.9,.95)
+  m.floor(mall,flight.x,.047,top-1.85,flight.width,3.7,0xe5e3db,'pave',FX.paving,.6,.62)
+  // The ground under the steps slopes and is draped afterwards, so the
+  // height of each level tread above it is worked out corner by corner.
+  const ground=(a,b)=>{const [x,,z]=mall.point(a,0,b);return elevation(x,z)}
+  const at=(a,b,y)=>mall.point(a,y-ground(a,b),b)
+  const foot=ground(flight.x,top+run),step=(ground(flight.x,top)-foot)/flight.risers
+  const l=flight.x-half,r=flight.x+half
+  // Draping leans every upward normal with the slope. Lean these the other
+  // way first, so that the treads are lit as the level surfaces they are.
+  const lean={},[sx,,sz]=mall.point(flight.x,0,top+run*.5)
+  elevation(sx,sz,lean)
+  const up=[lean.x,1,lean.z]
+  for(let j=0;j<flight.risers;j++){
+    const near=top+run-j*run/flight.risers,far=near-run/flight.risers,level=foot+(j+1)*step+.012
+    m.quad(at(l,near,level),at(r,near,level),at(r,far,level),at(l,far,level),up,j%2?0xc9c7c0:0xc3c1ba)
+    m.quad(at(l,near,level-step),at(r,near,level-step),at(r,near,level),at(l,near,level),mall.normal(0,0,1),0xb4b2aa)
+    m.quad(at(l,near-.045,level+.002),at(r,near-.045,level+.002),at(r,near-.006,level+.002),at(l,near-.006,level+.002),up,0x8f8d86)
   }
 }
 

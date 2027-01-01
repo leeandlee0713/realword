@@ -211,7 +211,7 @@ vec4 getTex(){
 #endif
   if(vRect.z!=0.&&(fx<41.||fx>57.)&&fx!=34.&&fx!=35.){
     vec2 coord=vRect.xy+fract(vUV)*vRect.zw;
-    if(fx==40.)result=textureGrad(localSigns,coord,dx*vRect.zw,dy*vRect.zw);
+    if(fx==40.||fx==63.)result=textureGrad(localSigns,coord,dx*vRect.zw,dy*vRect.zw);
     else if(fx>15.&&fx<28.)result=textureGrad(retail,coord,dx*vRect.zw,dy*vRect.zw);
     else result=textureGrad(atlas,coord,dx*vRect.zw,dy*vRect.zw);
   }
@@ -722,6 +722,24 @@ ${bulbColour}
     lit=base*(.82+.11*shade*sun+.14*night+.047*wash);
     lit+=pow(base,vec3(4.))*(.135+.205*night);
   }
+  if(fx==63.){
+    // A shop sign is a printed translucent face in a box. By day it takes
+    // the light of the street like the wall it hangs on: blue in shade,
+    // warm in the sun, darker under the cap of the box, with a sheen of
+    // sky across the face. After dark the tubes behind the print show.
+    float v=fract(vUV.y);
+    float cap=mix(.78,1.,smoothstep(0.,.13,v))*mix(.93,1.,smoothstep(0.,.07,1.-v));
+    float streak=noise2(vec2(vWorld.x*2.3+vWorld.z*1.9,vWorld.y*.31));
+    float grain=noise2(vWorld.xy*41.+vWorld.z*33.);
+    vec3 print=base*(.94+.035*grain+.04*streak);
+    vec3 day=print*(ambient*1.02+direct*(.2+.62*sun*shade))*cap;
+    vec3 mirror=reflect(-view,n);
+    day+=haze*(.035+.2*rim)*smoothstep(-.15,.55,mirror.y);
+    day+=direct*shade*.3*pow(max(0.,dot(sunVector,mirror)),18.);
+    float tubes=.9+.1*cos((v-.5)*12.566);
+    vec3 glow=print*tubes*(.97+.06*streak)+pow(base,vec3(3.))*.2;
+    lit=mix(day,glow,smoothstep(0.,.8,night));
+  }
   if(fx==20.){
     vec3 mirror=reflect(-view,n);
     float k=.5+.5*sin(mirror.y*18.+mirror.x*3.);
@@ -754,7 +772,7 @@ ${bulbColour}
   if(indoors<.5){
     if(fx==2.)lit*=1.-.37*dusk;
     if(fx==16.)lit*=mix(vec3(1.),vec3(.69,.612,.518),dusk);
-    if(fx==17.||fx==40.)lit*=mix(vec3(1.),vec3(.743,.67,.633),dusk);
+    if(fx==17.||fx==40.||fx==63.)lit*=mix(vec3(1.),vec3(.743,.67,.633),dusk);
     if(fx==20.||fx==21.||fx==23.)lit*=1.-.34*dusk;
     if(fx==0.||fx==15.||fx==25.||fx==27.)lit*=1.-.102*dusk;
     if(fx==3.||fx==61.)lit*=mix(vec3(1.),vec3(.58,.676,.787),dusk);
