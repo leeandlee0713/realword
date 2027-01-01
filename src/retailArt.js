@@ -1,3 +1,4 @@
+import {mark} from './startup.js'
 import * as T from 'three'
 import cafePhoto from '../data/cafes.webp'
 import retailPhoto from '../data/shelves.webp'
@@ -16,6 +17,7 @@ export async function makeRetailAtlas(){
     const image=new Image();image.src=src;await image.decode();return image
   }))
   const dim=3072,rand=random(9273),canvas=document.createElement('canvas')
+  mark('retailStart')
   canvas.width=dim+224;canvas.height=4096
   const g=canvas.getContext('2d')
   const tile=(name,x,y,w,h,draw)=>{
@@ -284,6 +286,7 @@ export async function makeRetailAtlas(){
     circle(0,0,15,'#adb9b5');g.restore()
   })
   const tex=new T.CanvasTexture(canvas)
+  mark('retail')
   tex.flipY=false;tex.anisotropy=4
   return tex
 }

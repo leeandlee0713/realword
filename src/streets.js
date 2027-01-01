@@ -12,16 +12,20 @@ import {directions,railing} from './furniture.js'
 import {makeShore} from './shore.js'
 
 const iron=0x37474b,steel=0x929a9b,white=0xffffff
-function spray(m,x,y,z,r,h,col,a,tilt=0){
+function spray(m,x,y,z,r,h,col,a,tilt=0,kind=2){
   const dx=Math.cos(a)*r*.5,dz=Math.sin(a)*r*.5,dy=h*.5
   const tx=-Math.sin(a)*tilt,tz=Math.cos(a)*tilt
   const n=Math.hypot(.55,tilt+.52)
-  m.quad([x-dx-tx,y-dy,z-dz-tz],[x+dx-tx,y-dy,z+dz-tz],[x+dx+tx,y+dy,z+dz+tz],[x-dx+tx,y+dy,z-dz+tz],[-.55*Math.sin(a)/n,(tilt+.52)/n,.55*Math.cos(a)/n],col,'foliage',FX.leaf)
+  const part=[0,1,-1,3,0,2][kind]
+  const args=part<0?['foliage',FX.leaf]:[null,FX.branch,.486,.486,(part%2)*.5+.007,Math.floor(part/2)*.5+.007]
+  m.quad([x-dx-tx,y-dy,z-dz-tz],[x+dx-tx,y-dy,z+dz-tz],[x+dx+tx,y+dy,z+dz+tz],[x-dx+tx,y+dy,z-dz+tz],[-.55*Math.sin(a)/n,(tilt+.52)/n,.55*Math.cos(a)/n],col,...args)
 }
 function tree(m,index,near){
   const rng=random(index*1678+4421)
   const blossom=index===2
-  const col=[0x83b64a,0xa7bf43,0xffc5cc,0x519364,0x6ca23c][index],h=blossom?4.7:5.7+index*.24
+  const pine=index===5
+  const col=[0xe9f4ea,0xc2d5c4,0xffc5cc,0xe6f0ea,0xc8d8c8,0xdfecdb][index]
+  const h=blossom?4.7:pine?5.461:5.843+index*.192
   if(near){
     const sway=blossom?-.18:.127-.041*index
     m.lathe(o,[[-.038,.278,.251],[.094,.231,.225],[.42,.191,.197,.013,.019],
@@ -33,11 +37,15 @@ function tree(m,index,near){
     }
   }else m.beam([0,-.09,0],[.054,h*.79,0],.184,0xe2dac8,.085,5,'bark',FX.bark)
   if(!near){
-    for(let i=0;i<3;i++)spray(m,0,h,0,6.44,5.89,shade(col,1.07),i*1.04,i*.12)
+    const limit=pine?5:3
+    for(let i=0;i<limit;i++){
+      const y=pine?h-.711+i*.357:h+.108
+      spray(m,0,y,0,(pine?7.35-i*.638:6.57),pine?4.46:5.719,shade(col,1.012),i*1.043,i*.129,index)
+    }
     return
   }
   for(let i=0;i<9;i++){
-    const a=i*2.4+index*.04,x=Math.cos(a),z=Math.sin(a),s=1+rng()*1.21,midY=h*.47+i*.166,top=h*.71+i*.25
+    const a=i*2.4+index*.04,x=Math.cos(a),z=Math.sin(a),s=pine?2.427-i*.157:1+rng()*1.21,midY=h*.47+i*.166,top=h*.684+i*.241
     const p=[x*.77,midY+.64,z*.77],q=[x*s,top,z*s]
     m.beam([.038,midY,0],p,.099,0x978885,.068,5,'bark',FX.bark)
     m.beam(p,q,.068,0xaa9c8c,.023,4,'bark',FX.bark)
@@ -45,10 +53,10 @@ function tree(m,index,near){
       const b=a+(k-1)*1.31
       const end=[q[0]+Math.cos(b)*.52,top+.63+rng()*.68,q[2]+Math.sin(b)*.52]
       m.beam(q,end,.03,0x615246,.009,3)
-      spray(m,end[0],end[1],end[2],2.54+rng()*.93,2.13+rng()*.96,shade(col,.87+i*.037+rng()*.21),b,.95*rng()-.24)
+      spray(m,end[0],end[1],end[2],(pine?2.96:2.347)+rng()*.89,(pine?1.376:2.245)+rng()*.91,shade(col,.745+i*.036+rng()*.178),b,.946*rng()-.235,index)
     }
   }
-  for(let i=0;i<7;i++)spray(m,rng()-.5,h+1.2+rng(),rng()-.5,4.2,3.02,shade(col,1.19),i*.87,rng()*.74)
+  for(let i=0;i<7;i++)spray(m,rng()-.5,h+1.2+rng(),rng()-.5,pine?2.648:3.622,pine?1.65:2.961,shade(col,1.19),i*.87,rng()*.74,index)
 }
 function lamp(m){
   m.beam([0,.01,0],[0,7.23,0],.113,iron,.067,8)
@@ -212,7 +220,7 @@ export function streets(world,map){
     pools.push(inst);return inst
   }
   const nearTrees=[],farTrees=[]
-  for(let i=0;i<5;i++){
+  for(let i=0;i<6;i++){
     nearTrees.push(make(m=>tree(m,i,true),110))
     farTrees.push(make(m=>tree(m,i,false),490))
   }
@@ -234,7 +242,7 @@ export function streets(world,map){
   const items=[...map.objects,...map.forest.map(([x,z])=>[4,x,z,1,0 ]),...campusTrees].map(([t,x,z,dx,dz,growth],i)=>({
     t,x,z,dx,dz,i,yaw:-Math.atan2(dz,dx),a:rand()*TAU,
     rail:railing(t,x,z,dx,dz,i),
-    type:t===2?2:[0,1,3,4,0,4][Math.floor(rand()*6)],
+    type:t===2?2:t===4&&x>334&&x<475&&z<-205&&z> -280?5:t===4&&i%5===0?5:[0,1,3,4,0,3][Math.floor(rand()*6)],
     scale:growth||(t===4?.75+rand()*.84:.86+rand()*.29)
   }))
   return (px,pz,low=false)=>{

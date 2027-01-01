@@ -16,12 +16,12 @@ import {CatWalk} from '../src/catWalk.js'
 import {Cadence} from '../src/cadence.js'
 import {bikeObstacles,parked} from '../src/bikes.js'
 import {outdoorFurniture,railing} from '../src/furniture.js'
-import {lightField} from '../src/lighting.js'
 
 // Browser-only texture imports have no bearing on geometry or simulation tests.
 registerHooks({load(url,context,next){
   return url.endsWith('.webp')?{format:'module',source:'export default ""',shortCircuit:true}:next(url,context)
 }})
+const {lightField}=await import('../src/lighting.js')
 const {traffic}=await import('../src/traffic.js')
 const {doorsFor,entrance,vicinity,types,goods}=await import('../src/places.js')
 const {room}=await import('../src/rooms.js')
@@ -1209,5 +1209,29 @@ test('school grounds keep planted trees, entrances and parked vehicles clear of 
     const d=doors.find(e=>e.name===name)
     assert.ok(d&&!barriers.check(d.x,d.z,.42),name)
   }
+})
+
+test('distant shadows project north-west without filling a courtyard or shadowing the sunny facade',()=>{
+  const p=[[1,1],[19,1],[19,21],[15,21],[15,6],[5,6],[5,21],[1,21]]
+  const {data,width,height}=lightField({...empty,extent:[-50,-30,50,30],buildings:[[p,'shop',6,'',16.8]]}).tex.image
+  const shadow=(x,z)=>data[4*(Math.floor((z+30)*height/60)*width+Math.floor((x+50)*width/100))+3]
+  assert.equal(shadow(-3,-8),255)
+  assert.equal(shadow(18,22),0)
+  assert.equal(shadow(9,17),0)
+  assert.equal(shadow(2,17),255)
+})
+
+test('pre-rendered atlases preserve UV bounds and include the current fonts, window and shop keys', async()=>{
+  const {fresh,files}=await import('../tools/atlasInputs.mjs')
+  if(!await fresh())return // a modified map is drawn live by the build
+  const {default:manifest}=await import('../data/atlas.json',{with:{type:'json'}})
+  assert.deepEqual(Object.keys(manifest.digests),files)
+  for(const [name,[x,y,w,h]] of Object.entries(manifest.rects)){
+    assert.ok(x>=0&&y>=0&&w>0&&h>0&&x+w<=65535&&y+h<=65535,name)
+  }
+  for(const key of ['asphalt','pave','street','bark','stop0','road0','exit','s0'])
+    assert.ok(manifest.rects[key],key)
+  const {directory}=await import('../src/directory.js')
+  for(const {key} of directory(map).panels)assert.ok(manifest.rects[key],key)
 })
 

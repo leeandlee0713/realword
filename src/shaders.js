@@ -139,7 +139,7 @@ void main(){
   #endif
   vWorld=(modelMatrix*vec4(p,1.)).xyz;
   vNorm=normalize(mat3(modelMatrix)*n);
-  if(fx==3.)vWorld.xz+=vec2(.042,.024)*sin(clockTime*1.33+vWorld.x+vWorld.z*1.6+vHeight*.32);
+  if(fx==3.||fx==61.)vWorld.xz+=vec2(.042,.024)*sin(clockTime*1.33+vWorld.x+vWorld.z*1.6+vHeight*.32);
   if(fx==38.){
     float wind=sin(vWorld.x*.48+vWorld.z*.91+clockTime*1.78);
     vWorld.xz+=vec2(.063,.027)*wind*max(0.,vHeight-.109)*vHeight;
@@ -147,32 +147,54 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);
 }`
 const sample=`
+#if !defined(WALK) && !defined(DRIVE) && !defined(OVERLAY) && !defined(PROP)
+#define WORLD
+#endif
 varying vec4 vCol;
 varying vec4 vRect;
 varying vec2 vUV;
 varying vec3 vWorld;
 varying vec3 vNorm;
 varying float vHeight;
-uniform sampler2D atlas,retail,localSigns;
+uniform sampler2D atlas,boughs,retail,localSigns;
 vec4 getTex(){
-  if(vCol.w*255.>59.5&&vCol.w*255.<60.5){
+  vec4 result=vec4(1.);
+  vec2 dx=dFdx(vUV),dy=dFdy(vUV);
+  float fx=floor(vCol.w*255.+.5);
+#if defined(PROP) || defined(ZONLY)
+  if(fx==61.){
+    vec4 branch=textureGrad(boughs,vUV,dx,dy);
+    // Remove the studio matte before lighting the edge texels.
+    float coverage=smoothstep(.283,.79,branch.a)*smoothstep(.231,.57,1.-branch.b);
+    branch.rgb=max(vec3(.031,.062,.016),(branch.rgb-vec3(.724,.732,.712)*(1.-branch.a))/max(branch.a,.53));
+    branch.rgb*=.67+.33*smoothstep(.31,.88,coverage);
+    result=vec4(branch.rgb,coverage);
+  }else
+#endif
+#if defined(WORLD)
+  if(fx==60.){
     vec2 uv=vUV.y==0.?vec2(vUV.x,.5):vec2(vUV.x+vUV.y,vUV.x-vUV.y);
     vec2 d=abs(fract(uv)-.5),aa=clamp(fwidth(uv)*.46,.006,.191);
     vec2 wire=smoothstep(vec2(.458)-aa,vec2(.458)+aa,d);
     float m=max(wire.x,wire.y)*(1.-smoothstep(.371,1.032,fwidth(uv.x)));
-    return vec4(1.,1.,1.,m);
-  }
-  if(vRect.z==0.)return vec4(1.);
-  if(vCol.w*255.>56.5&&vCol.w*255.<57.5){
+    result.a=m;
+  }else if(fx==62.){
+    vec2 p=vWorld.xz*.198;
+    result=textureGrad(atlas,vRect.xy+fract(p)*vRect.zw,dFdx(p)*vRect.zw,dFdy(p)*vRect.zw);
+  }else
+  if(fx==57.){
     vec2 uv=vRect.xy+clamp(vUV,.001,.999)*vRect.zw;
-    float mask=textureGrad(localSigns,uv,dFdx(vUV)*vRect.zw,dFdy(vUV)*vRect.zw).r;
-    return vec4(1.,1.,1.,mask);
+    float mask=textureGrad(localSigns,uv,dx*vRect.zw,dy*vRect.zw).r;
+    result.a=mask;
+  }else
+#endif
+  if(vRect.z!=0.&&(fx<41.||fx>57.)&&fx!=34.&&fx!=35.){
+    vec2 coord=vRect.xy+fract(vUV)*vRect.zw;
+    if(fx==40.)result=textureGrad(localSigns,coord,dx*vRect.zw,dy*vRect.zw);
+    else if(fx>15.&&fx<28.)result=textureGrad(retail,coord,dx*vRect.zw,dy*vRect.zw);
+    else result=textureGrad(atlas,coord,dx*vRect.zw,dy*vRect.zw);
   }
-  if((vCol.w*255.>40.5&&vCol.w*255.<57.5)||vCol.w*255.>33.5&&vCol.w*255.<35.5)return vec4(1.);
-  vec2 coord=vRect.xy+fract(vUV)*vRect.zw;
-  if(vCol.w*255.>39.5&&vCol.w*255.<40.5)return textureGrad(localSigns,coord,dFdx(vUV)*vRect.zw,dFdy(vUV)*vRect.zw);
-  if(vCol.w*255.>15.5&&vCol.w*255.<27.5)return textureGrad(retail,coord,dFdx(vUV)*vRect.zw,dFdy(vUV)*vRect.zw);
-  return textureGrad(atlas,coord,dFdx(vUV)*vRect.zw,dFdy(vUV)*vRect.zw);
+  return result;
 }
 float hash(vec2 p){
   vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -227,6 +249,7 @@ void main(){
   vec3 view=cameraPosition-vWorld;
   float d=length(view);
   view/=max(.001,d);
+#if defined(OVERLAY)
   if(fx==59.){
     float sh=pow(1.-abs(view.z),2.);
     gl_FragColor=vec4(.61,.772,.845,.254+sh*.523);
@@ -243,8 +266,10 @@ void main(){
     gl_FragColor=vec4(fx==9.?tx.rgb:tx.rgb*vCol.rgb,tx.a*(fx==9.?.94:night)*(1.-smoothstep(55.,130.,d)));
     return;
   }
+#endif
   if(tx.a<.35)discard;
   vec3 base=tx.rgb*vCol.rgb;
+#if defined(WALK)
   if(fx==30.){
     vec2 uv=fract(vUV*4.);
     float ear=smoothstep(.299,.356,abs(uv.x-.5));
@@ -254,7 +279,9 @@ void main(){
     scan*=hairline;
     base=mix(scan,vCol.rgb,max(ear,chin));
   }
+#endif
   vec3 n=normalize(vNorm);
+#if defined(OVERLAY) || defined(WORLD)
   if(fx==18.||fx==19.){
     // Street panorama as an angle-dependent reflection, with Schlick falloff.
     vec3 ref=reflect(-view,n);
@@ -276,19 +303,25 @@ void main(){
     else gl_FragColor=vec4(pano*.93+.06,1.);
     return;
   }
+#endif
+#ifdef OVERLAY
+  gl_FragColor=vec4(base,tx.a);
+#else
   float up=clamp(n.y,0.,1.);
   float sun=max(0.,dot(sunVector,n));
-  if(fx==3.)sun=sun*.5+.35;
+  if(fx==3.||fx==61.)sun=sun*.5+.35;
   float shade=shadowAt(vWorld,n,d);
-  float ao=mix(.72,1.,smoothstep(0.,2.5,vHeight));
+  float ao=mix(.637,1.,smoothstep(0.,2.38,vHeight));
   if(n.y>.65)ao=1.;
   float env=.82+.18*n.y+.045*n.x;
-  vec3 field=indoors<.5?texture2D(pools,(vWorld.xz+poolUV.xy)*poolUV.zw).rgb:vec3(0.);
+  vec4 field=indoors<.5?texture2D(pools,(vWorld.xz+poolUV.xy)*poolUV.zw):vec4(0.);
   float band=1.-smoothstep(1.21,7.36,vHeight);
+  float cover=quality<.5?.831:smoothstep(32.,54.,d)*.899;
+  shade=min(shade,1.-field.a*cover*band*(1.-smoothstep(.0,.29,night)));
   float lamp=field.r*night*band,display=field.g*night*band;
   vec3 spill=vec3(1.,.531,.236)*lamp+vec3(.398,.54,.66)*display;
   vec3 light=ambient*env*ao+direct*(sun*shade);
-  light*=1.-.26*field.b*band*max(up,.145);
+  light*=1.-.337*field.b*band*max(up,.237);
   light+=spill*(.624+.281*up+.096*n.x);
   #ifdef WALK
     light+=night*vec3(.394,.24,.137)*(.43+.45*max(0.,dot(n,vec3(-.6,.66,.46))))*(1.-smoothstep(4.,19.,d));
@@ -296,6 +329,7 @@ void main(){
   #endif
   float rim=pow(1.-abs(dot(n,view)),3.);
   vec3 lit=base*light;
+#if defined(WORLD)
   if(fx>=50.&&fx<=54.){
     // Each 1/4 UV interval is a single bay and a single floor. Use the
     // same unit seed for the glass tint and its light after sunset.
@@ -428,27 +462,47 @@ void main(){
       lit=mix(lit,base*ambient,.29)+(.11+.16*rim)*mix(haze,zenith,smoothstep(.0,.6,ray.y))+.22*sheen*direct;
     }
   }
+#endif
+#if defined(PROP)
+  if(fx==61.){
+    float backlight=pow(max(0.,dot(-view,sunVector)),2.);
+    float edge=1.-smoothstep(.26,1.,tx.a);
+    float height=smoothstep(2.12,7.65,vHeight);
+    vec3 chlorophyll=base*mix(vec3(.87,1.,1.02),vec3(.959,.973,.952),height);
+    lit=chlorophyll*(ambient*(.72+.25*height)+direct*(.18+sun*shade*.88+.48*backlight));
+    lit+=mix(vec3(.035,.061,.025),vec3(.088,.084,.056),height)*(.124+edge*.23+backlight*.68)*(1.-night);
+    lit=mix(lit,vec3(.62,.685,.778),snow*smoothstep(.426,.83,tx.g)*.922);
+  }
+#endif
+#if defined(WORLD) || defined(PROP)
   if(fx==3.){
     lit=base*(ambient*.88+direct*(.19+sun*shade));
     lit+=base*rim*.07;
     lit=mix(lit,vec3(.52,.6,.72)*(.8+tx.r*.2),snow*smoothstep(.70,1.,tx.r)*.89);
   }
+#endif
+#if defined(WORLD) || defined(PROP)
   if(fx==26.){
     float edge=min(min(vUV.x,1.-vUV.x),min(vUV.y,1.-vUV.y));
     vec3 warm=base*vec3(.75,.704,.642)*(.81+.22*smoothstep(.0,.098,edge));
     lit=mix(lit*.79+.07*haze,warm,night);
   }
+#endif
   if(fx==27.)lit+=rim*haze*.127+direct*.062*sun;
+#if defined(WORLD) || defined(PROP)
   if(fx==25.){
     float u=fract(vUV.y);
     lit*=mix(.73,1.,smoothstep(.0,.063,u));
   }
+#endif
+#if defined(WORLD) || defined(PROP)
   if(fx==15.){
     float bark=dot(tx.rgb,vec3(.23,.66,.11));
     lit=lit*(1.12+1.32*bark)+vec3(.053,.056,.059)*(.43+bark);
     lit+=vec3(.089,.078,.061)*bark*clamp(n.x+.47*n.y,0.,1.);
     lit+=vec3(.049,.055,.065)*rim;
   }
+#endif
   if(fx==1. || fx==5. || fx==11.){
     vec3 re=reflect(-view,n);
     float facing=clamp(.5+.7*re.y,0.,1.);
@@ -470,6 +524,7 @@ void main(){
   if(fx==6.) lit=mix(base*.87,base*1.5+vec3(.17),night);
   if(fx==8.) lit=base*vec3(1.3,1.,1.);
 ${bulbColour}
+#if defined(WORLD)
   if(fx==4.){
     vec2 p=vWorld.xz;
     float t=clockTime*.371;
@@ -498,9 +553,17 @@ ${bulbColour}
     lit+=vec3(1.,.932,.773)*.126*smoothstep(2.18,2.578,a+b+fine)*(.851-.6*night);
     lit+=vec3(.16,.091,.041)*night*field.r*(.6+.74*fine);
   }
+  if(fx==62.){
+    float flake=smoothstep(.225,.532,tx.r);
+    float stain=noise2(vWorld.xz*.79);
+    float ink=clamp(.487+.398*flake+.123*stain,.3,1.);
+    lit=light*mix(tx.rgb*.803,vCol.rgb*vec3(.976,.971,.964),ink)+rim*.039;
+  }
   if(fx==7.||fx==10.||fx==28.||fx==29.){
     float uneven=noise2(vWorld.xz*.25);
-    lit*=.96+.07*uneven;
+    float wear=noise2(vWorld.xz*1.724);
+    lit*=.911+.139*uneven+.051*wear;
+    if(fx==10.)lit+=rim*vec3(.037,.045,.056)*(.5+.5*uneven)*(1.-night);
     if(snow>.01){
       float flake=uneven+.2*noise2(vWorld.xz*1.8)+.13*tx.r;
       lit=mix(lit,vec3(.65,.715,.83)+.085*uneven,snow*smoothstep(.39,.78,flake)*(fx==10.?.41:1.));
@@ -508,7 +571,7 @@ ${bulbColour}
     if(fx==28.||fx==29.){
       vec2 seams=fract(vUV*(fx==28.?8.:1.));
       float edge=min(min(seams.x,1.-seams.x),min(seams.y,1.-seams.y));
-      lit*=.81+.19*smoothstep(.0,.036,edge);
+      lit*=.885+.115*smoothstep(.0,.036,edge);
       float shine=(.047+.066*uneven)*rim;
       lit+=shine*(vec3(.28,.36,.44)+.56*spill);
       if(fx==29.)lit=(lit+vec3(.099,.055,.006)*tx.r)*mix(vec3(1.),vec3(.583,.578,.477),dusk);
@@ -516,6 +579,7 @@ ${bulbColour}
     }
     if(fx==10.)lit+=spill*rim*.147;
   }
+#endif
   if(snow>0. && up>.91 && vHeight>.26 && fx==0.)lit=mix(lit,vec3(.72,.78,.88),snow*.62);
   if(indoors>.5){
     vec2 p=vWorld.xz;
@@ -533,6 +597,7 @@ ${bulbColour}
     if(fx==1.)lit=base*lamp+.13*rim;
     if(fx==5.)lit=base*mix(1.1,.41,night);
   }
+#if defined(WORLD)
   if(fx==58.){
     // FIBA-style court lines in metres, filtered even at grazing angles.
     vec2 q=abs(vWorld.xz);
@@ -557,6 +622,8 @@ ${bulbColour}
     float sit=smoothstep(4.7,8.96,q.x)*.121+smoothstep(9.5,13.2,q.y)*.15;
     lit=court*(1.-sit)+vec3(.128,.136,.154)*rim+vec3(.157,.14,.12)*fixtures;
   }
+#endif
+#if defined(WALK)
   if(fx==30.||fx==31.){
     float diffuse=dot(n,normalize(vec3(-.29,.898,.36)));
     vec3 soft=vec3(1.018,.971,.948)*(.131*diffuse+.107);
@@ -577,6 +644,8 @@ ${bulbColour}
     lit*=.957+folds*.034+detail*.022*weave;
     lit+=base*edge*.078;
   }
+#endif
+#if defined(DRIVE) || defined(PROP)
   if(fx==34.||fx==35.){
     vec3 ray=reflect(-view,n);
     vec2 st=vec2(.5+.423*ray.x+.054*sin(vWorld.z*.413),.55-.737*ray.y);
@@ -600,6 +669,8 @@ ${bulbColour}
     }
   }
   if(fx==36.)lit=base*(.763+.461*night)+.045;
+#endif
+#if defined(PROP) || defined(WORLD)
   if(fx==38.){
     float root=smoothstep(.034,.33,vHeight);
     float glow=max(dot(-n,sunVector),0.);
@@ -615,6 +686,8 @@ ${bulbColour}
     lit+=haze*.15*rim*(1.-wet);
     if(snow>.1)lit=mix(lit,vec3(.83,.88,.921),snow*smoothstep(.21,.97,up)*wet);
   }
+#endif
+#if defined(WORLD) || defined(PROP)
   if(fx==16.){
     vec2 uv=fract(vUV);
     float edge=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
@@ -622,6 +695,7 @@ ${bulbColour}
     lit=base*ao*vec3(1.,.99,.96)*(.93+.12*night);
     lit+=pow(base,vec3(4.))*vec3(.10,.093,.065);
   }
+#endif
   if(fx==17.||fx==40.||fx==57.){
     float wash=.5+.5*sin(vUV.x*19.4);
     lit=base*(.82+.11*shade*sun+.14*night+.047*wash);
@@ -632,6 +706,7 @@ ${bulbColour}
     float k=.5+.5*sin(mirror.y*18.+mirror.x*3.);
     lit=base*(.67+.45*k+.21*rim+sun*shade*.27)+.11*haze;
   }
+#if defined(WORLD) || defined(PROP)
   if(fx==21.||fx==22.){
     vec3 lamp=vec3(1.,.91,.795)*(.77+.12*n.y+.045*n.x+.086*cos(vWorld.x*1.66)*cos(vWorld.z*2.66));
     if(indoors>1.5&&indoors<2.5)lamp=vec3(.99,1.,1.04)*(.88+.077*n.y+.045*n.z+.049*cos(vWorld.z*1.7));
@@ -654,21 +729,25 @@ ${bulbColour}
     float localLight=indoors>.5?1.:mix(.54+.37*shade*sun,.58+.26*shade*sun,night);
     lit=base*localLight*vec3(1.,.979,.932)*(.83+.18*smoothstep(.05,.64,1.-fract(vUV.y)));
   }
+#endif
   if(indoors<.5){
     if(fx==2.)lit*=1.-.37*dusk;
     if(fx==16.)lit*=mix(vec3(1.),vec3(.69,.612,.518),dusk);
     if(fx==17.||fx==40.)lit*=mix(vec3(1.),vec3(.743,.67,.633),dusk);
     if(fx==20.||fx==21.||fx==23.)lit*=1.-.34*dusk;
     if(fx==0.||fx==15.||fx==25.||fx==27.)lit*=1.-.102*dusk;
-    if(fx==3.)lit*=mix(vec3(1.),vec3(.58,.676,.787),dusk);
+    if(fx==3.||fx==61.)lit*=mix(vec3(1.),vec3(.58,.676,.787),dusk);
     float vibrance=dot(lit,vec3(.2126,.7152,.0722));
-    lit=mix(lit,vec3(vibrance),.089*dusk);
+    lit=mix(lit,vec3(vibrance),.089*dusk+.137*(1.-night));
+    vec3 shoulder=lit-max(lit-.797,vec3(0.))*.231;
+    lit=mix(lit,shoulder*(1.063-.012*night)-vec3(.027,.026,.022),1.-night);
     lit=mix(lit,max(lit*1.08-vec3(.037,.032,.025),vec3(.014,.025,.039)),dusk*.86);
   }
   float density=.0029+(quality<.85?.00155:0.)+.001*night+.0018*snow+.0092*dusk;
   float fog=1.-exp(-pow(max(0.,d-4.8)*density,1.42));
   if(fx==36.||fx==6.||fx==8.||fx==12.||fx==13.)fog*=1.-.43*dusk;
   gl_FragColor=vec4(mix(lit,haze,fog),1.);
+#endif
 }`
 export const skyV=`
 varying vec3 dir;
@@ -688,10 +767,14 @@ void main(){
   vec3 c=mix(haze,zenith,sqrt(smoothstep(0.,.85,rise)));
   float sun=max(0.,dot(d,sunVector));
   if(d.y>.03){
-    vec2 p=d.xz/(rise+.025)*1.9+vec2(clockTime*.0028,0.);
-    float f=noise2(p)*.55+noise2(p*2.37)*.23+noise2(p*5.14)*.13+noise2(p*10.)*.06+noise2(p*21.)*.03;
-    float clouds=smoothstep(.51,.76,f)*smoothstep(.035,.29,rise)*(1.-dusk*.758);
-    c=mix(c,mix(vec3(.98,.975,.95),haze,.2+night*.74),clouds*.92);
+    vec2 p=d.xz/(rise+.025)*2.13+vec2(clockTime*.0031,0.);
+    vec2 curl=.47*vec2(noise2(p*2.14),noise2(p*1.64+1.9));
+    p+=curl;
+    float f=noise2(p)*.493+noise2(p*2.37)*.23+noise2(p*5.14)*.134+noise2(p*10.)*.074+noise2(p*21.)*.046+noise2(p*45.)*.023;
+    float clouds=smoothstep(.49,.713,f)*smoothstep(.035,.29,rise)*(1.-dusk*.758);
+    float cloudShade=smoothstep(.34,.71,noise2(p+sunVector.xz*.41));
+    vec3 silver=mix(vec3(.998,.979,.964),vec3(.77,.82,.875),cloudShade*.79);
+    c=mix(c,mix(silver,haze,.12+night*.84),clouds*.976);
     c+=vec3(1.,.7,.42)*(.24*pow(sun,6.)+.5*pow(sun,150.)+.9*smoothstep(.99958,.99988,sun))*(1.-.72*night)*(1.-dusk);
     float star=hash(floor(d.xz*425./(d.y+.15)));
     c+=vec3(.62,.78,1.)*night*step(.9992,star)*smoothstep(.14,.55,rise)*(1.-snow)*(1.-dusk);

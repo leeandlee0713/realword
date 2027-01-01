@@ -1,13 +1,29 @@
+import {fresh,files} from './atlasInputs.mjs'
 import {build} from 'esbuild'
 import {createHash} from 'node:crypto'
 import {readFile,writeFile,copyFile,mkdir} from 'node:fs/promises'
 await mkdir('docs',{recursive:true})
-await build({entryPoints:['src/main.js'],bundle:true,outfile:'docs/walk.js',format:'iife',target:'es2020',minify:true,legalComments:'eof',loader:{'.webp':'dataurl'}})
+const baked=await fresh()
+console.info(baked?'Using pre-rendered street textures':'Using live canvas textures. Run node tools/bake.mjs to refresh.')
+await build({define:{BAKED_TEXTURES:String(baked)},entryPoints:['src/main.js'],bundle:true,outfile:'docs/walk.js',format:'iife',target:'es2020',minify:true,legalComments:'eof',loader:{'.webp':'dataurl'}})
 await copyFile('src/ui.css','docs/walk.css')
 // Give each build its own asset URLs so a returning visitor doesn't get
 // an earlier script with the latest page out of an HTTP cache.
 let html=await readFile('src/index.html','utf8')
-for(const file of ['walk.css','walk.js']){
+const chunks=[]
+if(baked){
+  // Independently cacheable, with no cross-origin image requests over file://.
+  for(const name of files){
+    const file=name+'.js'
+    const b=await readFile('data/'+name+'.webp')
+    const payload='(function(){var im=new Image();(globalThis.realwordBanks??={}).'+name+'=im;im.src="data:image/webp;base64,'+b.toString('base64')+'";im.decode().catch(function(){});})();\n'
+    await writeFile('docs/'+file,payload)
+    chunks.push(file)
+  }
+  const scripts=chunks.map(f=>'<script defer src="./'+f+'"></script>').join('\n')
+  html=html.replace('<script defer src="./walk.js"',scripts+'\n<script defer src="./walk.js"')
+}
+for(const file of ['walk.css','walk.js',...chunks]){
   const tag=createHash('sha256').update(await readFile('docs/'+file)).digest('hex').slice(0,12)
   html=html.replace('./'+file+'"','./'+file+'?v='+tag+'"')
 }

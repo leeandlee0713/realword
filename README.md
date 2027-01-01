@@ -89,6 +89,8 @@ python -m http.server 8080 --bind 127.0.0.1 --directory docs
 
 [로컬 산책 화면](http://localhost:8080/)에서 확인합니다. `?stats`를 붙이면 초당 프레임 수, 그리기 호출 수, 좌표와 근처 주민 수를 볼 수 있습니다. 정적 파일은 GitHub Pages의 `main` 브랜치 `/docs` 폴더에서 제공합니다. 코드를 바꾼 뒤 빌드 결과도 함께 커밋하세요.
 
+가게나 건물 이름을 바꾸면 빌드 도구가 변경을 감지해 실행할 때 간판을 새로 그립니다. 첫 접속 시간을 줄이려면 `node tools/bake.mjs`를 실행한 뒤 터미널에 표시되는 로컬 주소를 한글 글꼴이 설치된 Chrome으로 여세요. ‘텍스처 만들기’를 누르고 완료 메시지가 뜨면 `pnpm test`와 `pnpm build`를 실행하세요. `data/atlas.json`과 재질 파일 세 개, `docs`의 빌드 결과를 같이 반영하면 됩니다.
+
 - `src/main.js`, `src/motion.js`, `src/interact.js`에서 입력과 이동, 건물 출입 및 물건 선택을 처리합니다.
 - `src/society.js`, `src/navigation.js`, `src/choices.js`, `src/notebook.js`에서 주민 행동과 대화, 기록을 관리합니다.
 - `src/physics.js`와 `src/traffic.js`에서 강체와 차량을 시뮬레이션합니다.

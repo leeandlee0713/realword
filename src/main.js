@@ -1,3 +1,4 @@
+import {mark} from './startup.js'
 import {landOnSpan} from './overpass.js'
 import map from '../data/geumgok.json'
 import {Interaction} from './interact.js'
@@ -41,18 +42,23 @@ setIcons()
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost')})
 async function start(){
   await progress('금곡동 지도를 펼치고 있어요',18)
+  mark('init')
   const world=await createRenderer(canvas,map)
   const barriers=new Barriers(map),player=new Walker(barriers)
   bikeObstacles(barriers)
   outdoorFurniture(barriers,map)
+  mark('collision')
   await progress('건물과 산책로를 그리는 중이에요',38)
   ground(world,map)
+  mark('ground')
   const blocks=buildings(world,map)
   await progress('상점과 가로수를 배치하고 있어요',64)
   const street=streets(world,map)
   const cars=traffic(world,map)
+  mark('street')
   world.group()
   const crowd=people(world)
+  mark('crowd')
   await progress('동네 사람들을 만나러 가는 중이에요',86)
   const keys=new Set(),stick=[0,0]
   let camGrab,joyGrab,photo=false,hide=false,time=4,elapsed=0,quality=1,toastTimer,lastFrame=0,lastUpdate=-1,lastMap=-1,lastLabel=-1
@@ -70,6 +76,7 @@ async function start(){
   world.group(world.outside)
   const shopDoors=slidingDoors(world,c.doors)
   const cat=new CatWalk(world)
+  mark('services')
   c.cat=cat
   c.life.cat=cat.center
   function catMode(enabled){
@@ -96,6 +103,7 @@ async function start(){
   diagnostics.id='stats'
   diagnostics.hidden=!new URLSearchParams(location.search).has('stats')
   $('stage').appendChild(diagnostics)
+  mark('map')
   let count=0,lastSample=performance.now()
   let cpu=0,paint=0,sample=0,slow=0
   const probe=()=>{
@@ -295,7 +303,9 @@ async function start(){
     world.setTime(0,true)
     if(!atlas.land(query))player.pitch=.095
   }
+  let starts=0
   function frame(now,fallback=false){
+    if(starts===0)mark('frame1');else if(starts===1)mark('frame2')
     if(!diagnostics.hidden)probe()
     const wall=lastFrame?(now-lastFrame)/1000:0,dt=clamp(wall,0,.167)
     lastFrame=now
@@ -349,7 +359,9 @@ async function start(){
     const visible=!c.room&&windowPeople.length?agents.concat(windowPeople):agents
     crowd(focus,visible,first||!!c.ph.ragdoll,world.lite,c.room)
     if(!diagnostics.hidden)cpu+=probe()
+    if(!starts)mark('objects')
     world.render(focus,dt,elapsed,wall)
+    if(starts++===0)mark('draw')
     if(hud.classList.contains('economy')!==world.lite)hud.classList.toggle('economy',world.lite)
     if(!diagnostics.hidden){
       count++
@@ -377,6 +389,7 @@ async function start(){
   }
   await progress('거리의 빛과 그림자를 맞추고 있어요',95)
   await world.ready
+  mark('ready')
   $('loadValue').textContent='100%'
   document.querySelector('.line i').style.width='100%'
   drive(frame,modal)

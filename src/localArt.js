@@ -1,3 +1,4 @@
+import {mark} from './startup.js'
 import * as T from 'three'
 import {atlas} from './mesh.js'
 import {directory} from './directory.js'
@@ -35,6 +36,7 @@ export async function makeDirectoryAtlas(map){
   const roster=new Image()
   roster.src=rosterArt
   await roster.decode()
+  mark('labelsStart')
   const canvas=document.createElement('canvas')
   const {entries,rects,width,height}=signLayout(directory(map).panels)
   canvas.width=width;canvas.height=height
@@ -286,6 +288,7 @@ export async function makeDirectoryAtlas(map){
     ctx.restore()
   })
   const tex=new T.CanvasTexture(canvas)
+  mark('labels')
   tex.anisotropy=4
   tex.flipY=false
   return tex

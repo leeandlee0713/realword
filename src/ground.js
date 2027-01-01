@@ -59,19 +59,19 @@ export function ground(world,map){
     if(w<9&&Math.hypot(x+1049.82,z+5.98)<52)continue
     if(w>=11){
       for(const sign of [-1,1]){
-        m.ribbon(p,sign*(school?1.248:.14),.12,.081,0xffbc36)
-        m.ribbon(p,sign*(w*.5-.39),.115,.082,0xf5eece)
+        m.ribbon(p,sign*(school?1.248:.14),.12,.081,0xffbc36,'asphalt',FX.marking)
+        m.ribbon(p,sign*(w*.5-.39),.115,.082,0xf5eece,'asphalt',FX.marking)
         const n=!school&&w>18?3:2
         const track=new Track(p)
         for(let lane=1;lane<n;lane++){
           for(let k=1;k<track.length-1;k+=7.4){
             const [x,z,u,v]=track.at(k,sign*(school?5.922:lane*w*.5/n))
-            m.floor(new Frame(x,z,u,v),0,.081,0,3.7,.14,0xe1ded4)
+            m.floor(new Frame(x,z,u,v),0,.081,0,3.7,.14,0xe1ded4,'asphalt',FX.marking)
           }
         }
       }
     }else{
-      m.ribbon(p,0,.108,.081,0xeebb58)
+      m.ribbon(p,0,.108,.081,0xeebb58,'asphalt',FX.marking)
     }
   }
   for(const [s,p] of map.curbs){
@@ -101,12 +101,12 @@ export function ground(world,map){
   for(const [x,z,dx,dz,w] of map.cross){
     const f=new Frame(x,z,dx,dz),n=Math.floor((w-.4)/.89)
     const color=yellowZebra(x,z)?0xffc229:0xf4f1e9
-    for(let j=0;j<n;j++)m.floor(f,0,yellowZebra(x,z)?.116:.087,(j-(n-1)*.5)*.89,jungchon(x,z)?3.02:3.9,.46,color)
-    m.floor(f,2.95,yellowZebra(x,z)?.114:.088,-w*.25,.38,w*.48,0xf2eee3)
+    for(let j=0;j<n;j++)m.floor(f,0,yellowZebra(x,z)?.116:.087,(j-(n-1)*.5)*.89,jungchon(x,z)?3.02:3.9,.46,color,'asphalt',FX.marking)
+    m.floor(f,2.95,yellowZebra(x,z)?.114:.088,-w*.25,.38,w*.48,0xf2eee3,'asphalt',FX.marking)
     if(w>11&&!jungchon(x,z)){
       // Direction arrow on approach to crosswalk.
-      m.floor(f,9.2,.089,-w*.25,3.1,.23,0xf2eee3)
-      for(const sign of [-1,1])m.floor(f.move(7.94,-w*.25+.259*sign,.57*sign),0,.089,0,1.14,.21,0xf2eee3)
+      m.floor(f,9.2,.089,-w*.25,3.1,.23,0xf2eee3,'asphalt',FX.marking)
+      for(const sign of [-1,1])m.floor(f.move(7.94,-w*.25+.259*sign,.57*sign),0,.089,0,1.14,.21,0xf2eee3,'asphalt',FX.marking)
     }
   }
   // Diagonal zebra stripes appear between the four parallel crossings.
@@ -116,8 +116,8 @@ export function ground(world,map){
     const f=new Frame((x+a)/2,(z+b)/2,(a-x)/d,(b-z)/d)
     const marked=jungchon(x,z),paint=marked?0xffca25:0xebeae4
     for(const s of [-1,1]){
-      for(let u=2.43;u<d/2-(marked?1.71:2.33);u+=.867)m.floor(f,u*s,marked?.117:.092,0,.444,3.189,paint)
-      for(const v of [-1,1])m.floor(f,.232*d*s,marked?.118:.094,1.677*v,d*.323,.104,marked?0xffca25:0xe8e5d8)
+      for(let u=2.43;u<d/2-(marked?1.71:2.33);u+=.867)m.floor(f,u*s,marked?.117:.092,0,.444,3.189,paint,'asphalt',FX.marking)
+      for(const v of [-1,1])m.floor(f,.232*d*s,marked?.118:.094,1.677*v,d*.323,.104,marked?0xffca25:0xe8e5d8,'asphalt',FX.marking)
     }
   }
   campusFloor(m,directory(map).street,map)

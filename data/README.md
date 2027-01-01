@@ -141,6 +141,17 @@ Eight individual strips with the same proportions, tile edge to tile edge, each 
 
 `materials.webp`는 나무껍질, 콘크리트, 아스팔트와 보도용 화강석의 원본 재질을 묶은 이미지입니다. 이미지 생성 도구로 별도 제작한 뒤 `src/art.js`에서 도로와 건물 텍스처에 사용합니다. 참고 게시글의 사진은 게임에 포함하지 않았습니다.
 
+`branches.webp`는 이 프로젝트용으로 만든 투명 배경 수관 네 가지입니다. 가까운 가로수에는 여러 각도로 나뉜 잔가지 묶음을, 먼 가로수에는 수가 적은 잎 묶음을 사용합니다. 줄기와 가지의 형태, 색, 높이와 바람에 흔들리는 동작은 코드로 따로 계산합니다.
+
+<details>
+<summary>branches.webp 생성 프롬프트</summary>
+
+Photorealistic tree foliage material atlas for a realistic Korean neighborhood simulation. Create a square 1:1 flat texture atlas consisting of EXACTLY FOUR separate isolated cut-out leafy branch clusters arranged as an even 2 by 2 grid, each branch cluster centered in its own quarter. Pure transparent background through delicate holes between the leaves and around the silhouettes, no frame, no border, no text. All four cutouts completely separated with an invisible narrow straight gap crossing the center of canvas horizontally and vertically. Each cluster very nearly fills its tile as a broadly rounded billowing silhouette but NO leaf or twig touches the tile edge. These must look like extremely detailed outdoor macro photographs of actual dense tree boughs, not drawings, not whole trees, no main trunk, no ground, no pot. Hundreds of small asymmetrically arranged leaves per bough. Varied leaf sizes and pale, subtly translucent edges, soft diffuse daylight from above, brown forked twig networks and deep, natural softly shadowed layers within. Photographic realism of tiny branchlets and leaf veins, desaturated mid-summer colors. TOP LEFT quarter: large dense rounded three dimensional cluster of medium green Japanese zelkova branches, tiny serrated leaves, sparse tapered tips. TOP RIGHT quarter: slightly upward swept open mature ginkgo branches with hundreds of pale yellow-green fan leaves, dappled highlights at tips. BOTTOM LEFT: a dense horizontally spreading cloud of realistic Korean red pine boughs, little muted jade needle tufts forming broad thick masses on irregular reddish twigs, visible fine texture and realistic irregular contour. BOTTOM RIGHT: varied dark woodland green broadleaf branches of a spreading Korean oak with scattered fresh tips, asymmetrical fringe and irregular open gaps between hundreds of tiny leaves. Everything fills a square perfectly structured four-tile texture sheet with a true transparent alpha channel. No people or manmade objects.
+
+</details>
+
+`surfaces.webp`, `stores.webp`, `signs.webp`에는 게임이 사용하는 노면·실내·간판 이미지가 들어 있습니다. 편집 원본은 `src/art.js`, `src/retailArt.js`, `src/localArt.js`와 아래에 기록한 이미지입니다. `tools/bake.mjs`가 브라우저에서 세 이미지를 한 번 그려 저장하며 한글 간판에는 무손실 인코딩을 씁니다. 제작 도구가 기록한 직사각형 좌표는 16비트 정규화 정수입니다. 원본이나 배치가 달라지면 기존 이미지를 재사용하지 않습니다.
+
 <details>
 <summary>materials.webp 생성 프롬프트</summary>
 

@@ -4,6 +4,7 @@ const matrix=new T.Matrix4(),bounds=new T.Sphere()
 const plane={x:0,z:0}
 export class Instances{
   constructor(world,make,count,material=world.materials.base,shadow=true,rig=false){
+    if(material===world.materials.base&&world.materials.prop)material=world.materials.prop
     const m=new MeshData(rig)
     make(m)
     const geo=m.geometry()

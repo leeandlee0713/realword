@@ -1,3 +1,4 @@
+import {mark} from './startup.js'
 import * as T from 'three'
 import balconyArt from '../data/balconies.webp'
 import rearArt from '../data/rear.webp'
@@ -5,15 +6,17 @@ import {AutoDetail} from './performance.js'
 import {lightField} from './lighting.js'
 import {makeAtlas} from './art.js'
 import portraits from '../data/residents.webp'
+import treeArt from '../data/branches.webp'
 import {makeRetailAtlas} from './retailArt.js'
 import {makeDirectoryAtlas} from './localArt.js'
+import {bakedTextures} from './baked.js'
 import {vertex,fragment,depth,skyV,skyF} from './shaders.js'
 import {random,clamp} from './space.js'
 import {waterView} from './water.js'
 import {elevation,drape,subdivide,profile} from './terrain.js'
 const vec=(...a)=>new T.Vector3(...a)
 export const times=[
-  {name:'낮',hour:'14:20',sunVector:[.29,.84,.52],ambient:[.67,.735,.82],direct:[.56,.485,.37],zenith:[.21,.57,.90],haze:[.84,.91,.97],night:0,snow:0},
+  {name:'낮',hour:'14:20',sunVector:[.29,.84,.52],ambient:[.594,.675,.748],direct:[.592,.512,.412],zenith:[.292,.532,.769],haze:[.818,.874,.918],night:0,snow:0},
   {name:'노을',hour:'18:10',sunVector:[-.73,.27,.42],ambient:[.68,.60,.65],direct:[.82,.47,.20],zenith:[.36,.46,.77],haze:[1.,.74,.55],night:.31,snow:0},
   {name:'밤',hour:'21:30',sunVector:[-.8,.44,-.4],ambient:[.26,.31,.45],direct:[.09,.13,.24],zenith:[.024,.046,.139],haze:[.16,.22,.36],night:1,snow:0},
   {name:'눈 오는 밤',hour:'20:40',sunVector:[.15,.64,.56],ambient:[.35,.4,.53],direct:[.165,.15,.16],zenith:[.125,.14,.255],haze:[.55,.56,.68],night:1,snow:1},
@@ -24,13 +27,15 @@ export async function createRenderer(canvas,map){
   const aa=multisample?multisample==='1':!(navigator.hardwareConcurrency<=8||navigator.deviceMemory<=4)
   const renderer=new T.WebGLRenderer({canvas,antialias:aa,alpha:false,powerPreference:'high-performance'})
   renderer.info.autoReset=false
+  mark('gl')
   const scene=new T.Scene(),outside=new T.Group(),inside=new T.Group(),camera=new T.PerspectiveCamera(57,1,.14,880)
   scene.add(outside,inside)
   inside.visible=false
   let targetGroup=outside
   camera.rotation.order='YXZ'
   const loader=new T.TextureLoader()
-  const textures=Promise.all([makeAtlas(map),makeRetailAtlas(),loader.loadAsync(portraits),loader.loadAsync(balconyArt),loader.loadAsync(rearArt),makeDirectoryAtlas(map)])
+  const [streetTextures,stores,letteringTexture]=BAKED_TEXTURES?bakedTextures():[makeAtlas(map),makeRetailAtlas(),makeDirectoryAtlas(map)]
+  const textures=Promise.all([streetTextures,stores,loader.loadAsync(portraits),loader.loadAsync(balconyArt),loader.loadAsync(rearArt),letteringTexture,loader.loadAsync(treeArt)])
   const shadowCamera=new T.OrthographicCamera(-49,49,49,-49,.15,260)
   shadowCamera.layers.set(1)
   const small=matchMedia('(pointer:coarse)').matches
@@ -46,11 +51,13 @@ export async function createRenderer(canvas,map){
   const target=shadowMap(small?1024:2048),mobile=shadowMap(small?512:768)
   const uniforms={atlas:{value:null},shadows:{value:target.depthTexture},movingShadows:{value:mobile.depthTexture},lightMatrix:{value:new T.Matrix4()},movingMatrix:{value:new T.Matrix4()},clockTime:{value:0},quality:{value:1},indoors:{value:0}}
   uniforms.retail={value:null}
+  uniforms.boughs={value:null}
   uniforms.clockHands={value:new T.Vector2()}
   uniforms.localSigns={value:null}
   uniforms.faces={value:null}
   uniforms.balconies={value:null};uniforms.rearWindows={value:null}
   const lighting=lightField(map)
+  mark('pool')
   uniforms.pools={value:lighting.tex}
   uniforms.poolUV={value:lighting.uv}
   uniforms.dusk={value:0}
@@ -99,11 +106,12 @@ export async function createRenderer(canvas,map){
   const mat=(config)=>new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide,...config})
   const materials={
     base:mat({}), person:mat({defines:{WALK:1}}),
+    prop:mat({defines:{PROP:1}}),
     drive:mat({defines:{DRIVE:1}}),
-    glass:mat({transparent:true,depthWrite:false,forceSinglePass:true}),
-    shade:mat({transparent:true,depthWrite:false,forceSinglePass:true}),
-    halo:mat({transparent:true,depthWrite:false,blending:T.AdditiveBlending,forceSinglePass:true}),
-    depth:mat({fragmentShader:depth,colorWrite:false,uniforms:{atlas:uniforms.atlas,localSigns:uniforms.localSigns,retail:uniforms.retail,clockTime:uniforms.clockTime}}),
+    glass:mat({defines:{OVERLAY:1},transparent:true,depthWrite:false,forceSinglePass:true}),
+    shade:mat({defines:{OVERLAY:1},transparent:true,depthWrite:false,forceSinglePass:true}),
+    halo:mat({defines:{OVERLAY:1},transparent:true,depthWrite:false,blending:T.AdditiveBlending,forceSinglePass:true}),
+    depth:mat({defines:{ZONLY:1},fragmentShader:depth,colorWrite:false,uniforms:{boughs:uniforms.boughs,atlas:uniforms.atlas,localSigns:uniforms.localSigns,retail:uniforms.retail,clockTime:uniforms.clockTime}}),
   }
   const sky=new T.Mesh(new T.BoxGeometry(2,2,2),mat({vertexShader:skyV,fragmentShader:skyF,depthWrite:false,side:T.BackSide}))
   sky.frustumCulled=false;sky.renderOrder=100; scene.add(sky)
@@ -132,17 +140,23 @@ export async function createRenderer(canvas,map){
   // decode and the simulation constructs its geometry. No placeholder draws.
   const warmup=new T.Group(),preview=new T.PlaneGeometry(1,1)
   for(const material of Object.values(materials)){
-    warmup.add(new T.InstancedMesh(preview,material,1))
-    if(material!==materials.person&&material!==materials.drive)warmup.add(new T.Mesh(preview,material))
+    if(material!==materials.base)warmup.add(new T.InstancedMesh(preview,material,1))
+    if([materials.base,materials.glass,materials.shade,materials.depth].includes(material))warmup.add(new T.Mesh(preview,material))
   }
   scene.add(warmup)
   const ready=renderer.compileAsync(scene,camera).finally(()=>{
+    mark('linked')
     for(const mesh of warmup.children)if(mesh.isInstancedMesh)mesh.dispose()
     preview.dispose()
   })
   warmup.removeFromParent()
-  const [atlas,retail,faces,balconies,rearWindows,lettering]=await textures
+  mark('compile')
+  const [atlas,retail,faces,balconies,rearWindows,lettering,branches]=await textures
+  mark('textures')
   uniforms.localSigns.value=lettering
+  branches.flipY=false
+  branches.anisotropy=2
+  uniforms.boughs.value=branches
   for(const tex of [balconies,rearWindows]){
     tex.flipY=false;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=2
     tex.needsUpdate=true

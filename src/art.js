@@ -1,3 +1,4 @@
+import {mark} from './startup.js'
 import * as T from 'three'
 import interiors from '../data/interiors.webp'
 import materials from '../data/materials.webp'
@@ -38,6 +39,7 @@ export async function makeAtlas(map){
   const img=new Image(),surface=new Image()
   img.src=interiors;surface.src=materials
   await Promise.all([img.decode(),surface.decode()])
+  mark('atlasStart')
   const c=document.createElement('canvas'),r=random(382)
   c.width=c.height=4096
   const ctx=c.getContext('2d',{willReadFrequently:true})
@@ -331,6 +333,7 @@ export async function makeAtlas(map){
   const tx=new T.CanvasTexture(c)
   tx.flipY=false
   tx.anisotropy=4
+  mark('atlas')
   return tx
 }
 
