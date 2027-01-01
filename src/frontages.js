@@ -171,7 +171,11 @@ const locations=[
   // registered here but stand off this face (해태식육점 is signed on the pier
   // of the drive), so they are kept on the back.
   ['금곡로197번길 18-37',0,[['상록회관',23,'f5f5ef','1f9b4e',4.2,'','상록회관','hall'],['미소부동산',-1,'d9cfba','d5207a',4.2,'','미소부동산','estate9'],['굿프라임',-1,'d8cdb7','5b5249',3],['배부장찌개',14,'1a1918','f7f4ed',10.5,'','배부장찌개','tavern'],['',0,'','',6.7,'','굿프라임 주차장','drive']],[],'ribbon',2,[['한신우동',6],['해태식육점',18]]],
-  ['금곡로197번길 18-39',0,[['라라약국',3],['초밥본연',22],['가보칼국수',6],['대성유통과일',18]],[],'medical',3,[['타코의정석',20],['무인치즈실내복',13],['미상주먹김밥',21]]],
+  // Face 0 from the west: the stair hall with the small boards of 가보칼국수,
+  // 초밥본연 and others beside its door, 샤브당, a terracotta front whose only
+  // mark is a round plate (read as 쉼, not certain), 타코의 정석, the shop
+  // signed cheese and the drive. The other registered names were not seen.
+  ['금곡로197번길 18-39',0,[['MS메디컬스퀘어',-1,'d9cdb8','4a4540',3],['샤브당',22,'8cc63f','ffffff',4.5,'','샤브당','awning'],['쉼',14,'b8693f','f3efe6',5,'','쉼','awning'],['타코의정석',20,'efefec','1b1b1b',5,'','타코의 정석','awning'],['무인치즈실내복',13,'15161a','b9a2ea',5.5,'','cheese','awning'],['',0,'','',4,'','','drive']],[],'medical',3,[['라라약국',3],['가보칼국수',6],['초밥본연',22],['대성유통과일',18],['미상주먹김밥',21]]],
   // Face 3 looks across 금곡로197번길 to 우주선공원. Widths are metres
   // measured from the road view at (449,-233): a brick-red corner unit, two
   // glazed units with nothing let, 화춘연가, then one more glazed unit.
@@ -227,6 +231,8 @@ for(const [address,main,list,signs=[],form='ribbon',back,more] of locations){
     [2,77,21,'엔오헤어룸','f3f3f0','17181a','n5 HAIR ROOM  2F',.373,0,.1],
     [4,60,30,'코드뮤직','28617d','fffdf2'],
   )
+  // Letters seen high on the stone of 18-39.
+  if(address==='금곡로197번길 18-39')bands.push([4,18,64,'st.marys 세인트마리 여성병원','d9cdb8','2e3033','',.3,0])
   if(address==='금곡로 193')bands.push(
     [2,22,33,'BLUE MOON','12203c','d9dce6','블루문    2F',.426],
     [3,23,36,'SECRET ROOM  3F','171e27','eae2c7','',.285],

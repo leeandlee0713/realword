@@ -28,11 +28,18 @@ export const boardShape={
   '굿프라임':[330,100],
   '굿프라임 주차장':[440,100],
   '굿프라임 기둥간판':[100,330],
+  // 금곡로197번길 18-39, September 2026.
+  '샤브당':[310,100],
+  '쉼':[330,100],
+  '타코의정석':[330,100],
+  '무인치즈실내복':[400,100],
+  'MS 기둥간판':[110,330],
 }
 // Smaller boards that hang round a shop front and belong to its main sign.
 export const attached={
   '배부장찌개':['배부장찌개 현판1','배부장찌개 현판2','배부장찌개 현판3'],
   '미소부동산':['미소부동산 창','미소부동산 기둥','미소부동산 세로'],
   '굿프라임 주차장':['굿프라임 기둥간판'],
+  'MS메디컬스퀘어':['MS 기둥간판'],
 }
-export const boardStyles=['','lobby','strip','poster','tavern','estate9','hall']
+export const boardStyles=['','lobby','strip','poster','awning','tavern','estate9','hall']

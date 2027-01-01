@@ -33,7 +33,7 @@ export function signBand(m,f,x,y,z,w,h,key){
 export const signTrim=.028
 // A print stands 3 cm proud of whatever carries it (see signBand).
 const proud=.03
-function plate(m,f,x,y,z,w,h,key,back,d=.06){
+function mounted(m,f,x,y,z,w,h,key,back,d=.06){
   m.box(f,x,y-.03,z-proud-d/2,w+.06,h+.06,d,back,shade(back,.8))
   m.wall(f,x,y,z,w,h,white,key,FX.board)
 }
@@ -48,7 +48,7 @@ function customFascia(m,f,w,door,label,kind){
     // Dark cladding, a white board taller than the band and globe lamps.
     m.box(f,0,3.286,.147,w-.023,1.272,.385,0x2d3033,chrome)
     const h=1.6,bw=Math.min(w-.5,h*boards.get(label.key))
-    plate(m,f,0,3.33,.49,bw,h,label.key,0xdcddd6,.1)
+    mounted(m,f,0,3.33,.49,bw,h,label.key,0xdcddd6,.1)
     for(let j=0;j<5;j++){
       const a=(j-2)*.52
       m.box(f,a,4.96,.3,.05,.05,.24,0x2d3033)
@@ -59,15 +59,15 @@ function customFascia(m,f,w,door,label,kind){
     // Red sheets over the door, a yellow pier and a standing banner.
     const gh=2.02,gw=gh*boards.get(first.key)
     const gx=clamp(door,-span+gw/2+.1,span-gw/2-.74)
-    plate(m,f,gx,2.49,.47,gw,gh,first.key,0xe9e6df,.08)
+    mounted(m,f,gx,2.49,.47,gw,gh,first.key,0xe9e6df,.08)
     m.box(f,span-.36,.1,.3,.66,3.36,.3,0xe8b91c)
     m.wall(f,span-.36,.13,.48,.64,3.3,white,second.key,FX.board)
-    plate(m,f,-span+.42,.14,.37,.6,2.3,third.key,0xb01763)
+    mounted(m,f,-span+.42,.14,.37,.6,2.3,third.key,0xb01763)
   }else{
     // 배부장찌개: stained timber with a narrow plate and a row of lanterns.
     m.box(f,0,3.286,.147,w-.023,1.45,.385,0x1d1b1a,0x14110f)
     const pw=Math.min(w*.4,3.9)
-    plate(m,f,0,3.62,.42,pw,pw/boards.get(third.key),third.key,0x2a211b)
+    mounted(m,f,0,3.62,.42,pw,pw/boards.get(third.key),third.key,0x2a211b)
     const n=Math.max(4,Math.round(w/1.5))
     for(let j=0;j<n;j++)lantern(m,f,w*((j+.5)/n-.5),4.12,.78)
   }
@@ -77,7 +77,7 @@ export function upperFront(m,f,w,sign,detail){
   if(sign.style==='estate9'){
     // Channel letters on the stone band.
     const h=.66,bw=Math.min(w-.3,h*boards.get(sign.key))
-    plate(m,f,0,4.8,.5,bw,h,sign.key,0xd9cfba,.05)
+    mounted(m,f,0,4.8,.5,bw,h,sign.key,0xd9cfba,.05)
     return
   }
   if(sign.style!=='tavern')return
@@ -96,8 +96,8 @@ export function upperFront(m,f,w,sign,detail){
   }
   eave(4.5)
   const pw=Math.min(w*.3,2.7),ph=pw/boards.get(first.key)
-  plate(m,f,-w*.24,5.06,.56,pw,ph,first.key,0x2a211b)
-  plate(m,f,w*.2,5.06,.56,pw,ph,second.key,0x2a211b)
+  mounted(m,f,-w*.24,5.06,.56,pw,ph,first.key,0x2a211b)
+  mounted(m,f,w*.2,5.06,.56,pw,ph,second.key,0x2a211b)
   eave(5.74)
   const h=1.3,bw=Math.min(w-.3,h*boards.get(sign.key))
   signBand(m,f,0,6.1,.62,bw,h,sign.key)
@@ -106,7 +106,8 @@ export function upperFront(m,f,w,sign,detail){
   for(let j=0;j<n;j++)lantern(m,f,w*((j+.5)/n-.5),5.36,.8)
 }
 // Canvas colours seen over surveyed shopfronts.
-const awnings={빽다방:0x172f54,보영만두:0xb3262b,깡우동:0x9c3f38,YUM:0x2a66ad,해물포차:0xd98a2b,상록회관:0x1c9a58,배부장찌개:0xb5373b}
+const awnings={빽다방:0x172f54,보영만두:0xb3262b,깡우동:0x9c3f38,YUM:0x2a66ad,해물포차:0xd98a2b,상록회관:0x1c9a58,배부장찌개:0xb5373b,
+  샤브당:0x7fc241,쉼:0x8b9092,타코의정석:0x1c1c1e,무인치즈실내복:0xf0872b}
 // Shop fronts rebuilt piece by piece from the road view.
 const fronts=['hall','estate9','tavern']
 
@@ -248,6 +249,13 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
     m.box(f,0,3.286,.147,w-.023,1.272,.385,shade(tint,.61),chrome)
     if(label)signBand(m,f,0,3.317,.402,w-.114,1.201,label.key)
     else m.wall(f,0,3.317,.402,w-.114,1.201,white,'brand'+id,FX.brand)
+  }
+  // Small boards of the shops upstairs, one over another beside the door.
+  if(label?.parts?.length&&!custom){
+    // They hang on the stone pier at the end of the front, clear of the door.
+    const part=label.parts[0],a=-span+.37
+    m.box(f,a,0,.2,.7,3.29,.3,0xd8cdb7,0xc9bea8)
+    m.wall(f,a,1.02,.35+proud,.6,.6/boards.get(part.key),white,part.key,FX.board)
   }
   if(plate){
     const a=x+1.157

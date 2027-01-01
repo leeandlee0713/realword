@@ -1477,10 +1477,26 @@ test('surveyed boards keep their own shape on a fine page and 18-37 follows the 
   const run=[...face.bays.map(b=>[b.x,b.sign.name]),...face.gaps.map(g=>[g.x,'('+g.kind+')'])].sort((a,b)=>a[0]-b[0]).map(r=>r[1])
   assert.deepEqual(run,['상록회관','미소부동산','굿프라임','배부장찌개','(drive)'])
   assert.equal(face.gaps[0].sign.name,'굿프라임 주차장')
+  const owners=plans.buildings.flatMap(b=>b.faces).flatMap(side=>[...side.bays,...side.gaps]).map(b=>b.sign).filter(Boolean)
   for(const [name,parts] of Object.entries(attached)){
-    const owner=name==='굿프라임 주차장'?face.gaps[0].sign:face.bays.find(b=>b.sign.name===name).sign
+    const owner=owners.find(sign=>sign.name===name)
     assert.deepEqual(owner.parts.map(p=>p.name),parts)
     assert.ok(owner.parts.every(p=>p.hd))
+  }
+  // The next building east, also in road-view order, with the small boards
+  // of the shops that were not seen on the street on its corner pier.
+  const next=map.buildings.findIndex(row=>row[5]==='금곡로197번길 18-39'),east=plans.buildings[next].faces[0]
+  assert.deepEqual([...east.bays.map(b=>[b.x,b.sign.name]),...east.gaps.map(g=>[g.x,'('+g.kind+')'])].sort((a,b)=>a[0]-b[0]).map(r=>r[1]),
+    ['MS메디컬스퀘어','샤브당','쉼','타코의정석','무인치즈실내복','(drive)'])
+  for(const name of ['샤브당','쉼','타코의정석','무인치즈실내복'])assert.ok(east.bays.find(b=>b.sign.name===name).sign.hd,name)
+  for(const name of ['가보칼국수','초밥본연','라라약국','샤브당','타코의정석'])assert.ok(doors.some(d=>d.name===name),name)
+  {
+    const m=new MeshData(),glass=new MeshData()
+    addressBlock(m,glass,map.buildings[next],next,plans.buildings[next],true,plans.street)
+    assert.ok(m.p.every(Number.isFinite)&&glass.p.every(Number.isFinite))
+    let fineQuads=0
+    for(let i=3;i<m.c.length;i+=4)if(m.c[i]===FX.board)fineQuads++
+    assert.ok(fineQuads>=20,'fine prints '+fineQuads)
   }
   assert.ok(Math.abs([...face.bays,...face.gaps].reduce((s,b)=>s+b.w,0)-face.w)<1e-6)
   assert.equal(doors.filter(d=>d.building===index&&d.face===0).length,face.bays.length)

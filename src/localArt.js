@@ -200,6 +200,80 @@ const surveyed={
     ctx.fillStyle='#d23b3b';ctx.beginPath();ctx.moveTo(407,42);ctx.lineTo(429,42);ctx.lineTo(418,62);ctx.fill()
     ctx.fillStyle='#ffffff';ctx.beginPath();ctx.moveTo(413,46);ctx.lineTo(423,46);ctx.lineTo(418,55);ctx.fill()
   },
+  // 금곡로197번길 18-39, September 2026, west to east.
+  샤브당({ctx,fill,text}){
+    fill('#8cc63f',0,0,310,100)
+    fill('#a2d65a',0,0,310,4);fill('#78b030',0,95,310,5)
+    text('샤브샤브전문점',50,52,11.5,'#f4fbe8',86,regular,700)
+    // A white roundel with a steaming pot.
+    ctx.fillStyle='#f6fbef';ctx.beginPath();ctx.arc(122,50,27,0,7);ctx.fill()
+    ctx.strokeStyle='#6fae2c';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(122,50,22,0,7);ctx.stroke()
+    ctx.fillStyle='#6fae2c'
+    ctx.beginPath();ctx.moveTo(108,50);ctx.lineTo(136,50);ctx.quadraticCurveTo(134,65,122,65);ctx.quadraticCurveTo(110,65,108,50);ctx.fill()
+    ctx.beginPath();ctx.moveTo(111,46);ctx.lineTo(122,36);ctx.lineTo(133,46);ctx.fill()
+    fill('#6fae2c',105,47,34,2)
+    text('샤브당',228,53,58,'#ffffff',140,soft)
+  },
+  쉼({ctx,fill,text}){
+    // Terracotta panels; the only mark is a round teal plate.
+    fill('#b8693f',0,0,330,100)
+    for(let i=0;i<4;i++){
+      fill('#c2744a',i*82.5+3,6,76.5,88)
+      fill('#8e4c2b',i*82.5,0,3,100)
+    }
+    fill('#8e4c2b',0,0,330,5);fill('#7c4124',0,95,330,5)
+    ctx.fillStyle='#2b6d7c';ctx.beginPath();ctx.arc(165,50,37,0,7);ctx.fill()
+    ctx.strokeStyle='#24596a';ctx.lineWidth=3;ctx.beginPath();ctx.arc(165,50,35.5,0,7);ctx.stroke()
+    text('쉼',165,52,42,'#e9f1f0',54,soft)
+    ctx.strokeStyle='#e9f1f0';ctx.lineWidth=2;ctx.lineCap='round'
+    ctx.beginPath();ctx.moveTo(140,70);ctx.lineTo(190,30);ctx.stroke()
+  },
+  타코의정석({ctx,fill,text}){
+    fill('#efefec',0,0,330,100)
+    fill('#dcdcd8',0,0,330,3);fill('#d2d2ce',0,96,330,4)
+    // Three dumplings on a skewer.
+    ctx.strokeStyle='#1b1b1b';ctx.lineWidth=3;ctx.lineCap='round'
+    ctx.beginPath();ctx.moveTo(50,10);ctx.lineTo(50,90);ctx.stroke()
+    ctx.fillStyle='#1b1b1b'
+    for(const [v,r] of [[30,9],[51,13],[74,12]]){ctx.beginPath();ctx.arc(50,v,r,0,7);ctx.fill()}
+    ctx.strokeStyle='#efefec';ctx.lineWidth=2.2
+    ctx.beginPath();ctx.arc(50,51,6.5,.6,5.2);ctx.stroke()
+    ctx.beginPath();ctx.arc(51,74,5.5,3.4,7.6);ctx.stroke()
+    text('定石',77,82,9,'#1b1b1b',22,serif,700)
+    text('타코의 정석',200,42,50,'#1b1b1b',230,calli)
+    text('T A K O Y A K I',200,81,14,'#2b2b2b',190,serif,700)
+  },
+  무인치즈실내복({ctx,fill,text}){
+    fill('#15161a',0,0,400,100)
+    // A brown bear in a blue bib stands before the name.
+    const disc=(u,v,r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(u,v,r,0,7);ctx.fill()}
+    disc(47,27,7.5,'#7a4a2c');disc(75,27,7.5,'#7a4a2c');disc(47,27,3.5,'#d9a58a');disc(75,27,3.5,'#d9a58a')
+    disc(61,44,19,'#8a5632');disc(61,50,9,'#e8c9ad')
+    disc(54,41,2.2,'#1a1412');disc(68,41,2.2,'#1a1412');disc(61,47,2.4,'#1a1412')
+    ctx.fillStyle='#3f7fd6';ctx.beginPath();ctx.moveTo(47,62);ctx.lineTo(75,62);ctx.lineTo(72,86);ctx.lineTo(50,86);ctx.fill()
+    disc(47,70,5,'#8a5632');disc(75,70,5,'#8a5632')
+    text('cheese',214,50,66,'#b9a2ea',196,'"Arial Rounded MT Bold",'+grot)
+    ctx.fillStyle='#f3f3f0';ctx.beginPath();ctx.roundRect(330,30,48,20,4);ctx.fill()
+    text('수원점',354,41,13,'#15161a',42,regular,700)
+  },
+  'MS 기둥간판'({ctx,fill,text}){
+    // Four small boards on the stone beside the stair hall door.
+    fill('#d8cdb7',0,0,110,330)
+    fill('#f3f1ea',6,6,98,72)
+    text('가보',29,43,25,'#1b1a19',40,calli)
+    fill('#c3353a',49,33,13,19)
+    text('칼국수',83,43,19,'#1b1a19',38,calli)
+    fill('#1f2c5c',6,86,98,72)
+    text('초밥본연',55,123,23,'#f3f3f0',88,head)
+    fill('#161616',6,166,98,72)
+    text('루시드',55,191,22,'#f2c326',88,block)
+    text('심리발달센터',55,219,13.5,'#f3f3f0',90,regular,700)
+    fill('#f6f5f0',6,246,98,78)
+    ctx.fillStyle='#f0a6b4';ctx.beginPath();ctx.arc(24,268,11,0,7);ctx.fill()
+    ctx.fillStyle='#e58398';ctx.beginPath();ctx.ellipse(24,271,5,3.5,0,0,7);ctx.fill()
+    text('국내산',68,265,15,'#1b1a19',58,block)
+    text('냉동삼겹살',55,298,17,'#1b1a19',90,block)
+  },
   '굿프라임 기둥간판'({ctx,fill,text}){
     // Three small boards fixed one over another to the pier of the drive.
     fill('#8d887f',0,0,100,330)
