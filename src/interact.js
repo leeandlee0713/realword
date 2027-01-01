@@ -188,8 +188,10 @@ export class Interaction{
       if(a.cellar||d>5.3||!clear(p,a))continue
       const off=Math.abs(angleDiff(p.yaw,angle(p,a)))
       if(manual){
-        if(off>1.33&&d>1.12)continue
-        const s=off*2.13+d
+        // The view axis decides who is addressed. A closer passer-by to one
+        // side should not steal a conversation with the person at the till.
+        if(off>(d<1.15?.85:.58))continue
+        const s=Math.max(0,off-Math.min(.104,.13/d))*10+d*.36
         if(s<weight){weight=s;best=a}
       }else{
         const h=(a.pose===2?1.4:1.82)*a.scale

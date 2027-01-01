@@ -47,3 +47,11 @@ Use case photoreal environment texture for shop window reflections in a Korean u
 
 </details>
 
+`flowers.webp`에는 노란 프리지어, 장미, 수국, 관엽식물을 담았습니다. 내장 이미지 생성 도구로 만든 투명 이미지를 944픽셀 WebP로 압축한 뒤 가게 안팎의 입체 화분과 꽃다발에 사용합니다.
+
+<details>
+<summary>flowers.webp 생성 프롬프트</summary>
+
+Create an original photorealistic transparent-background botanical texture atlas for a detailed 3D Korean neighborhood florist. A SQUARE image with exactly four separate cut-out clusters of live plant foliage in a strict 2 x 2 grid of equal square cells. No grid lines or separators. Each bouquet isolated, centred in its own quadrant, fills 85% of its quadrant width and 87% of its height with clear margins on all edges. Do not overlap adjacent quadrants. Straight-on eye-level front elevation, all stems pointing downwards so each cluster can be placed in a vase later. Show the flowers, leaves and short gathering of cut stems ONLY. No pot, no container, no wrapping, no text or logo, no shadow on background. Transparent negative space between the leaves. TOP LEFT a radiant bunch of delicate sulfur-yellow freesia flowers, small white filler blossoms and fresh long green leaves. TOP RIGHT romantic loose bunch of blush, baby pink and apricot garden roses and airy eucalyptus branches. BOTTOM LEFT lush white and very pale blue hydrangea blossoms with a few tiny lavender sprigs and leafy greens. BOTTOM RIGHT a compact dense, unflowering leafy green houseplant with deep waxy green split monstera leaves, cascading variegated pothos leaves at the base and thin stems. Beautifully realistic soft daylight on front of products. Crisp DSLR photo microtexture; full focus. Zero background, zero ground.
+
+</details>

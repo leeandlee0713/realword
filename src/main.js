@@ -52,6 +52,7 @@ async function start(){
   const c=new Interaction({world,player,map,barriers,toast,close,unlock,resetKeys,travel,showMap,redraw:()=>{lastUpdate=lastMap=lastLabel=-1}})
   world.group(world.outside)
   const shopDoors=slidingDoors(world,c.doors)
+  const windowPeople=[]
   world.group()
   const atlas=makeMap(map,player,travel)
   const diagnostics=document.createElement('output')
@@ -232,7 +233,8 @@ async function start(){
     if(c.stool&&turn)player.look(turn*dt*1.98,0)
     let agents=c.update(dt,elapsed,time,cars)
     if(!c.room){
-      const through=shopDoors(player,dt,agents)
+      windowPeople.length=0
+      const through=shopDoors(player,dt,agents,c.life,windowPeople)
       if(through&&!c.ph.ragdoll&&!c.ph.held&&!c.stool&&!photo&&elapsed>(c.unlockDoor||0)){
         c.enter(through);agents=c.life.active
       }
@@ -251,7 +253,8 @@ async function start(){
       blocks(player.x,player.z);street(player.x,player.z,quality===0);lastUpdate=elapsed
       world.group()
     }
-    crowd(player,agents,first||!!c.ph.ragdoll,quality===0,c.room)
+    const visible=!c.room&&windowPeople.length?agents.concat(windowPeople):agents
+    crowd(player,visible,first||!!c.ph.ragdoll,quality===0,c.room)
     world.render(player,dt,elapsed,wall)
     if(!diagnostics.hidden){
       count++

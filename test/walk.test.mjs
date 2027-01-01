@@ -15,9 +15,12 @@ import {Instances} from '../src/instances.js'
 registerHooks({load(url,context,next){
   return url.endsWith('.webp')?{format:'module',source:'export default ""',shortCircuit:true}:next(url,context)
 }})
-const {doorsFor,vicinity,types,goods}=await import('../src/places.js')
+const {doorsFor,entrance,vicinity,types,goods}=await import('../src/places.js')
 const {room}=await import('../src/rooms.js')
 const {Notebook}=await import('../src/notebook.js')
+const {Interaction}=await import('../src/interact.js')
+const {recess,slidingDoors}=await import('../src/storefront.js')
+const {Frame,MeshData}=await import('../src/mesh.js')
 const barriers=new Barriers(map),doors=doorsFor(map,barriers),near=vicinity(doors,map)
 const empty={extent:[-100,-100,100,100],buildings:[],objects:[],banks:[],forest:[],bus:[]}
 function fixture(){
@@ -42,6 +45,93 @@ test('all map destinations and doors are clear and inside the play area',()=>{
   assert.equal(new Set(doors.map(d=>d.id)).size,doors.length)
   for(const d of doors)assert.ok(!barriers.check(d.x,d.z,.41),d.name)
   assert.ok(near(places[0][1],places[0][2],5.65).some(o=>o.task==='enter'))
+})
+
+test('only deliberate greetings select an NPC, with sight line ahead of proximity',()=>{
+  const {p}=fixture()
+  const clerk=citizen(2,.06,-3.56,12,random(71),'점원')
+  const other=citizen(4,.58,-.74,5,random(17))
+  const behind=citizen(5,0,.67,7,random(9))
+  let met,notice
+  const c=Object.assign(Object.create(Interaction.prototype),{ph:{},player:p,life:{active:[other,behind,clerk]},
+    choices:{talk(a){met=a}},toast(s){notice=s}})
+  assert.equal(c.greet(),true);assert.equal(met,clerk)
+  met=null;c.life.active=[behind];assert.equal(c.greet(),false)
+  assert.equal(met,null);assert.match(notice,/바라보세요/)
+  c.life.active=[clerk]
+  p.barriers.polygon([[-1,-1],[1,-1],[1,-1.2],[-1,-1.2]],2)
+  assert.equal(c.greet(),false);assert.equal(met,null)
+})
+
+test('one shopkeeper works behind glass, no dialogue starts, visitors stay identifiable inside',()=>{
+  const {world,p}=fixture()
+  const wall=new MeshData(),glass=new MeshData()
+  const loc=new Frame()
+  const d={id:'d0_0',name:'소담화원',building:0,shop:4,kind:'flower',angle:0,x:entrance(7,4),z:1.45,side:1.45}
+  recess(wall,glass,loc,7,4,[[-4,0],[4,0],[4,-7],[-4,-7]],false,false)
+  assert.ok(wall.indices.length>500&&glass.indices.length>8)
+  const life=new Society({...empty,walks:[]},p.barriers,()=>[d],grid())
+  life.rng=random(933)
+  const guest=citizen(99,d.x,d.z,7,random(454))
+  guest.target=d;guest.enterAt=.2;guest.returnAt=34;guest.decide=35
+  guest.mode='browse'
+  life.residents=[guest]
+  const animate=slidingDoors(world,[d])
+  p.go(d.x,3.1,0)
+  const frame=t=>{
+    const figures=[],local=life.update(p,.08,t,0)
+    const crossing=animate(p,.08,local,life,figures)
+    return {figures,crossing}
+  }
+  const first=frame(.34)
+  assert.equal(first.figures.length,2)
+  assert.equal(first.crossing,undefined)
+  assert.equal(guest.cellar,1)
+  assert.equal(guest.said,'')
+  assert.ok(first.figures[0].z<0)
+  const service=life.workers.get(d.id)
+  assert.equal(service.k,12)
+  assert.ok(!life.active.includes(service))
+  for(let i=0;i<30;i++)frame(.4+i*.08)
+  p.go(d.x,.37,0);p.vz=-1.8
+  assert.equal(frame(3.2).crossing,d)
+  const scene=room(world,d)
+  p.barriers=scene.collision;p.go(0,2.9,0)
+  life.enter(scene)
+  assert.equal(life.active[0],service)
+  const inner=life.active.find(q=>q.id===guest.id)
+  assert.equal(inner.name,guest.name)
+  assert.equal(inner.cellar,0)
+  assert.match(conversation(service,life),/프리지어/)
+  const worked=new Set()
+  for(let i=0;i<230;i++){
+    life.update(p,.06,4+i*.06,0)
+    worked.add(service.x.toFixed(1))
+    assert.equal(service.said,'')
+    assert.equal(service.lookAt!==p,true)
+    assert.equal(scene.collision.check(service.x,service.z,.19),false)
+  }
+  assert.ok(worked.size>1)
+  inner.gift='프리지어';inner.visits=1
+  life.leave()
+  assert.equal(guest.gift,'프리지어')
+  assert.equal(guest.visits,1)
+  assert.equal(guest.x,d.x)
+  assert.equal(guest.z,d.z)
+  scene.dispose()
+})
+
+test('all interior occupants start out of furniture, including the florist and bakery',()=>{
+  const {world}=fixture()
+  for(const kind of [...types,'arena','center','school','apt','house','public','mart']){
+    const d=doors.find(d=>d.kind===kind)
+    const model=room(world,d)
+    for(const [x,z,k,role] of model.staff){
+      assert.equal(model.collision.check(x,z,.24),false,kind+' '+role)
+      assert.ok(k>=1&&k<=15)
+    }
+    model.dispose()
+  }
 })
 test('each type of indoor scene has a safe floor, staff, interactions and an exit',()=>{
   const {world}=fixture()

@@ -1,7 +1,7 @@
 import {MeshData,FX,Frame,origin as f} from './mesh.js'
 import {Barriers,TAU,random} from './space.js'
 import {shops,publicNames} from './art.js'
-import {goods} from './places.js'
+import {goods,uniform} from './places.js'
 import {bouquet} from './storefront.js'
 const white=0xffffff,wood=0xb1744a,walnut=0x70412d,iron=0x303940,porcelain=0xf8edcf,sage=0x3c715d
 const paints=[0x914a32,0xd9b461,0x2b6363,0xbb584c,0x416283,0x90a084,0x747899,0xf4e4b7]
@@ -31,14 +31,8 @@ export function room(world,door){
   const line=(a,b,r,c)=>m.beam(a,b,r,c,r,7)
   const painter=()=>paints[Math.floor(rng()*paints.length)]
   function plant(x,z,y=.09,sz=1,flowers=false){
-    const col=flowers?painter():0xece4d3
-    m.lathe(f,[[y,.21*sz,.21*sz,x,z],[y+.49*sz,.31*sz,.31*sz,x,z],[y+.53*sz,.33*sz,.33*sz,x,z],[y+.54*sz,.001,.001,x,z]],col,12)
-    for(let j=0;j<10;j++){
-      const a=2.41*j,b=Math.cos(a)*.32*sz,c=Math.sin(a)*.32*sz,top=y+(.82+rng()*(flowers?.5:1.19))*sz
-      line([x,y+.44*sz,z],[x+b,top,z+c],.014*sz,0x2a5831)
-      oval(x+b,top-.16*sz,z+c,.25*sz,.44*sz,.264*sz,j%3?0x448442:0x799b4c)
-      if(flowers)oval(x+b,top+.05*sz,z+c,.2*sz,.2*sz,.21*sz,[0xffd454,0xf08675,0xffffff,0xea6176][j%4])
-    }
+    const id=Math.floor(rng()*120)
+    bouquet(m,f,x,y,z,id,sz*(flowers?1.37:1.46),!flowers)
     if(y<.1){obstacle(x,z,.61*sz,.61*sz,1.41*sz);scatter(x,z,1.41,1.41)}
   }
   function seat(x,z,yaw){
@@ -202,9 +196,25 @@ export function room(world,door){
     obstacle(0,-5.35,5.66,1.26,1.244);scatter(0,-5.35,7.6,2.8)
     box(-1.35,1.25,-5.315,.124,.34,.141,iron)
     box(-1.35,1.45,-5.315,.677,.41,.084,iron)
-    box(-1.35,1.47,-5.26,.582,.35,.041,0x80b5b4)
-    box(-1.19,1.242,-4.93,.276,.081,.19,iron)
-    for(let j=0;j<4;j++)box(.81+.284*j,1.24,-5.134,.181,.18+rng()*.17,.245,painter())
+    box(-1.35,1.47,-5.26,.582,.35,.032,0x203634)
+    m.wall(f,-1.35,1.476,-5.241,.576,.334,white,'display',FX.photo)
+    box(-1.19,1.242,-4.91,.233,.087,.22,iron)
+    m.quad([-1.298,1.334,-4.806],[-1.082,1.334,-4.806],[-1.082,1.365,-5.018],[-1.298,1.365,-5.018],null,white,'reader',FX.photo)
+    // Small paper bags for gifts and takeaway orders with bent cord handles.
+    for(let j=0;j<3;j++){
+      const x=.865+.329*j,y=1.244,z=-5.236-.085*Math.cos(j*6.4)
+      const top=y+.342+rng()*.098
+      const col=j===1?0xe8d3a3:0xb9875d
+      box(x,y,z,.291,top-y,.163,col,0x644230)
+      box(x,top-.043,z+.003,.294,.043,.166,col)
+      m.wall(f,x,1.336,z+.086,.143,.127,white,'tag',FX.photo)
+      for(const side of [-1,1]){
+        const a=z+.065*side
+        line([x-.064,top,a],[x-.049,top+.08,a],.007,walnut)
+        line([x-.049,top+.08,a],[x+.049,top+.08,a],.007,walnut)
+        line([x+.049,top+.08,a],[x+.064,top,a],.007,walnut)
+      }
+    }
     if(store){
       box(2.15,1.24,-4.951,.573,.842,.073,iron)
       m.wall(f,2.15,1.271,-4.909,.514,.781,white,'poster'+design,FX.brand)
@@ -215,7 +225,7 @@ export function room(world,door){
       }
     }
     act(0,-4.75,store?'주문 및 계산':apt?'우편함 확인':book?'도서 대출':'안내 데스크',store?'order':apt?'mail':book?'borrow':'info',3.25)
-    staff.push([.06,-6.46,door.building%2?3:5,store?'점원':apt?'관리인':book?'사서':'안내 직원'])
+    staff.push([.06,-6.46,store?uniform(door):door.building%2?3:5,store?'점원':apt?'관리인':book?'사서':'안내 직원'])
     if(food){
       for(let s of [-1,1]){
         table(4.18*s,1.61);table(4.18*s,5.49)
@@ -230,7 +240,17 @@ export function room(world,door){
     }else if(green){
       for(let s of [-1,1])for(let j=0;j<4;j++){
         const x=s*3.79,z=4.8-2.28*j
-        for(let n=-1;n<=1;n++)plant(x+1.11*n,z,.08,.96+rng()*.3,true)
+        const size=.79+rng()*.24
+        for(let n=-1;n<=1;n++){
+          const u=x+1.075*n,v=z+.148*Math.sin(n*2.18+j*5.14),lift=rng()*(j===3?.53:.34)
+          box(u,.081,v,.798,lift+.12,.741,j%2?walnut:wood)
+          m.wall(f,u,.088,v+.372,.797,lift+.115,white,'oak',FX.finish,.57,.39)
+          box(u,.195+lift,v,.838,.041,.773,porcelain)
+          plant(u,v,.232+lift,size+.14*Math.sin(j+n*2.15),true)
+          obstacle(u,v,.827,.773,1.12+lift)
+          scatter(u,v,1.48,1.36)
+          if(n===0) m.wall(f,u,.076+lift,v+.379,.26,.132,white,'price4',FX.photo)
+        }
         act(x-s*.91,z,'꽃다발 고르기','browse')
       }
     }else if(store||book){
@@ -257,8 +277,8 @@ export function room(world,door){
       }else act(4.3,1.8,'동네 소식 읽기','info')
     }
     for(const s of [-1,1]){plant(5.397*s,7.42);plant(5.42*s,-7.23,.08,1.3)}
-    staff.push([-2.64,3.67,1+Math.floor(rng()*10),store?'손님':'방문객'])
-    staff.push([2.68,-.47,1+Math.floor(rng()*10),store?'손님':'방문객'])
+    staff.push([-1.46,3.67,1+Math.floor(rng()*10),store?'손님':'방문객'])
+    staff.push([1.43,-.47,1+Math.floor(rng()*10),store?'손님':'방문객'])
   }
   world.group(world.inside)
   world.mesh(m,false)

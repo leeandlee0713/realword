@@ -30,6 +30,25 @@ export function citizen(id,x,z,skin,r=Math.random,role=''){
 export function speak(a,s,t,sec=3.45){
   a.said=s;a.speakUntil=t+sec;a.quiet=t+sec+5
 }
+// These are replies to a question or a deliberate greeting, never
+// proximity messages. A worker's job influences both their words and pose.
+const onShift={
+  flower:['프리지어가 오늘 아침에 들어왔어요.','꽃다발 포장할 리본을 고르는 중이에요.','은은한 향을 좋아하시면 프리지어는 어떠세요?'],
+  cafe:['지금 원두를 새로 갈고 있어요.','라떼는 우유 거품을 조금 도톰하게 올려 드려요.','창가 쪽 자리가 햇빛이 참 잘 들어요.'],
+  bakery:['소금빵이 방금 나왔어요.','다음 판에 구울 빵을 준비하고 있어요.','식빵에 밤을 듬뿍 넣어 뒀어요.'],
+  diner:['따끈한 국수 한 그릇 어떠세요?','육수에 거품이 올라와서 걷어 내던 참이에요.','손만두는 주문 들어오면 바로 쪄 드려요.'],
+  books:['금곡천 엽서가 새로 들어왔어요.','주머니 수첩이랑 엽서를 정리하고 있었어요.','산책 지도에 쉬어 갈 곳도 표시해 뒀어요.'],
+  wear:['모자는 편하게 써 보셔도 돼요.','오늘 들어온 모자를 정리하고 있어요.','초록 모자를 찾는 분이 요즘 많네요.'],
+  health:['손수건이랑 핫팩은 앞쪽에 있어요.','방금 들어온 생활용품을 정리하고 있어요.','추운 날엔 핫팩을 많이 찾으세요.'],
+  grocery:['오늘 귤이 꽤 달아요.','음료 냉장고에 물을 더 채워 넣으려고요.','주먹밥 찾으시면 계산대에서 골라 보세요.'],
+  school:['반납하실 책이 있으세요?','새로 들어온 책에 번호를 붙이고 있어요.','잠깐 읽을 짧은 글을 빌려 드려요.'],
+  arena:['자유투 연습하러 오셨나요?','골대 아래에 굴러간 공을 찾고 있어요.','슛은 골대를 바라보고 멈춘 다음에 던져 보세요.'],
+  center:['어떤 일로 오셨어요?','동네 소식을 정리하고 있었어요.','근처에 가 볼 만한 곳을 안내해 드릴게요.'],
+  public:['궁금한 게 있으세요?','지역 안내문을 정리하는 중이에요.','동네 소식을 보고 가세요.'],
+  apt:['무엇을 도와드릴까요?','우편함을 정리하던 중이에요.','맡긴 우편물이 있는지 확인해 보세요.']
+}
+onShift.mart=onShift.grocery
+onShift.house=onShift.apt
 export function conversation(a,life,topic='hello'){
   const name=nearestPlace(life.room?.door||a)[0],t=life.time,r=life.rng
   const interest=hobbies[a.hobby]
@@ -40,7 +59,9 @@ export function conversation(a,life,topic='hello'){
     ['어깨에 눈이 쌓였네요.','따뜻한 데서 잠깐 쉬었다 갈까 봐요.','눈이 오니까 발자국 소리도 달라요.']
   ][t]
   const aim=a.target?.name
-  const plan=a.role? (a.role==='점원'?'필요하신 거 있으면 카운터에서 골라 주세요.':a.role==='체육관 코치'?'골대 쪽을 보면서 공을 던져 보세요.':interest[1])
+  const guest=a.role==='손님'||a.role==='방문객'
+  const work=a.role&&!guest&&onShift[life.room?.door.kind]
+  const plan=work?work[1]:guest?choose(['잠깐 들렀어요. 천천히 둘러보려고요.','여기 구경하고 한 바퀴 더 걸으려고요.',interest[1]],r)
     :life.pal===a?'천천히 가세요. 저도 따라갈게요.'
     :a.mode==='rest'?'여기 앉아서 잠깐 숨을 돌리고 있었어요.'
     :a.mode==='chat'?'방금 동네 친구를 만났어요.'
@@ -55,8 +76,11 @@ export function conversation(a,life,topic='hello'){
   if(topic==='plans')return plan+' '+choose(sky,r)
   if(topic==='where')return '여기서 가까운 곳은 '+name+' 쪽이에요. '+interest[1]
   if(a.witness>life.now-16)return '좀 전에는 많이 놀랐어요. 괜찮으세요? 잠깐 쉬었다 가세요.'
+  if(a.bump!==undefined&&life.now-a.bump<7)return '저는 괜찮아요. 많이 놀라셨죠?'
   const hi=a.visits>1?(a.gift?'또 뵙네요! 저번에 주신 '+a.gift+', 정말 고마웠어요.':choose(['아까 만났던 분이네요!','또 뵈니 반가워요.','다시 오셨네요.'],r))
     :a.role==='점원'?'어서 오세요.':choose(['안녕하세요!','반가워요.','네, 안녕하세요.','좋은 하루 보내고 계세요?'],r)
+  if(work)return hi+' '+choose(a.visits>1?work.slice(1):[work[0],work[2]],r)
+  if(guest)return hi+' '+choose([plan,interest[1],interest[2]],r)
   return hi+' '+choose([plan,interest[1],choose(sky,r),plan],r)
 }
 function planIfNew(p,h){return h.includes(p)?'':p}
@@ -65,7 +89,7 @@ export class Society{
     this.barriers=barriers;this.near=near
     this.nav=nav;this.now=0;this.time=0;this.pal=null;this.active=[];this.residents=[]
     this.rng=random((Math.random()*4294967295)>>>0)
-    this.room=null;this.last=-20;this.lastChatter=-4;this.locals=new Map()
+    this.room=null;this.last=-20;this.lastChatter=-4;this.locals=new Map();this.workers=new Map()
     const seed=random(46221)
     let i=0
     for(const p of map.walks){
@@ -84,18 +108,40 @@ export class Society{
       this.residents.push(a)
     }
   }
+  worker(door,k){
+    if(!this.workers.has(door.id)){
+      const serial=Number(door.id.split('_').pop())
+      const a=citizen(10001+serial*5,.06,-6.46,k,random(7811+serial*361),'점원')
+      a.scale=.966+.03*Math.sin(a.id)
+      this.workers.set(door.id,a)
+    }
+    return this.workers.get(door.id)
+  }
   enter(room){
     this.room=room
     if(!this.locals.has(room.door.id)){
       const serial=Number(room.door.id.split('_').pop())
-      const actors=room.staff.map(([x,z,k,role],i)=>citizen(10001+i+serial*5,x,z,k,this.rng,role))
+      const actors=room.staff.map(([x,z,k,role],i)=>role==='점원'?this.worker(room.door,k):citizen(10001+i+serial*5,x,z,k,this.rng,role))
       for(const a of actors){a.yaw=a.role==='손님'?Math.PI*.62:0;a.mode='staff';a.decide=this.now+1; a.pose=0}
       this.locals.set(room.door.id,actors)
     }
-    this.active=this.locals.get(room.door.id)
+    const local=this.locals.get(room.door.id)
+    this.active=local.slice()
+    // Keep the identity of someone we watched walk into this shop. Leave
+    // their outdoors navigation state intact while using room coordinates.
+    const visitors=this.residents.filter(q=>q.cellar&&q.target===room.door&&q.returnAt>this.now)
+    for(const [i,q] of visitors.slice(0,3).entries()){
+      const x=i%2?-.85:.85,z=1.1-i*2.19
+      this.active.push({...q,x,z,fromStreet:q,origin:point(x,z),cellar:0,enterAt:0,
+        role:'손님',mode:'visit',decide:this.now+.74,yaw:Math.PI,lookAt:null,pose:0,path:[],said:''})
+    }
     if(this.pal){this.pal.home={x:this.pal.x,z:this.pal.z};this.pal.x=-1.35;this.pal.z=3.36;this.active=[...this.active,this.pal]}
   }
   leave(){
+    for(const q of this.active)if(q.fromStreet){
+      const {friends,visits,gift,favor,chatCount,hobby}=q
+      Object.assign(q.fromStreet,{friends,visits,gift,favor,chatCount,hobby})
+    }
     this.room=null;this.last=-20
     if(this.pal?.home){Object.assign(this.pal,this.pal.home);delete this.pal.home;this.pal.path=[]}
     this.active=[]
@@ -139,7 +185,7 @@ export class Society{
     const add=(score,mode,dest)=>choice.push({score:score+r()*.46,mode,dest})
     const select=filter=>choose(close.filter(filter),r)
     const seat=select(o=>o.task==='sit'&&o!==this.seat&&!this.active.some(q=>q.target===o&&q!==a))
-    const shop=select(o=>o.task==='enter'&&o.shop>=0&&o!==a.target)
+    const shop=select(o=>o.task==='enter'&&o.shop>=0&&o!==a.target&&!this.active.some(q=>q!==a&&q.target===o&&(q.cellar||q.mode==='shop')))
     const bus=select(o=>o.task==='bus')
     const pal=choose(this.active.filter(q=>q!==a && q!==this.pal && dist(a,q)<3.81 && q.mode==='walk' && !q.cellar),r)
     if(seat)add((1-a.energy)*1.3+.06,'seat',seat)
@@ -198,7 +244,11 @@ export class Society{
       a.mode='browse';a.pose=3
       a.yaw=a.target.angle+Math.PI;a.hunger=.03;a.curiosity=.05
       a.decide=now+5+r()*9
-      if(r()>.35){a.enterAt=now+1.3;a.returnAt=a.decide-.9}
+      if(r()>.35&&dist(a,a.target)<1.06){
+        a.enterAt=now+.49
+        a.returnAt=now+12+r()*23+a.curiosity*8
+        a.decide=a.returnAt+1.45
+      }
     }else if(a.mode==='seat'){
       a.mode='rest';a.pose=2;a.yaw=a.target.angle;a.x=a.target.x;a.z=a.target.z
       a.decide=now+7+r()*11
@@ -220,6 +270,7 @@ export class Society{
     const walls=this.room?.collision||this.barriers
     for(const a of this.active){
       const d=dist(player,a)
+      if(d>.92)a.contact=false
       if(a.touched){
         const ball=a.touched.kind==='ball'
         if((a.reactUntil||0)<now){
@@ -246,10 +297,31 @@ export class Society{
           if(a.decide<now){
             a.decide=now+4+r()*9
             a.pose=0
-            const x=Math.abs(a.origin.x)>1?Math.sign(a.origin.x)*(1.3+r()*.54):0
-            a.path=[[x,a.z],[x,-3.87+r()*8.52]]
+            const s=Math.sign(a.origin.x)||1,x=s*(1.12+r()*.55)
+            const browsing=this.room.actions.filter(o=>o.task==='browse'&&Math.sign(o.x)===s)
+            const target=choose(browsing,r)
+            const checkout=r()<(.16+a.hunger*.22)
+            const z=checkout?-3.98:target?target.z+(r()-.5)*.58:-2.84+r()*8.28
+            a.path=[[x,a.z],[x,z]]
+            if(checkout)a.path.push([s*.83,z])
+            a.lookAt=checkout?this.active[0]:target||point(x+s*3,z)
+            a.pay=checkout
           }
-          if(!a.path.length){a.lookAt=point(a.x+Math.sign(a.x)*3,a.z);a.pose=3}
+          if(!a.path.length){
+            if(!a.lookAt)a.lookAt=point(a.x+Math.sign(a.x)*3,a.z)
+            a.pose=a.pay?3:(a.curiosity>.46?5:0)
+          }
+        }else if(a.role==='점원'){
+          const visitor=this.active.find(b=>b.role==='손님'&&b.pay&&!b.path.length)
+          if(a.decide<now){
+            const side=r()-.5
+            const x=visitor?visitor.x:side*(this.room.door.kind==='cafe'?3.75:2.68)
+            a.path=Math.abs(a.x-x)>.35?[[x,-6.49]]:[]
+            a.decide=now+2.6+r()*6.1
+            a.duty=visitor?3:choose([5,5,0,3],r)
+            a.lookAt=visitor||point(x+side*.91,-5.28)
+          }
+          a.pose=a.path.length?0:(a.duty||0)
         }else{
           a.lookAt=point(Math.sin(now*.64+a.id)*1.6,a.origin.z+2)
           if(a.decide<now){a.pose=choose([0,3,0,0],r);a.decide=now+2+r()*4}
@@ -317,7 +389,9 @@ export class Society{
           const overlap=min-range+.003
           ;[player.x,player.z]=walls.slide(player.x,player.z,nx*overlap,nz*overlap)
           if(a.pose!==2&&!a.role&&speed>.2)[a.x,a.z]=walls.slide(a.x,a.z,-nx*.094,-nz*.094,.248)
-          if(speed>.6&&now>(a.bumpUntil||0)&&now>(this.bumpUntil||0)){
+          const fresh=!a.contact
+          a.contact=true
+          if(fresh&&speed>.6&&now>(a.bumpUntil||0)&&now>(this.bumpUntil||0)){
             a.bumpUntil=now+12;this.bumpUntil=now+3.6
             a.frozenUntil=now+.86;a.lookAt=player
             a.bump=now

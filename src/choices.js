@@ -237,7 +237,7 @@ export class Choices{
       this.topics(a,conversation(a,l,topic))
     }
     this.menu(a.name,'대화  ·  '+intentLabel(a),answer||'네, 뭘 물어보려고 하셨어요?',[
-      ['어디 가는 길이에요?',()=>reply('plans')],
+      [a.role&&!['손님','방문객'].includes(a.role)?'어떤 일 하고 계세요?':a.role?'무얼 보러 오셨어요?':'어디 가는 길이에요?',()=>reply('plans')],
       ['취미가 뭐예요?',()=>reply('about')],
       ['오늘 날씨 어때요?',()=>reply('weather')],
       ['이 근처에 자주 오세요?',()=>reply('where')],

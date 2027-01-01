@@ -66,6 +66,12 @@ void main(){
       rotateLimb(p,n,vec2(1.395,0.),.54);
     }
     if(gait.w==4. && part>4.5 && part<8.5)rotateLimb(p,n,vec2(1.395,0.),.96);
+    if(gait.w==5. && part>4.5 && part<8.5){
+      float work=sin(clockTime*3.37+phase+side*1.9);
+      if(part>6.5)rotateLimb(p,n,vec2(1.065,-.008),.98+.28*work);
+      rotateLimb(p,n,vec2(1.395,0.),.62-.21*work);
+    }
+    if(gait.w==5. && part==9.)rotateLimb(p,n,vec2(1.472,.024),-.17);
     p.y+=bob+.003*sin(clockTime*2.);
     p.x+=.023*cos(phase)*stride;
   #endif
@@ -260,6 +266,10 @@ void main(){
     vec3 lamp=vec3(1.,.91,.795)*(.77+.12*n.y+.045*n.x+.086*cos(vWorld.x*1.66)*cos(vWorld.z*2.66));
     lit=base*lamp*mix(.75,1.,smoothstep(.0,.5,vWorld.y))+.036*rim;
     if(fx==22.)lit+=.1*base;
+  }
+  if(fx==23.){
+    float localLight=indoors>.5?1.:mix(.54+.37*shade*sun,.58+.26*shade*sun,night);
+    lit=base*localLight*vec3(1.,.979,.932)*(.83+.18*smoothstep(.05,.64,1.-fract(vUV.y)));
   }
   float density=.0029+.001*night+.0018*snow;
   float fog=1.-exp(-pow(max(0.,d-7.)*density,1.39));

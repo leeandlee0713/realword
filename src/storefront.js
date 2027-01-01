@@ -1,11 +1,13 @@
 import {Instances} from './instances.js'
 import {Frame,FX,origin,shade} from './mesh.js'
 import {shops} from './art.js'
-import {entrance} from './places.js'
+import {entrance,uniform} from './places.js'
 import {clamp,pointIn,random,TAU} from './space.js'
 const white=0xffffff,chrome=0xc8c9c0,black=0x242b2a,cream=0xeae4d8
 const wood=0xa7774b
 const line=(m,f,x,y,z,w,h,c)=>m.wall(f,x,y,z,w,h,c,null,FX.metal)
+const windows=new Map()
+const bayKey=(x,z)=>Math.round(x*100)+','+Math.round(z*100)
 
 // A recessed shop bay. Near corners we taper the returns so an adjoining
 // frontage on the next wall still fits into the actual building footprint.
@@ -24,6 +26,8 @@ export function recess(m,glass,f,w,id,polygon,first,last){
     if(inside(left,-depth)&&inside(right,-depth)&&inside((left+right)/2,-depth))break
     depth*=.61
   }
+  const [wx,,wz]=f.point(x,0,1.45)
+  windows.set(bayKey(wx,wz),{f,door:x,depth,left,right,w})
   const top=3.315
   const textured=(a,b,c,d,tex,fx,col=white,s=1,h=1)=>m.quad(f.point(...a),f.point(...b),f.point(...c),f.point(...d),null,col,tex,fx,s,h)
   // The floor, ceiling and side walls are separate surfaces. The camera
@@ -146,15 +150,77 @@ export function recess(m,glass,f,w,id,polygon,first,last){
     for(let j=0;j<(t===4?4:1);j++)bouquet(m,f,l*(span-.34-.386*j),.086,.465+(.056*j),id+j,.8+rng()*.33)
   }
 }
-export function bouquet(m,f,x,y,z,id,sz=1){
-  const colors=[0xf0bc40,0xd56c86,0xf0e7df,0xf79175]
-  const clay=[0xb58665,0xd5d3c6,0x8b8e89,0xc3b599][id%4]
-  m.lathe(f,[[y,.128*sz,.128*sz,x,z],[y+.355*sz,.182*sz,.182*sz,x,z],[y+.368*sz,.19*sz,.19*sz,x,z],[y+.397*sz,.19*sz,.19*sz,x,z]],clay,10)
-  for(let j=0;j<11;j++){
-    const a=j*2.39,d=(.12+j*.011)*sz,u=x+d*Math.cos(a),v=z+d*Math.sin(a),h=y+(.69+.19*Math.cos(a*3.1))*sz
-    m.beam(f.point(x,y+.29*sz,z),f.point(u,h,v),.013*sz,0x455a28,.009,3)
-    m.oval(f,u,h-.112*sz,v,.139*sz,.256*sz,.137*sz,j%2?0x698044:0x506849,5,3)
-    m.oval(f,u,h,v,.123*sz,.133*sz,.122*sz,colors[(id+(j<2?1:0))%4],5,3)
+export function bouquet(m,f,x,y,z,id,sz=1,plant=false){
+  const seed=Math.abs(id),i=plant?3:seed%3
+  const clay=[0xc49774,0xede0c8,0x8b8e89,0x697771,0xadb3ad,0xd3be99,0x9b6652][seed%7]
+  const pot=(h,r)=>[y+h*sz,r*sz,r*sz,x,z]
+  const fluted=seed%3===0
+  m.lathe(f,[pot(0,.117),pot(.024,.125),pot(.03,.13),pot(.30,fluted?.153:.178),pot(.32,.182),pot(.37,.185),pot(.39,.194),pot(.403,.192),pot(.406,.166)],clay,14)
+  m.lathe(f,[pot(.389,.173),pot(.391,.001)],0x412d21,12)
+  m.lathe(f,[pot(.346,.186),pot(.36,.187)],shade(clay,.78),14)
+  const top=plant?1.223:.988+.076*Math.sin(seed*5.79),width=plant?.818:.705
+  const pivot=f.move(x,z,seed*1.59)
+  for(let j=0;j<3;j++){
+    const b=pivot.move(0,0,j*TAU/3)
+
+    const w=(width-.042*j)*sz,lo=y+.322*sz,hi=y+(top-.036*j)*sz
+    const a=b.point(0,lo,.025*sz),c=b.point(0,hi,.14*sz)
+    const tone=shade(white,1-.047*j)
+    const part='petals'+i
+    m.quad(b.point(-w*.5,lo,0),a,c,b.point(-w*.5,hi,.035*sz),null,tone,part,FX.plant,.5,1)
+    m.quad(a,b.point(w*.5,lo,0),b.point(w*.5,hi,.035*sz),c,null,tone,part,FX.plant,.5,1,.5)
+    m.beam(b.point(0,y+.37*sz,.012*sz),b.point(.046*sz,y+.65*sz,.108*sz),.006*sz,0x62723a,.004*sz,4)
+  }
+}
+// The views on either side of a door share the same employee and visitors.
+// Window figures are only render proxies. They cannot be addressed through glass.
+function displayPeople(a,figures,visitors,life,dt){
+  const {d,dx,dz}=a
+  const bay=windows.get(a.key)
+  if(!bay)return
+  const {f,depth,left,right,w,door}=bay
+  const now=life.now,sign=door>0?-1:1
+  if(depth>2.05&&right-left>1.24){
+    const q=life.worker(d,uniform(d))
+    const back=Math.min(2.47,depth-.45)
+    const inset=Math.min(.47,(right-left)*.34)
+    const lo=left+inset,hi=right-inset
+    if(!a.person){
+      a.person={k:q.k,scale:q.scale,effort:0,phase:q.phase,yaw:d.angle,move:0,pose:5}
+      a.x=clamp(sign*w*.124,lo,hi);a.target=a.x;a.next=0
+    }
+    const person=a.person
+    if(now>a.next){
+      a.next=now+3+life.rng()*6
+      a.target=clamp(sign*w*.119+(life.rng()-.5)*Math.min(w*.41,2.72),lo,hi)
+      a.turn=(life.rng()-.5)*1.73
+      a.working=life.rng()<.62?5:0
+    }
+    const step=clamp(a.target-a.x,-dt*.65,dt*.65)
+    a.x+=step
+    const walk=Math.abs(step)>.0001
+    const heading=walk?Math.sign(step)*1.34:a.turn
+    person.yaw+=(d.angle+heading-person.yaw)*(1-Math.exp(-dt*4.2))
+    person.phase+=Math.abs(step)*5
+    person.move+=((walk?.65:0)-person.move)*(1-Math.exp(-dt*8))
+    person.pose=walk?0:a.working
+    const [x,,z]=f.point(a.x,0,-back)
+    person.x=x;person.z=z;person.base=.106
+    figures.push(person)
+  }
+  for(const q of visitors){
+    if(!q.cellar||q.target!==d)continue
+    const entering=now-q.enterAt,leaving=q.returnAt-now
+    const t=Math.min(entering,leaving),p=clamp(t/2.05,0,1)
+    if(depth<1.16&&p>.69)continue
+    const along=clamp(door,-w*.396,w*.396)
+    const [x,,z]=f.point(along,0,-Math.min(.91,depth*.67))
+    const stay=p===1
+    const pose=stay?3:0
+    let yaw=d.angle+(entering<leaving?Math.PI:0)
+    if(stay)yaw=d.angle+Math.PI-sign*1.08+.23*Math.sin(now*.96+q.id)
+    figures.push({x:q.x+(x-q.x)*p,z:q.z+(z-q.z)*p,base:.072+.035*p,
+      k:q.k,scale:q.scale,phase:q.phase+p*9.85*(entering<leaving?1:-1),yaw,pose,move:stay?0:.82,effort:0})
   }
 }
 
@@ -178,9 +244,9 @@ export function slidingDoors(world,doors){
     for(const y of [.68,1.507])m.beam([0,y,0],[0,y,.081],.026,0x807a6b,.026,6)
     line(m,origin,-.007,.689,.104,.009,.841,0xf2e0b4)
   },132,world.materials.base,false)
-  const list=doors.filter(d=>d.shop>=0).map(d=>({d,slide:0,dx:Math.sin(d.angle),dz:Math.cos(d.angle)}))
+  const list=doors.filter(d=>d.shop>=0).map(d=>({d,key:bayKey(d.x,d.z),slide:0,dx:Math.sin(d.angle),dz:Math.cos(d.angle)}))
   let keep=[],px=Infinity,pz=Infinity
-  return function update(p,dt,local){
+  return function update(p,dt,local,life,figures){
     if(Math.abs(px-p.x)+Math.abs(pz-p.z)>7){
       px=p.x;pz=p.z
       keep=list.filter(({d})=>Math.abs(d.x-px)<62&&Math.abs(d.z-pz)<62)
@@ -192,11 +258,13 @@ export function slidingDoors(world,doors){
     for(const a of keep){
       const {d,dx,dz}=a
       const x=d.x-dx*(d.side-.203),z=d.z-dz*(d.side-.203)
-      const use=(p.x-x)**2+(p.z-z)**2<2.46**2||local.some(q=>q.target===d&&(q.x-x)**2+(q.z-z)**2<5.77)
+      const nearby=local.filter(q=>q.target===d&&(q.x-x)**2+(q.z-z)**2<6.58)
+      const use=(p.x-x)**2+(p.z-z)**2<2.46**2||nearby.some(q=>q.mode==='shop'||q.enterAt&&(life.now-q.enterAt<2.22||q.returnAt-life.now<2.26))
       a.slide=clamp(a.slide+dt*(use?2.12:-1.63),0,1)
       const opening=a.slide*a.slide*(3-2*a.slide)
       const side=(p.x-x)*dz-(p.z-z)*dx
       const front=(p.x-x)*dx+(p.z-z)*dz
+      if(front>-.20&&side*side+front*front<28*28&&figures.length<13)displayPeople(a,figures,nearby,life,dt)
       if(opening>.63&&Math.abs(side)<.702&&front<.325&&front>-.1&&p.vx*dx+p.vz*dz<-.53)crossing=d
       for(const sign of [-1,1]){
         const offset=sign*(.436+opening*.811)

@@ -2,22 +2,23 @@ import * as T from 'three'
 import cafePhoto from '../data/cafes.webp'
 import retailPhoto from '../data/shelves.webp'
 import streetPhoto from '../data/street.webp'
+import blooms from '../data/flowers.webp'
 import {atlas} from './mesh.js'
 import {random,TAU} from './space.js'
 import {shops} from './art.js'
 
 // A second atlas holds the high-resolution shop walls, materials, lettering and glazing references.
 export async function makeRetailAtlas(){
-  const images=await Promise.all([cafePhoto,retailPhoto,streetPhoto].map(async src=>{
+  const images=await Promise.all([cafePhoto,retailPhoto,streetPhoto,blooms].map(async src=>{
     const image=new Image();image.src=src;await image.decode();return image
   }))
   const dim=3072,rand=random(9273),canvas=document.createElement('canvas')
-  canvas.width=canvas.height=dim
+  canvas.width=dim;canvas.height=dim+512
   const g=canvas.getContext('2d')
   const tile=(name,x,y,w,h,draw)=>{
     g.save();g.translate(x,y);g.beginPath();g.rect(0,0,w,h);g.clip()
     draw(w,h);g.restore()
-    atlas[name]=[x+2.5,y+2.5,w-5,h-5].map(n=>Math.round(n*65535/dim))
+    atlas[name]=[x+2.5,y+2.5,w-5,h-5].map((n,i)=>Math.round(n*65535/(i%2?canvas.height:canvas.width)))
   }
   const fill=(c,x=0,y=0,w=768,h=192)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}
   const circle=(x,y,r,c)=>{g.beginPath();g.arc(x,y,r,0,TAU);g.fillStyle=c;g.fill()}
@@ -151,6 +152,44 @@ export async function makeRetailAtlas(){
     label('영 업 시 간',128,35,24,186,800,'#faf5e7')
     label(i===2?'24 HOURS':i===6?'11:00 – 21:00':'09:00 – 21:00',128,95,32,221,700,'white','Arial')
     label(i===2?'연중무휴':'어서 오세요',128,147,20,194,600,'#f3e9d9')
+  })
+  // Fine, cut-out foliage is drawn on folded intersecting surfaces; the
+  // pots, stems and rims are still geometrical and cast their own shadows.
+  const src=images[3],hw=src.width*.5,hh=src.height*.5
+  for(let i=0;i<4;i++)tile('petals'+i,512*i,3072,512,512,()=>{
+    g.imageSmoothingQuality='high'
+    g.drawImage(src,(i%2)*hw+1,Math.floor(i/2)*hh+1,hw-2,hh-2,6,6,500,500)
+  })
+  tile('display',2048,3072,512,288,()=>{
+    grad(0,0,512,288,'#16292e','#243f43')
+    fill('#44b39a',0,0,512,9)
+    label('금곡동',256,67,34,270,700,'#95f4cf')
+    label('어서 오세요',256,138,49,456,800,'#fff7e6')
+    fill('#6c8889',43,205,426,1)
+    label('카드   ·   현금   ·   간편 결제',256,242,22,422,550,'#c8d8d6')
+  })
+  tile('reader',2048,3360,256,224,()=>{
+    fill('#202933',0,0,256,224)
+    fill('#98c3ad',14,13,228,48)
+    label('카드를 대 주세요',128,36,23,200,800,'#162f24')
+    for(let i=0;i<3;i++)for(let j=0;j<4;j++){
+      fill(j===3?['#ffae83','#e9c97c','#5ab48b'][i]:'#45505b',14+j*58,74+i*46,52,39)
+      label(j===3?['취소','정정','확인'][i]:String(1+i*3+j),40+j*58,93+i*46,20,46,700,'#fcf9f1')
+    }
+  })
+  tile('tag',2304,3360,256,224,()=>{
+    fill('#fffbef',0,0,256,224)
+    fill('#396152',0,0,256,31)
+    label('금 곡 동',128,74,34,203,800,'#273c37')
+    label('동 네 상 점',128,116,25,187,700,'#273c37')
+    for(let i=0;i<52;i++)fill('#252929',24+i*4,157,1+rand()*2,42)
+  })
+  for(let i=0;i<8;i++)tile('price'+i,2560+(i%2)*256,3072+Math.floor(i/2)*128,256,128,()=>{
+    const [,name,price]=posters[i]
+    fill('#fff7df',0,0,256,128)
+    fill('#335d50',0,0,256,9)
+    label(name,128,41,29,226,700,'#162d2c')
+    label(price+'원',128,91,36,224,900,'#a14320')
   })
   const tex=new T.CanvasTexture(canvas)
   tex.flipY=false;tex.anisotropy=4

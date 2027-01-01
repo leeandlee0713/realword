@@ -16,11 +16,15 @@ const profiles=[
   [0xe1bf3e,0x374656,0x464a51,0x782c2b,0x493832,0xe1af88],
   [0x62737c,0x575554,0x334653,0xb6decb,0x706969,0xd1a785],
   [0xd8a0a1,0x684638,0x483a32,0xebcfaf,0x42302d,0xf3bc98],
+  [0xf1e9d8,0x454346,0x215b49,0x1b533d,0x422c22,0xf2b993],
+  [0xf2eadf,0x443e33,0x873d2e,0x863d29,0x34231d,0xe8ab82],
+  [0x9ab6c7,0x27343d,0x243e5d,0x214155,0x312424,0xf4c8a2],
+  [0xf7e9cd,0x46434e,0x655047,0x675144,0x403229,0xe8af8a],
 ]
 // Joint identifiers pair the right and left sides. All parts follow one continuous gait.
 export function person(m,index,hatColor=0){
   const [coat,pants,bag,cap,hair,skin]=profiles[index]
-  const hero=index===0,hat=[0,2,5,8,9].includes(index),long=[1,3,4,7,11].includes(index)
+  const hero=index===0,hat=[0,2,5,8,9,13].includes(index),long=[1,3,4,7,11,12,15].includes(index)
   const cuff=shade(coat,.74),stitch=shade(coat,1.14),buckle=0xca985e
   const N=hero?18:9
   const tube=(a,b,r,color,r2=r)=>m.beam(a,b,r,color,r2,hero?9:6)
@@ -67,7 +71,7 @@ export function person(m,index,hatColor=0){
     }
   }
   tube([0,1.413,0],[0,1.585,.008],.091,skin,.072)
-  if(index%3!==1||hero){
+  if(index<12&&index%3!==1||hero){
     oval(0,1.388,-.117,.455,.206,.28,cuff)
     oval(0,1.418,-.109,.47,.185,.28,coat)
     shape([[1.398,.134,.149],[1.461,.174,.156],[1.488,.165,.142],[1.501,.101,.089]],hero?0xffb340:cuff)
@@ -104,6 +108,21 @@ export function person(m,index,hatColor=0){
     }
   }
   m.part=10
+  if(index>=12){
+    // Shop uniform with a waist tie, shoulder straps, apron and badge.
+    shape([[.773,.225,.168],[.951,.227,.16],[1.004,.217,.163]],bag)
+    shape([[.992,.221,.167],[1.026,.222,.168]],shade(bag,.8))
+    m.quad([-.198,.996,.135],[.198,.996,.135],[.137,1.348,.151],[-.137,1.348,.151],null,bag)
+    for(const side of [-1,1]){
+      tube([side*.111,1.33,.151],[side*.127,1.452,.058],.019,bag)
+      tube([side*.127,1.452,.058],[side*.157,1.366,-.13],.019,bag)
+      tube([side*.157,1.366,-.13],[side*.104,.997,-.159],.016,bag)
+    }
+    block(0,1.121,.169,.317,.196,.022,bag)
+    block(0,1.208,.181,.303,.012,.012,shade(bag,1.6))
+    block(-.082,1.269,.171,.101,.054,.014,sole)
+    block(-.082,1.284,.181,.075,.009,.006,bag)
+  }
   if(hero||index===2||index===5||index===8){
     for(let s of [-1,1]){
       tube([s*.169,1.341,-.23],[s*.164,1.421,0],.039,bag)
@@ -151,8 +170,8 @@ export function people(world){
     for(const a of agents){
       const d=Math.hypot(a.x-player.x,a.z-player.z)
       if(a.cellar||d>(low?54:88)||(first&&d<.46))continue
-      pools[a.k].place(a.x,a.z,a.yaw,a.scale,.067,1,1,[a.phase,a.move,a.effort,a.pose])
-      soft.place(a.x,a.z,a.yaw,a.scale,.103)
+      pools[a.k].place(a.x,a.z,a.yaw,a.scale,a.base??.067,1,1,[a.phase,a.move,a.effort,a.pose])
+      soft.place(a.x,a.z,a.yaw,a.scale,a.base?a.base+.009:.103)
     }
     for(const p of all)p.update()
   }
