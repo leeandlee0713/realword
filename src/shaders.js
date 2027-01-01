@@ -136,6 +136,10 @@ void main(){
   vWorld=(modelMatrix*vec4(p,1.)).xyz;
   vNorm=normalize(mat3(modelMatrix)*n);
   if(fx==3.)vWorld.xz+=vec2(.042,.024)*sin(clockTime*1.33+vWorld.x+vWorld.z*1.6+vWorld.y*.32);
+  if(fx==38.){
+    float wind=sin(vWorld.x*.48+vWorld.z*.91+clockTime*1.78);
+    vWorld.xz+=vec2(.063,.027)*wind*max(0.,vWorld.y-.109)*vWorld.y;
+  }
   gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);
 }`
 const sample=`
@@ -176,6 +180,9 @@ uniform float night,snow,clockTime,quality,indoors,dusk;
 uniform sampler2D pools;
 uniform sampler2D faces;
 uniform vec4 poolUV;
+uniform sampler2D waterImage;
+uniform mat4 waterMatrix;
+uniform float waterAmount;
 float shadowAt(vec3 p,vec3 n,float d){
   if(indoors>.5||quality<.5 || d>85. || night>.97)return 1.;
   vec3 s=(lightMatrix*vec4(p+n*.022,1.)).xyz*.5+.5;
@@ -312,11 +319,32 @@ void main(){
     if(fx==13.)lit=state>=12.?vec3(1.,.2,.12):vec3(.21,.14,.15);
   }
   if(fx==4.){
-    vec2 q=vWorld.xz;
-    float s=noise2(q*vec2(1.5,8.)+clockTime*.6)+noise2(q*vec2(.7,3.)-clockTime*.43);
-    vec3 tint=mix(vec3(.1,.45,.45),haze,.18+rim*.5+.14*s);
-    lit=tint*(ambient+direct*(.25+.4*shade))+.29*smoothstep(1.4,1.86,s);
-    lit+=vec3(1.,.81,.48)*pow(max(dot(reflect(-view,normalize(vec3(.09*(s-.9),1.,.16*(s-.85)))),sunVector),0.),38.)*.65;
+    vec2 p=vWorld.xz;
+    float t=clockTime*.371;
+    float a=noise2(p*vec2(1.41,7.)+vec2(-t,1.7*t));
+    float b=noise2(p*vec2(.73,3.87)+vec2(t*.42,-t));
+    float fine=noise2(p*vec2(3.437,21.6)+vec2(t*.811,2.401*t));
+    vec2 slope=vec2(a*.69+fine*.31-.5,b*.59+fine*.41-.5);
+    vec3 wn=normalize(vec3(slope.x*.132,1.,slope.y*.214));
+    vec3 ray=reflect(-view,wn);
+    float gloss=pow(1.-max(dot(wn,view),.0),3.);
+    vec3 bed=vec3(.082,.312,.285)*(ambient+direct*(.22+.38*shade))*(.89+.14*a);
+    vec3 sky=mix(haze,zenith,sqrt(smoothstep(-.02,.84,ray.y)));
+    vec3 surface=sky;
+    if(waterAmount>.5){
+      vec4 frame=waterMatrix*vec4(vWorld,1.);
+      vec2 v=frame.xy/max(frame.w,.001)*.5+.5;
+      v+=slope*vec2(.039,.097)*(.43+.57*gloss);
+      vec2 edge=min(v,1.-v);
+      float w=smoothstep(.001,.07,min(edge.x,edge.y));
+      vec3 city=texture2D(waterImage,v).rgb;
+      surface=mix(sky,city,w*.944);
+    }
+    lit=mix(bed,surface*vec3(.83,.917,.963),.41+.452*gloss);
+    float sunStreak=pow(max(dot(ray,sunVector),0.),114.);
+    lit+=vec3(1.,.86,.59)*sunStreak*.94*(1.-night)*shade;
+    lit+=vec3(1.,.932,.773)*.126*smoothstep(2.18,2.578,a+b+fine)*(.851-.6*night);
+    lit+=vec3(.16,.091,.041)*night*field.r*(.6+.74*fine);
   }
   if(fx==7.||fx==10.||fx==28.||fx==29.){
     float uneven=noise2(vWorld.xz*.25);
@@ -392,6 +420,21 @@ void main(){
     }
   }
   if(fx==36.)lit=base*(.763+.461*night)+.045;
+  if(fx==38.){
+    float root=smoothstep(.034,.33,vWorld.y);
+    float glow=max(dot(-n,sunVector),0.);
+    lit=base*(ambient*(.69+.28*root)+direct*shade*(.14+.55*sun+.33*glow));
+    lit*=.66+.34*root;
+    lit=mix(lit,vec3(.66,.735,.81),snow*root*.47);
+  }
+  if(fx==39.){
+    float wet=smoothstep(.0,.187,vWorld.y-.007);
+    vec2 rock=vWorld.xz+vWorld.y*vec2(.32,.715);
+    float grit=noise2(rock*18.15)+.76*noise2(rock*39.);
+    lit*=mix(.576,.998,wet)*(.73+.27*grit);
+    lit+=haze*.15*rim*(1.-wet);
+    if(snow>.1)lit=mix(lit,vec3(.83,.88,.921),snow*smoothstep(.21,.97,up)*wet);
+  }
   if(fx==16.){
     vec2 uv=fract(vUV);
     float edge=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));

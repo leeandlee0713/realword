@@ -4,6 +4,7 @@ import {random,TAU,nearLine} from './space.js'
 import {roads} from './art.js'
 import {bikesAtStreet} from './bikes.js'
 import {directions,railing} from './furniture.js'
+import {makeShore} from './shore.js'
 
 const iron=0x37474b,steel=0x929a9b,white=0xffffff
 function spray(m,x,y,z,r,h,col,a,tilt=0){
@@ -115,6 +116,7 @@ function busStop(m,b,index){
   m.wall(f,-2.17,.21,-.747,.85,2.19,white,'ad1')
 }
 export function streets(world,map){
+  const shore=makeShore(world,map)
   const m=new MeshData()
   const bikeShade=new MeshData()
   bikesAtStreet(m,bikeShade)
@@ -167,6 +169,7 @@ export function streets(world,map){
     scale:(t===4?.75+rand()*.84:.86+rand()*.29)
   }))
   return (px,pz,low=false)=>{
+    shore(px,pz,low)
     for(const p of pools)p.reset()
     for(const {t,x,z,dx,dz,yaw,type,scale,a,i,rail} of items){
       const d2=(x-px)**2+(z-pz)**2

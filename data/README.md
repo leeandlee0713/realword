@@ -7,7 +7,7 @@
 
 ## 게임 화면
 
-`geumgok-street.jpg`, `geumgok-flowers.jpg`와 [길고양이 미리보기](../docs/preview.jpg)는 게임 화면에서 사진 모드로 저장한 장면입니다. 지도 자료의 출처는 왼쪽 아래에 표시됩니다.
+`geumgok-street.jpg`, `geumgok-flowers.jpg`, `geumgok-creek.jpg`와 [길고양이 미리보기](../docs/preview.jpg)는 게임 화면에서 사진 모드로 저장한 장면입니다. 지도 자료의 출처는 왼쪽 아래에 표시됩니다.
 
 ## 매장 배경
 

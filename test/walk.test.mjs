@@ -4,6 +4,9 @@ import {registerHooks} from 'node:module'
 import * as T from 'three'
 import map from '../data/geumgok.json' with {type:'json'}
 import {Walker,places} from '../src/motion.js'
+import {placePins} from '../src/map.js'
+import {alignMirror,shoreCells,waterLevel,waterView} from '../src/water.js'
+import {shoreline,makeShore} from '../src/shore.js'
 import {Barriers,random} from '../src/space.js'
 import {Society,conversation,citizen,gesture} from '../src/society.js'
 import {Navigation} from '../src/navigation.js'
@@ -53,6 +56,23 @@ test('all map destinations and doors are clear and inside the play area',()=>{
   assert.equal(new Set(doors.map(d=>d.id)).size,doors.length)
   for(const d of doors)assert.ok(!barriers.check(d.x,d.z,.41),d.name)
   assert.ok(near(places[0][1],places[0][2],5.65).some(o=>o.task==='enter'))
+})
+
+test('map pins remain distinct from the player and lead to the original location on mobile',()=>{
+  const [l,t,r,b]=map.extent
+  for(const [w,h] of [[272,225],[314,275],[340,377],[375,246],[472,267],[720,521]]){
+    const scale=Math.min((w-31)/(r-l),(h-31)/(b-t))
+    const points=places.map(([,x,z],i)=>({a:w/2+(x-(r+l)/2)*scale,b:h/2+(z-(t+b)/2)*scale,i}))
+    for(const player of points){
+      const pins=placePins(points,player,w,h)
+      assert.equal(pins.length,places.length,JSON.stringify({w,h,player:player.i,pins}))
+      for(const p of pins){
+        assert.equal(p.x,points[p.i].a);assert.equal(p.y,points[p.i].b)
+        assert.ok(Math.hypot(p.a-player.a,p.b-player.b)>=33)
+        for(const q of pins)if(q!==p)assert.ok(Math.hypot(p.a-q.a,p.b-q.b)>=32)
+      }
+    }
+  }
 })
 
 test('only deliberate greetings select an NPC, with sight line ahead of proximity',()=>{
@@ -421,6 +441,62 @@ test('orbit framing keeps the walking cat in frame in portrait, square and lands
     }
   }
   assert.equal(danger.length,0,JSON.stringify(danger.sort((a,b)=>Math.max(b.x,b.y)-Math.max(a.x,a.y)).slice(0,3)))
+})
+
+test('shore rocks and reeds keep a clear space around footbridges and disappear far inland',()=>{
+  const {world}=fixture()
+  const sites=shoreline(map)
+  assert.ok(sites.some(p=>p.vegetation===2))
+  const distance=(a,b,p)=>{
+    const x=b[0]-a[0],z=b[1]-a[1],dx=p.x-a[0],dz=p.z-a[1]
+    const k=Math.min(1,Math.max(0,(dx*x+dz*z)/(x*x+z*z||1)))
+    return Math.hypot(dx-k*x,dz-k*z)
+  }
+  for(const p of sites)for(const q of map.bridges){
+    for(let i=1;i<q.length;i++)assert.ok(distance(q[i-1],q[i],p)>=3.05-1e-7)
+  }
+  const stream=makeShore(world,map)
+  stream(237,176,false)
+  const batches=world.scene.children.filter(o=>o.isInstancedMesh)
+  assert.ok(batches.some(o=>o.count>0))
+  for(const b of batches){
+    assert.ok(b.count<=b.instanceMatrix.count)
+    assert.ok(b.geometry.attributes.position.array.every(Number.isFinite))
+  }
+  stream(212,6,false)
+  assert.ok(batches.every(o=>o.count===0))
+})
+
+test('water reflections line up with the bank, omit the water plane and rest away from the shore',()=>{
+  const view=new T.PerspectiveCamera(55,1.6,.14,880),mirror=new T.PerspectiveCamera()
+  view.position.set(240,1.63,176)
+  view.lookAt(263,.45,186)
+  view.updateMatrixWorld()
+  alignMirror(view,mirror)
+  const p=new T.Vector3(263,4,186)
+  const a=p.clone().project(mirror),b=p.clone().setY(2*waterLevel-p.y).project(view)
+  const ratio=Math.tan(view.fov*Math.PI/360)/Math.tan(mirror.fov*Math.PI/360)
+  assert.ok(Math.abs(a.x-b.x*ratio)<.00001&&Math.abs(a.y+b.y*ratio)<.00001)
+  const cells=shoreCells(map.water)
+  assert.ok(cells.some(q=>q.containsPoint(view.position)))
+  const uniforms={},update=waterView(map.water,uniforms,false)
+  let passes=0
+  const renderer={setRenderTarget(){},render(_,camera){
+    assert.equal(uniforms.waterImage.value,null)
+    assert.ok(!camera.layers.isEnabled(0)&&camera.layers.isEnabled(1))
+    passes++
+  }}
+  const render=(quality=1,dt=.04)=>update(view,renderer,null,()=>{},quality,dt)
+  render();render()
+  assert.equal(passes,1);assert.equal(uniforms.waterAmount.value,1)
+  render(2,.3)
+  assert.equal(passes,2)
+  render(0)
+  assert.equal(uniforms.waterAmount.value,0)
+  view.position.set(212,1.63,6)
+  render(2,1.1)
+  assert.equal(passes,2)
+  assert.equal(uniforms.waterAmount.value,0)
 })
 
 test('street lights, occlusion and the curbside bicycle footprints are spatially aligned',()=>{

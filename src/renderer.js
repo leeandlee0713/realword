@@ -5,6 +5,7 @@ import portraits from '../data/residents.webp'
 import {makeRetailAtlas} from './retailArt.js'
 import {vertex,fragment,depth,skyV,skyF} from './shaders.js'
 import {random,clamp} from './space.js'
+import {waterView} from './water.js'
 const vec=(...a)=>new T.Vector3(...a)
 export const times=[
   {name:'낮',hour:'14:20',sunVector:[.29,.84,.52],ambient:[.67,.735,.82],direct:[.56,.485,.37],zenith:[.21,.57,.90],haze:[.84,.91,.97],night:0,snow:0},
@@ -76,6 +77,8 @@ export async function createRenderer(canvas,map){
   }
   const sky=new T.Mesh(new T.BoxGeometry(2,2,2),mat({vertexShader:skyV,fragmentShader:skyF,depthWrite:false,side:T.BackSide}))
   sky.frustumCulled=false;sky.renderOrder=100; scene.add(sky)
+  sky.layers.enable(3)
+  const reflectWater=waterView(map.water,uniforms,small)
   const rng=random(8821)
   const g=new T.BufferGeometry(),particles=[]
   for(let i=0;i<3500;i++)particles.push(rng(),rng(),rng())
@@ -182,6 +185,7 @@ export async function createRenderer(canvas,map){
       }
       shadows(moverCamera,uniforms.movingMatrix,mobile,2)
     }
+    if(outside.visible)reflectWater(camera,renderer,scene,submit,quality,dt)
     submit(camera,0)
     renderer.render(scene,camera)
     // Adjust the number of rendered pixels on slower integrated GPUs without changing the UI scale.

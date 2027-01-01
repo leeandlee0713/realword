@@ -22,6 +22,30 @@ export function drawCompass(yaw){
   g.beginPath();g.moveTo(141,5);g.lineTo(151,5);g.lineTo(146,12.8);g.fill()
   g.restore()
 }
+// Offset labels independently of their true geographic destinations. Keep
+// a gap around the player, even when standing on a numbered destination.
+export function placePins(points,player,w,h){
+  const pins=[]
+  for(const {i,a:x,b:y} of points){
+    if(x<0||x>w||y<0||y>h)continue
+    let best=null,score=Infinity
+    for(const r of [0,8,16,24,34,42,53,67,82,98]){
+      for(let j=0;j<(r===0?1:24);j++){
+        const a=x+r*Math.sin(j*TAU/24),b=y-r*Math.cos(j*TAU/24)
+        if(a<15||b<15||a>w-15||b>h-15||a>w-64&&b<153||a<46&&b<46)continue
+        if(b>h-34&&(a<157||a>w-99))continue
+        if(Math.hypot(a-player.a,b-player.b)<33)continue
+        if(pins.some(q=>Math.hypot(a-q.a,b-q.b)<32))continue
+        let cost=r
+        for(const p of points)if(p.i!==i)cost+=Math.max(0,30-Math.hypot(a-p.a,b-p.b))*.79
+        if(cost<score){score=cost;best={a,b,x,y,i}}
+      }
+      if(score<=r+6)break
+    }
+    if(best)pins.push(best)
+  }
+  return pins
+}
 export function makeMap(data,walker,travel){
   let player=walker
   const [l,t,r,b]=data.extent
@@ -86,15 +110,20 @@ export function makeMap(data,walker,travel){
       }
     }
     if(large){
-      for(const [i,[name,x,z]] of places.entries()){
-        const a=X(x),b=Y(z)
-        const other=pins.find(p=>Math.hypot(p.a-a,p.b-b)<26)
-        const y=other?b+21:b
-        pins.push({a,b:y,i})
-        ctx.fillStyle='#174944';ctx.beginPath();ctx.arc(a,y,12,0,TAU);ctx.fill()
+      const anchors=places.map(([,x,z],i)=>({i,a:X(x),b:Y(z)}))
+      pins.push(...placePins(anchors,{a:X(player.x),b:Y(player.z)},w,h))
+      for(const {a,b,x,y} of pins){
+        if(Math.hypot(a-x,b-y)<13)continue
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a,b)
+        ctx.lineWidth=3;ctx.strokeStyle='#fffffff2';ctx.stroke()
+        ctx.lineWidth=1.35;ctx.strokeStyle='#256552';ctx.stroke()
+        ctx.beginPath();ctx.arc(x,y,2.4,0,TAU);ctx.fillStyle='#174944';ctx.fill()
+      }
+      for(const {a,b,i} of pins){
+        ctx.fillStyle='#174944';ctx.beginPath();ctx.arc(a,b,12,0,TAU);ctx.fill()
         ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke()
-        ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.fillText(i+1,a,y)
-        if(m.scale>.77)label(ctx,a,y-23,name,'#193532',13)
+        ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.fillText(i+1,a,b)
+        if(m.scale>.77)label(ctx,a,b-23,places[i][0],'#193532',13)
       }
       const s=m.scale>.63?50:100
       ctx.fillStyle='#213a37';ctx.fillRect(w-19-s*m.scale,h-14,s*m.scale,2)
@@ -111,14 +140,23 @@ export function makeMap(data,walker,travel){
     marker(ctx,X(player.x),Y(player.z),player.yaw,large?.94:1.07)
     label(ctx,large?24:w/2,large?21:15,'N','#1c333a',13)
   }
-  function draw(){if(modal.open)render(true)}
-  let down
+  let down,overview=true
+  function draw(){
+    if(!modal.open||big.clientWidth<35||big.clientHeight<35)return
+    if(overview){
+      map.scale=Math.min((big.clientWidth-31)/(r-l),(big.clientHeight-31)/(b-t))
+      map.x=(r+l)*.5;map.z=(t+b)*.5
+    }
+    render(true)
+  }
   big.onpointerdown=e=>{
     big.setPointerCapture(e.pointerId)
     down=[e.clientX,e.clientY,map.x,map.z]
   }
   big.onpointermove=e=>{
     if(!down)return
+    if(Math.hypot(e.clientX-down[0],e.clientY-down[1])<6)return
+    overview=false
     map.x=clamp(down[2]-(e.clientX-down[0])/map.scale,l,r)
     map.z=clamp(down[3]-(e.clientY-down[1])/map.scale,t,b)
     draw()
@@ -136,11 +174,11 @@ export function makeMap(data,walker,travel){
     if(xx<l||xx>r||zz<t||zz>b){$('mapNote').textContent='점선으로 표시한 산책 구역 안을 선택해 주세요.';return}
     travel(['선택한 위치',xx,zz])
   }
-  function zoom(n){map.scale=clamp(map.scale*n,Math.min(big.clientWidth/(r-l),big.clientHeight/(b-t))*.86,3.7);draw()}
+  function zoom(n){overview=false;map.scale=clamp(map.scale*n,Math.min(big.clientWidth/(r-l),big.clientHeight/(b-t))*.86,3.7);draw()}
   big.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0011))}
   $('plus').onclick=()=>zoom(1.6)
   $('minus').onclick=()=>zoom(.625)
-  $('center').onclick=()=>{map.x=player.x;map.z=player.z;map.scale=1.32;draw()}
+  $('center').onclick=()=>{overview=false;map.x=player.x;map.z=player.z;map.scale=1.32;draw()}
   const list=$('placeList')
   places.forEach((p,i)=>{
     const btn=document.createElement('button')
@@ -152,9 +190,8 @@ export function makeMap(data,walker,travel){
   modal.addEventListener('close',()=>{player=walker})
   function open(position){
     player=position||walker
+    down=null;overview=true
     modal.showModal()
-    map.scale=Math.min((big.clientWidth-31)/(r-l),(big.clientHeight-31)/(b-t))
-    map.x=(r+l)*.5;map.z=(t+b)*.5
     $('mapNote').textContent='장소나 지도 위의 지점을 선택하면 그곳으로 이동합니다.'
     places.forEach((p,i)=>{
       const d=Math.hypot(p[1]-player.x,p[2]-player.z)

@@ -1,5 +1,6 @@
 import {MeshData,FX,Frame,origin} from './mesh.js'
 import {Track} from './space.js'
+import {waterLevel} from './water.js'
 const white=0xffffff, steel=0x65747d
 export function ground(world,map){
   const m=new MeshData(),decor=new MeshData()
@@ -23,7 +24,7 @@ export function ground(world,map){
     m.ribbon(p,0,w*2+4.3,.025,0x918e80,'sand',FX.ground,3)
     m.ribbon(p,0,w*2+2,.027,0x879785,'brick',FX.ground,5)
   }
-  for(const p of map.water)m.poly(p,.031,white,null,FX.water)
+  for(const p of map.water)m.poly(p,waterLevel,white,null,FX.water)
   for(const p of map.paths){
     m.ribbon(p,0,3.7,.036,0x968978)
     m.ribbon(p,0,3.38,.039,0xf8ead8,'sand',FX.ground,3)
