@@ -82,7 +82,7 @@ export class Interaction{
       this.back={x:d.x,z:d.z,yaw:Math.PI-d.angle}
     }
     this.room=room(this.world,d)
-    this.world.interior(true)
+    this.world.interior(true,d.kind)
     this.life.enter(this.room)
     for(const a of this.life.active)if(a.role)this.note.recall(a)
     p.barriers=this.room.collision;p.indoor=true
@@ -112,6 +112,7 @@ export class Interaction{
     this.stand()
     this.leave(true)
     this.ph.reset();this.life.follow(null)
+    this.unlockDoor=0
     this.life.last=-10;this.life.active=[]
     this.changed()
   }

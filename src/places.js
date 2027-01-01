@@ -8,7 +8,7 @@ export function shopId(i,k,j){
 export const entrance=(len,id)=>id%3===0?0:Math.min(len*.242,Math.max(0,len*.5-1.88))*(id%4===3?1:-1)
 export const types=['bakery','cafe','grocery','health','flower','wear','diner','books']
 // The storefront and the accessible room share a shopkeeper.
-export const uniform=d=>({flower:12,cafe:12,bakery:15,books:15,wear:15,diner:13,grocery:14,health:14,mart:14})[d.kind]||3
+export const uniform=d=>({flower:12,cafe:15,bakery:13,books:14,wear:15,diner:13,grocery:14,health:15,mart:14})[d.kind]||3
 export const labels={apt:'아파트 로비',house:'주택 현관',public:'동네 안내소',school:'학교 도서실',mart:'식품관',arena:'서수원칠보체육관',center:'금곡동 행정복지센터'}
 export function doorsFor(map,barriers){
   const result=[]

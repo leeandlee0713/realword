@@ -58,7 +58,7 @@ void main(){
         if(part>2.5)rotateLimb(p,n,vec2(.485,.015),-1.55);
         rotateLimb(p,n,vec2(.89,0.),1.55);
       }
-      if(part>6.5 && part<8.5)rotateLimb(p,n,vec2(1.065,-.008),1.19);
+      if(part>6.5 && part<8.5)rotateLimb(p,n,vec2(1.065,-.008),1.19+.046*sin(clockTime*2.1+phase));
       p.y-=.35;
     }
     if(gait.w==3. && part>4.5 && part<8.5){
@@ -239,7 +239,12 @@ void main(){
     float pool=.5+.5*cos(p.x*1.55)*cos(p.y*1.42);
     float corner=mix(.73,1.,smoothstep(.0,.48,vWorld.y));
     if(n.y>.55)corner=mix(.83,1.,smoothstep(0.,.96,min(6.8-abs(p.x),8.7-abs(p.y))));
-    vec3 lamp=vec3(1.06,.977,.88)*(.78+.17*n.y+.055*n.x+.085*pool);
+    vec3 bulb=indoors>3.5?vec3(1.03,.88,.746):indoors>2.5?vec3(1.026,.995,.95):
+      indoors>1.5?vec3(.97,.997,1.03):vec3(1.048,.966,.886);
+    float windowLight=smoothstep(3.2,6.6,abs(p.x))*(1.-night)*.081;
+    float ceiling=mix(1.,.88,smoothstep(3.45,4.39,vWorld.y));
+    vec3 lamp=bulb*(.754+.124*n.y+.054*n.x+.102*pool+windowLight)*ceiling;
+    if(indoors>1.5&&indoors<2.5)lamp*=1.088;
     lit=base*lamp*corner;
     if(fx==2.||fx==6.||fx==11.)lit=base*1.04;
     if(fx==1.)lit=base*lamp+.13*rim;
@@ -264,8 +269,21 @@ void main(){
   }
   if(fx==21.||fx==22.){
     vec3 lamp=vec3(1.,.91,.795)*(.77+.12*n.y+.045*n.x+.086*cos(vWorld.x*1.66)*cos(vWorld.z*2.66));
+    if(indoors>1.5&&indoors<2.5)lamp=vec3(.99,1.,1.04)*(.88+.077*n.y+.045*n.z+.049*cos(vWorld.z*1.7));
     lit=base*lamp*mix(.75,1.,smoothstep(.0,.5,vWorld.y))+.036*rim;
     if(fx==22.)lit+=.1*base;
+  }
+  if(fx==24.){
+    // Porcelain tiling under neutral strip lights. The light reflections
+    // and the grout use the same world coordinates as the shop fittings.
+    vec2 p=vWorld.xz;
+    vec2 seam=abs(fract(p/.642)-.5);
+    float grout=1.-smoothstep(.0,max(.006,fwidth(p.x)+fwidth(p.y)),min(seam.x,seam.y));
+    vec3 re=reflect(-view,n);
+    vec2 bounce=p+re.xz*4.11/max(.1,re.y);
+    vec2 fixtures=abs(fract((bounce+vec2(2.,.0))/4.)-.5);
+    float spec=(1.-smoothstep(.03,.18,fixtures.y))*(1.-smoothstep(.19,.35,fixtures.x));
+    lit=mix(lit,vec3(.46,.47,.45),.34*grout)+(.092*spec+.037*rim)*vec3(1.,1.,.98);
   }
   if(fx==23.){
     float localLight=indoors>.5?1.:mix(.54+.37*shade*sun,.58+.26*shade*sun,night);

@@ -133,6 +133,38 @@ test('all interior occupants start out of furniture, including the florist and b
     model.dispose()
   }
 })
+test('a café customer takes a free chair, keeps it on re-entry and vacates it without prompting the player',()=>{
+  const {world,p}=fixture()
+  const model=room(world,doors.find(d=>d.kind==='cafe'))
+  p.barriers=model.collision;p.go(...model.spawn,0)
+  const l=new Society({...empty,walks:[]},p.barriers,()=>[],grid());l.rng=random(420)
+  l.enter(model)
+  const customer=l.active.find(a=>a.sitting)
+  assert.ok(customer);assert.equal(customer.pose,2)
+  const seat=customer.sitting
+  const c=Object.assign(Object.create(Interaction.prototype),{player:p,ph:{loose:[]},room:model,life:l})
+  p.go(seat.x+.92,seat.z,0)
+  assert.equal(c.pick().some(o=>o.id===seat.id),false)
+  l.leave();l.enter(model)
+  assert.equal(customer.sitting,seat)
+  l.seat=model.actions.find(o=>o.task==='sit'&&o.x>0)
+  p.go(0,6.91,0)
+  const seen=new Set()
+  for(let i=1;i<1080;i++){
+    l.update(p,.08,i*.08,0)
+    for(const a of l.active){
+      assert.equal(a.said,'')
+      assert.notEqual(a.sitting,l.seat)
+      if(a.role==='손님'&&!a.sitting)assert.equal(model.collision.check(a.x,a.z,.18),false)
+    }
+    const occupants=l.active.filter(a=>a.sitting).map(a=>a.sitting.id)
+    assert.equal(new Set(occupants).size,occupants.length)
+    seen.add(customer.pose)
+  }
+  assert.ok(seen.has(2)&&seen.has(0))
+  l.leave();model.dispose()
+})
+
 test('each type of indoor scene has a safe floor, staff, interactions and an exit',()=>{
   const {world}=fixture()
   for(const kind of [...types,'arena','center','school','apt','house','public','mart']){

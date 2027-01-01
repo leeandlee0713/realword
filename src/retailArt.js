@@ -3,17 +3,19 @@ import cafePhoto from '../data/cafes.webp'
 import retailPhoto from '../data/shelves.webp'
 import streetPhoto from '../data/street.webp'
 import blooms from '../data/flowers.webp'
+import products from '../data/goods.webp'
 import {atlas} from './mesh.js'
 import {random,TAU} from './space.js'
 import {shops} from './art.js'
+import {goods,types} from './places.js'
 
 // A second atlas holds the high-resolution shop walls, materials, lettering and glazing references.
 export async function makeRetailAtlas(){
-  const images=await Promise.all([cafePhoto,retailPhoto,streetPhoto,blooms].map(async src=>{
+  const images=await Promise.all([cafePhoto,retailPhoto,streetPhoto,blooms,products].map(async src=>{
     const image=new Image();image.src=src;await image.decode();return image
   }))
   const dim=3072,rand=random(9273),canvas=document.createElement('canvas')
-  canvas.width=dim;canvas.height=dim+512
+  canvas.width=dim+224;canvas.height=4096
   const g=canvas.getContext('2d')
   const tile=(name,x,y,w,h,draw)=>{
     g.save();g.translate(x,y);g.beginPath();g.rect(0,0,w,h);g.clip()
@@ -190,6 +192,44 @@ export async function makeRetailAtlas(){
     fill('#335d50',0,0,256,9)
     label(name,128,41,29,226,700,'#162d2c')
     label(price+'원',128,91,36,224,900,'#a14320')
+  })
+  const stock=images[4],sw=stock.width/2,sh=stock.height/4
+  for(let i=0;i<8;i++){
+    tile('row'+i,i%3*1024,3584+Math.floor(i/3)*170,1024,170,(w,h)=>{
+      g.drawImage(stock,(i%2)*sw+4,Math.floor(i/2)*sh+5,sw-8,sh-11,0,0,w,h)
+      grad(0,0,w,26,'#1c120e66','#0000')
+      grad(0,157,w,13,'#0000','#201c183b')
+    })
+  }
+  // Locally typeset shelf-edge labels remain readable at arm's length.
+  const decals=[['소금빵','1,800'],['과일 케이크','디저트'],['스낵','과자류'],['간편식','라면류'],['귤 한 봉지','3,200'],['생활용품','매일 쓰는 물건'],['동네 책방','새로 나온 책'],['봄 신상','봄 · 여름']]
+  for(let i=0;i<8;i++)tile('item'+i,2048+i*128,3924,128,170,()=>{
+    const [name,caption]=decals[i]
+    fill('#fbfaf0',0,0,128,170)
+    fill('#34463e',0,0,128,25)
+    label('G E U M G O K',64,14,11,114,600,'#fff7e8','Arial')
+    label(name,64,62,22,110,700,'#303d31')
+    label(caption,64,103,23,108,800,'#a1392b')
+    for(let i=0;i<33;i++)fill('#32312b',14+i*3,128,rand()*1.9+.54,26)
+  })
+  // These boards use the very same names and prices as the till.
+  for(let i=0;i<8;i++)tile('menu'+i,3072,i*352,224,352,()=>{
+    const paper=i===3||i===5||i===4
+    const dark=paper?'#f5ede0':'#223737',ink=paper?'#3f483b':'#fffdeb'
+    const col=paper?'#9e4f3f':'#ebc283'
+    fill(dark,0,0,224,352)
+    g.lineWidth=1.5;g.strokeStyle=col;g.strokeRect(9,9,206,334)
+    const heading=({0:'오늘의 빵',1:'음료 메뉴',3:'생활용품',4:'오늘의 꽃',5:'산책 모자',6:'식사 메뉴',7:'동네 책방'})[i]||'오늘의 상품'
+    label(posters[i][3],112,38,15,165,700,col,'Arial')
+    label(heading,112,77,31,175,800,ink,serif)
+    fill(col,30,111,164,1.5)
+    goods[types[i]].forEach(([title,amount],j)=>{
+      const y=149+50*j
+      label(title,78,y,17,106,700,ink)
+      label(amount.toLocaleString('ko-KR'),168,y,18,55,600,col,'Arial')
+    })
+    fill(col,30,286,164,1)
+    label('수원   ·   금곡동',112,312,14,180,500,ink)
   })
   const tex=new T.CanvasTexture(canvas)
   tex.flipY=false;tex.anisotropy=4

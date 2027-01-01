@@ -14,6 +14,8 @@ export function room(world,door){
   const arena=kind==='arena',apt=kind==='apt'||kind==='house',community=['public','center','school'].includes(kind)
   const store=!!goods[kind],food=['bakery','cafe','diner'].includes(kind),green=kind==='flower',book=kind==='books'||kind==='school'
   const design=shop>=0?shops[shop][4]:book?7:kind==='diner'?6:2
+  const cooler=['mart','grocery','health','center','public'].includes(kind)
+  const cafe=kind==='cafe',noodles=kind==='diner'
   const half=arena?9.9:6.8,len=arena?15:8.7,h=arena?10.3:4.26
   const p=paints[Math.floor(rng()*paints.length)],accent=shop>=0?Number.parseInt(shops[shop][2].slice(1),16):community?0x295674:apt?0x6e5642:p
   const m=new MeshData(),sm=new MeshData(),actions=[],fixed=[]
@@ -37,55 +39,109 @@ export function room(world,door){
   }
   function seat(x,z,yaw){
     const loc=new Frame(x,z,Math.cos(yaw),-Math.sin(yaw))
-    m.box(loc,0,.435,0,.63,.117,.61,walnut,wood)
-    m.box(loc,0,.56,-.269,.655,.48,.089,accent)
-    for(const s of [-1,1])for(const v of [-1,1])m.box(loc,.253*s,.067,.195*v,.052,.39,.064,iron)
+    m.box(loc,0,.438,0,.581,.059,.559,walnut,wood)
+    m.lathe(loc,[[.486,.268,.253],[.516,.298,.277],[.566,.276,.254],[.568,.001,.001]],accent,16)
+    for(const s of [-1,1]){
+      m.beam(loc.point(.23*s,.472,-.19),loc.point(.214*s,1.001,-.268),.027,walnut,.019,8)
+      for(const v of [-1,1])m.beam(loc.point(.272*s,.069,.257*v),loc.point(.222*s,.464,.19*v),.021,iron,.026,8)
+      m.beam(loc.point(.245*s,.213,-.227),loc.point(.245*s,.213,.228),.013,walnut,.013,6)
+    }
+    m.box(loc,0,.792,-.245,.568,.205,.063,accent)
+    m.box(loc,0,.99,-.251,.583,.046,.068,walnut)
+    m.wall(loc,0,.799,-.201,.539,.168,white,'oak',FX.finish,.479,.225)
     obstacle(x,z,.58,.57,.66);scatter(x,z,1.13,1.11)
     act(x,z,'의자','sit',1.77,{angle:yaw})
   }
   function table(x,z){
-    m.lathe(f,[[.077,.36,.36,x,z],[.13,.33,.33,x,z],[.141,.066,.066,x,z],[.78,.066,.066,x,z],[.797,.738,.738,x,z],[.862,.738,.738,x,z],[.865,.001,.001,x,z]],wood,22)
+    m.lathe(f,[[.077,.355,.355,x,z],[.115,.341,.341,x,z],[.167,.065,.065,x,z],[.756,.052,.052,x,z],[.801,.324,.324,x,z]],iron,20)
+    m.lathe(f,[[.794,.698,.698,x,z],[.818,.739,.739,x,z],[.853,.739,.739,x,z],[.868,.709,.709,x,z],[.869,.001,.001,x,z]],0x855840,28)
+    m.lathe(f,[[.82,.74,.74,x,z],[.829,.74,.74,x,z]],0xd3ae75,28)
     obstacle(x,z,1.35,1.35,.86)
     scatter(x,z,2.23,2.23)
     seat(x,z-.999,0);seat(x,z+.999,Math.PI)
-    oval(x,.974,z,.185,.23,.185,porcelain)
-    for(let j=0;j<3;j++)line([x,.98,z],[x+j*.045-.064,1.24+rng()*.079,z+j*.058-.06],.014,sage)
-    if(food){
-      oval(x+.36,.881,z+.117,.342,.03,.318,white)
-      oval(x+.36,.939,z+.117,.239,.101,.184,0xd99445)
-      act(x,z,'테이블 메뉴','order',1.88)
-    }
-  }
-  function shelves(x,z,w,rows=4,axis=0,shape='products'){
-    const u=Math.cos(axis),v=Math.sin(axis),loc=new Frame(x,z,u,v)
-    const H=rows*.42+.24
-    m.box(loc,0,.073,-.29,w,H,.09,walnut)
-    for(let s of [-1,1])m.box(loc,s*w*.5,.07,0,.088,H,.65,wood)
-    m.box(loc,0,.082,0,w,.21,.64,walnut)
-    for(let j=0;j<rows;j++){
-      const y=.23+j*.42
-      m.box(loc,0,y,0,w,.058,.65,wood)
-      for(let k=0;k<Math.floor(w/(book?.122:.254))-1;k++){
-        const a=-w*.5+.156+k*(book?.122:.254)
-        if(shape==='bread'){
-          const [xx,,zz]=loc.point(a,y,.083)
-          oval(xx,y+.126,zz,.216,.125,.264,k%2?0xd49042:0xe3aa5f)
-        }else{
-          const productH=.181+rng()*.162
-          const col=painter()
-          m.box(loc,a,y+.06,0,book?.108:.217,productH,.375,col)
-          m.wall(loc,a,y+.087,.19,book?.09:.176,.046,white)
-          if(!book)m.wall(loc,a,y+.17,.194,.119,.061,porcelain)
-        }
+    if(!noodles)bouquet(m,f,x-.22,.87,z+.108,3,.397,true)
+    const u=x+.27,v=z-.082
+    m.lathe(f,[[.87,.128,.128,u,v],[.886,.182,.182,u,v],[.894,.174,.174,u,v],[.897,.001,.001,u,v]],white,20)
+    if(noodles){
+      m.lathe(f,[[.882,.088,.088,u,v],[.911,.122,.122,u,v],[1.051,.188,.188,u,v],[1.059,.182,.182,u,v]],porcelain,22)
+      oval(u,1.04,v,.357,.023,.357,0x975227)
+      for(let j=0;j<9;j++)oval(u+.078*Math.sin(j),1.053,v+.076*Math.cos(j),.113,.017,.033,0xf1d896)
+      for(let j=0;j<6;j++)oval(u+.04*Math.sin(j),1.066,v+.052*Math.cos(j),.031,.012,.014,sage)
+      for(let j=0;j<2;j++)line([x-.15,.893,z-.24+j*.02],[x-.32,.893,z+.205+j*.02],.007,iron)
+      box(x-.17,.871,z+.33,.163,.245,.129,wood)
+      box(x-.17,1.113,z+.33,.106,.048,.032,porcelain)
+    }else if(cafe){
+      m.lathe(f,[[.893,.067,.067,u,v],[.923,.104,.104,u,v],[1.048,.115,.115,u,v],[1.054,.107,.107,u,v]],porcelain,20)
+      oval(u,1.041,v,.208,.011,.208,0x944a23)
+      oval(u,1.045,v,.147,.011,.113,0xe5bd90)
+      oval(u,1.05,v,.064,.01,.077,porcelain)
+      line([u+.096,.939,v],[u+.162,.952,v],.014,porcelain)
+      line([u+.162,.952,v],[u+.16,1.014,v],.014,porcelain)
+      line([u+.16,1.014,v],[u+.105,1.019,v],.014,porcelain)
+    }else{
+      for(let j=-2;j<=2;j++){
+        const r=.061-.008*Math.abs(j)
+        oval(u+j*.055,.903+r*.68,v+.015*j*j,.088,r*1.58,r*2,j%2?0xd78029:0xe3a04c)
       }
     }
-    if(store||book)m.wall(loc,0,.12,.329,w-.072,H-.152,white,'wall'+design,FX.photo)
-    m.box(loc,0,H-.04,0,w+.12,.098,.69,wood)
-    obstacle(x,z,Math.abs(w*u)+Math.abs(.68*v),Math.abs(w*v)+Math.abs(.68*u),H)
-    scatter(x,z,Math.abs(w*u)+.95,Math.abs(w*v)+.95)
+    act(x,z,'테이블 메뉴','order',1.88)
+  }
+  function shelves(x,z,w,rows=4,axis=0,shape='products'){
+    const loc=new Frame(x,z,Math.cos(axis),Math.sin(axis))
+    const pastry=shape==='bread',H=rows*.416+(pastry?.535:.225)
+    const top=pastry?.53:.22
+    const lateral=cooler?0xcdd2cf:walnut
+    const shelf=cooler?0xeaeae7:wood
+    const toe=cooler?iron:0x36251c
+    m.box(loc,0,.08,0,w,top-.078,.68,lateral)
+    m.box(loc,0,.082,0,w+.02,.104,.696,toe)
+    m.box(loc,0,top,0,w,H-top,.045,toe)
+    for(const sign of [-1,1]){
+      m.box(loc,sign*(w*.5),.075,0,.052,H,.689,lateral)
+      const end=loc.move(sign*(w*.5+.027),0,-sign*Math.PI*.5)
+      m.wall(end,0,.159,0,.655,H-.113,white,cooler?'stone':'oak',FX.finish,.426,.92)
+      m.wall(end,0,.26,.003,.426,.756,white,'poster'+design,FX.brand)
+      const side=loc.move(0,0,sign===1?0:Math.PI)
+      if(pastry)m.wall(side,0,.172,.343,w-.01,.377,white,'oak',FX.finish,1.62,.31)
+      for(let j=0;j<rows;j++){
+        const y=top+j*.416
+        const variant=Math.abs(Math.floor(x*3+z*7+j+(sign>0?1:0)))
+        const stock=book?6:kind==='wear'?7:kind==='health'?5:pastry?(cafe?1-j%2:j%2):[2,3,4][variant%3]
+        const parts=w>2.96?2:1
+        for(let k=0;k<parts;k++){
+          const sw=w/parts,u=-w*.5+sw*(k+.5)
+          const right=variant%2===1
+          const depth=.165+.08*rng()
+          const shift=rng()*.222
+          const invert=(variant+k)%2
+          // Alternate subregions across bays. Corners, product recession,
+          // rails and labels retain their depth when walking beside the case.
+          const du=pastry?.907:.854
+          const u0=(right?.039:0)+shift*.47
+          m.quad(side.point(u-sw*.5,y+.046,depth),side.point(u+sw*.5,y+.046,depth),
+            side.point(u+sw*.5,y+.415,depth-.043),side.point(u-sw*.5,y+.415,depth-.043),
+            null,white,'row'+stock,FX.photo,invert?-du:du,1,invert?u0+du:u0,0)
+          if(k)m.box(side,u-sw*.5,y,.138,.044,.421,.298,lateral)
+          m.wall(side,u+.17,y-.031,.379,.125,.141,white,'item'+stock,FX.photo)
+        }
+        m.box(side,0,y,.179,w,.057,.363,shelf)
+        m.box(side,0,y+.006,.363,w,.041,.021,cooler?accent:0xe3bc8f)
+        if(pastry||cooler)m.box(side,0,y+.382,.235,w-.028,.013,.043,0xffedc6)
+      }
+    }
+    m.box(loc,0,H-.004,0,w+.092,.067,.756,shelf,cooler?white:0x8e5a3c)
+    m.floor(loc,0,H+.064,0,w+.086,.749,white,cooler?'stone':'oak',FX.finish,2.5,.52)
+    if(pastry){
+      m.box(loc,0,H+.07,0,.094,.158,.073,iron)
+      m.box(loc,0,H+.196,0,.592,.267,.04,iron)
+      m.wall(loc,0,H+.207,.024,.557,.241,white,'price'+design,FX.photo)
+    }
+    obstacle(x,z,w+.058,.736,H)
+    scatter(x,z,w+1.3,1.69)
   }
   // Shell, wainscoting, cladding and glazed entrance.
-  m.floor(f,0,.067,0,2*half,2*len,arena?0xd4ad72:apt?0xf7f8fb:0xf5d9b5,apt?'pave':'parquet',0,2*half/4,2*len/4)
+  if(cooler||green||noodles)m.floor(f,0,.067,0,2*half,2*len,green?0xe3ded6:cooler?0xe9edeb:0xd5c8ba,null,FX.tiles)
+  else m.floor(f,0,.067,0,2*half,2*len,arena?0xd4ad72:cafe?0xbf9777:apt?0xf7f8fb:0xf5d9b5,apt?'pave':'parquet',0,2*half/4,2*len/4)
   m.floor(f,0,h,0,2*half,2*len,arena?0x60737b:0xfff2d8)
   for(let j=0;j<4;j++){
     const rot=j*Math.PI/2,w=j%2?len:half,z=j%2?half:len
@@ -95,11 +151,31 @@ export function room(world,door){
     if(store||book){
       const panel=[0,1,6,7].includes(design)
       m.wall(side,0,.086,-z+.03,2*w,1.02,white,panel?'oak':'stone',FX.finish,4,.54)
-      m.box(side,0,1.06,-z+.063,2*w,.048,.104,walnut)
+      m.box(side,0,1.06,-z+.047,2*w,.048,.079,walnut)
       if(j===1||j===3){
         const hue=panel?walnut:iron
         m.box(side,0,.098,-z+.053,6.06,3.78,.109,hue)
-        m.wall(side,0,.215,-z+.11,5.83,3.538,white,'wall'+design,FX.photo)
+        if(cafe||noodles){
+          // Only the back wall contains the kitchen or coffee machine.
+          // Keep the seating walls distinct from the counter.
+          m.wall(side,0,.215,-z+.119,5.83,3.538,white,'oak',FX.finish,3.7,1.29)
+          const frame=side.move(0,-z+.147)
+          for(let k=-1;k<2;k++){
+            const W=k===0?1.96:1.61,H=k===0?2.01:1.64
+            m.box(frame,k*1.83,1.954-H*.5,0,W,.072+H,.088,0x302a25)
+            m.wall(frame,k*1.83,2.028-H*.5,.048,W-.144,H-.072,porcelain)
+            if(k===0)m.wall(frame,0,1.211,.051,1.288,1.575,white,'poster'+design,FX.brand)
+            else m.wall(frame,k*1.83,1.351,.051,1.289,1.257,white,'ad'+(j+(k===1?1:0))%6,FX.sign)
+          }
+          m.box(frame,0,.72,.024,5.9,.39,.226,accent)
+          m.box(frame,0,1.108,.09,5.94,.085,.42,walnut)
+        }else{
+          m.wall(side,0,.215,-z+.115,5.83,3.538,white,'wall'+design,FX.photo)
+          if(design===2)for(let k=-3;k<=3;k++){
+            m.box(side,.814*k+.272,1.043,-z+.167,.031,.735,.057,iron)
+            m.box(side,.814*k+.284,1.059,-z+.198,.014,.71,.007,0x9fa7a6)
+          }
+        }
         m.box(side,0,3.81,-z+.188,6.23,.124,.39,hue)
         m.box(side,0,3.782,-z+.205,5.91,.034,.163,0xffe7aa)
         for(const s of [-1,1])m.box(side,2.982*s,.171,-z+.153,.11,3.68,.158,hue)
@@ -129,12 +205,18 @@ export function room(world,door){
     }
   }
   for(const x of [-4,0,4])for(const z of (arena?[-10,-5,0,5,10]:[-6,-2,2,6])){
-    const y=h-(food?.79:.26)
+    if(cooler){
+      box(x,h-.197,z,2.126,.122,.363,0xb9c2c4)
+      box(x,h-.198,z,2.012,.048,.328,0xfffffc)
+      m.floor(f,x,h-.203,z,2.012,.316,0xffffff,null,FX.light)
+      continue
+    }
+    const y=h-(food&&x!==0?.785:.26)
     line([x,h,z],[x,y,z],.012,iron)
     const R=food?.306:.19
     m.lathe(f,[[y-.17,R,R,x,z],[y+.03,.112,.112,x,z],[y+.092,.058,.058,x,z]],food?0x24423f:walnut)
     m.oval(f,x,y-.18,z,2*R,.086,2*R,0xffecb6,10,5,FX.light)
-    if(!food)m.box(f,x,y-.24,z,1.65,.084,.17,0xfdf4e3)
+    if(!food&&!green)m.box(f,x,y-.24,z,1.65,.084,.17,0xfdf4e3)
   }
   act(0,len-.4,'거리로 나가기','exit',2.17)
   const staff=[]
@@ -175,7 +257,10 @@ export function room(world,door){
         const x=s*4.92
         m.wall(f,x,.101,-8.58,3.42,3.97,white,'stone',FX.finish,1,1.25)
         m.box(f,x,1.254,-8.43,1.311,2.017,.317,walnut)
-        m.wall(f,x,1.317,-8.254,1.189,1.89,white,'poster'+design,FX.brand)
+        if(s<0) m.wall(f,x,1.317,-8.254,1.189,1.89,white,'poster'+design,FX.brand)
+        else{
+          m.wall(f,x,1.317,-8.254,1.189,1.89,white,'menu'+design,FX.brand)
+        }
         m.box(f,s*3.26,.1,-8.328,.204,3.88,.312,walnut)
         m.box(f,s*3.15,.101,-8.281,.038,3.78,.069,0xffdda7)
       }
@@ -229,13 +314,21 @@ export function room(world,door){
     if(food){
       for(let s of [-1,1]){
         table(4.18*s,1.61);table(4.18*s,5.49)
-        m.box(f,4.1*s,.1,-2.8,3.03,.76,1.089,walnut)
-        shelves(4.1*s,-2.8,2.82,2,0,'bread')
-        act(4.1*s,-2.13,kind==='bakery'?'진열된 빵 보기':'오늘의 메뉴','browse')
+        if(!noodles){
+          shelves(4.1*s,-2.8,2.82,2,0,'bread')
+          act(4.1*s,-2.13,kind==='bakery'?'진열된 빵 보기':'오늘의 메뉴','browse')
+        }else table(4.18*s,-2.79)
       }
-      if(kind==='cafe'){
-        box(2.6,.1,-7.87,2.81,1.02,.96,wood);box(2.3,1.14,-7.8,1.47,.695,.6,iron)
-        for(let k=0;k<4;k++)m.oval(f,1.8+k*.28,1.96,-7.72,.193,.244,.193,white)
+      if(cafe){
+        box(4.67,.09,-7.892,2.54,.96,.758,iron)
+        box(4.67,1.042,-7.892,2.662,.073,.858,porcelain)
+        box(4.49,1.118,-7.75,1.61,.713,.521,iron)
+        m.wall(f,4.49,1.179,-7.48,1.51,.641,white,'row1',FX.photo)
+        for(let k=0;k<6;k++){
+          const a=4+k*.206
+          m.lathe(f,[[1.84,.066,.066,a,-7.776],[1.973,.086,.086,a,-7.776]],porcelain,10)
+        }
+        obstacle(4.67,-7.892,2.667,.86,1.82)
       }
     }else if(green){
       for(let s of [-1,1])for(let j=0;j<4;j++){

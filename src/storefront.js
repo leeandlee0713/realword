@@ -45,26 +45,37 @@ export function recess(m,glass,f,w,id,polygon,first,last){
     const D=Math.min(depth*.51,1.48)
     const len=Math.min(w*.368,2.3)
     const front=f.move(u,-D)
-    const y=t===0?.63:t===1||t===6?.81:.33
+    const y=t===0?.54:t===1||t===6?.79:t===4?.43:.30
     m.box(front,0,.115,0,len,y,.67,wood)
     m.wall(front,0,.115,.338,len,y,white,t===3||t===2?'stone':'oak',FX.finish,len/1.8,.67)
     m.box(front,0,y+.12,0,len+.076,.058,.74,wall)
     if(t===1||t===6){
-      for(let j=0;j<4;j++){
-        const a=len*((j+.5)/4-.5)
-        m.lathe(front,[[y+.19,.066,.066,a,0],[y+.32,.084,.084,a,0],[y+.326,.061,.061,a,0]],0xffeacc,8)
-        m.box(front,a,.122,.967,.42,.456,.394,0x573a25)
-        m.box(front,a,.578,.967,.48,.071,.432,t===1?0xdca776:0xab3e21)
+      for(let j=0;j<3;j++){
+        const a=len*((j+.5)/3-.5)
+        m.lathe(front,[[y+.18,.048,.048,a,0],[y+.319,.081,.081,a,0],[y+.326,.067,.067,a,0]],j===2?0xc69b72:0xffeacc,10)
+        m.lathe(front,[[y+.316,.071,.071,a,0],[y+.318,.001,.001,a,0]],0x734126,8)
+        const loc=front.move(a,.964)
+        m.lathe(loc,[[.116,.167],[.163,.13],[.179,.038],[.588,.044],[.598,.18],[.65,.18],[.654,.001]],0x46352b,10)
+        m.lathe(loc,[[.645,.218],[.717,.218],[.721,.001]],t===1?0xac774c:0x8d3723,12)
       }
+      const menu=front.move(-.32*len,.211)
+      m.box(menu,0,y+.177,0,.372,.546,.039,black)
+      m.wall(menu,0,y+.193,.021,.339,.516,white,'poster'+t,FX.brand)
     }else if(t===4){
       for(let j=-1;j<2;j++)bouquet(m,front,j*.52,y+.18,.073,j+id,.751)
     }else{
-      const H=t===0?.724:1.19
-      for(const sign of [-1,1])m.box(front,sign*len*.5,y+.19,0,.048,H,.599,frame)
-      m.wall(front,0,y+.167,.21,len,H,white,'wall'+t,FX.photo)
+      const H=t===0?.824:1.154
+      for(const s of [-1,1])m.box(front,s*len*.5,y+.19,0,.048,H,.599,frame)
       m.box(front,0,y+.16+H,0,len+.071,.047,.697,frame)
-      for(let i=1;i<=2;i++)m.box(front,0,y+.154+i*H/3,.26,len,.019,.169,chrome)
-      glass.wall(front,0,y+.177,.327,len,H,white,'street',FX.glaze)
+      const rows=t===0?2:3
+      for(let i=0;i<rows;i++){
+        const type=t===0?i:t===2?[3,2,4][i]:t===3?5:t===5?7:6
+        const level=y+.168+i*H/rows
+        m.wall(front,0,level,.217,len,H/rows,white,'row'+type,FX.photo)
+        m.box(front,0,level,.25,len,.032,.177,chrome)
+        m.wall(front,len*.249,level-.033,.344,.097,.126,white,'item'+type,FX.photo)
+      }
+      if(t===0||t===3)glass.wall(front,0,y+.177,.352,len,H,white,'street',FX.glaze)
     }
     for(let k=0;k<3;k++){
       const a=(k-1)*w*.22
@@ -175,7 +186,7 @@ export function bouquet(m,f,x,y,z,id,sz=1,plant=false){
 // The views on either side of a door share the same employee and visitors.
 // Window figures are only render proxies. They cannot be addressed through glass.
 function displayPeople(a,figures,visitors,life,dt){
-  const {d,dx,dz}=a
+  const {d}=a
   const bay=windows.get(a.key)
   if(!bay)return
   const {f,depth,left,right,w,door}=bay
@@ -258,7 +269,7 @@ export function slidingDoors(world,doors){
     for(const a of keep){
       const {d,dx,dz}=a
       const x=d.x-dx*(d.side-.203),z=d.z-dz*(d.side-.203)
-      const nearby=local.filter(q=>q.target===d&&(q.x-x)**2+(q.z-z)**2<6.58)
+      const nearby=local.filter(q=>q.target===d&&(q.x-x)**2+(q.z-z)**2<7.26)
       const use=(p.x-x)**2+(p.z-z)**2<2.46**2||nearby.some(q=>q.mode==='shop'||q.enterAt&&(life.now-q.enterAt<2.22||q.returnAt-life.now<2.26))
       a.slide=clamp(a.slide+dt*(use?2.12:-1.63),0,1)
       const opening=a.slide*a.slide*(3-2*a.slide)

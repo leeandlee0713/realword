@@ -183,11 +183,12 @@ export async function createRenderer(canvas,map){
       }
     }
   }
-  function interior(enabled){
+  function interior(enabled,kind){
     outside.visible=!enabled
     inside.visible=enabled
     sky.visible=!enabled
-    uniforms.indoors.value=+enabled
+    uniforms.indoors.value=!enabled?0:['grocery','mart','health','center','public'].includes(kind)?2:
+      ['flower','wear','school'].includes(kind)?3:kind==='cafe'?4:1
     shadowAge=99
   }
   return {renderer,camera,scene,uniforms,materials,mesh,add,setTime,setQuality,render,resize,
