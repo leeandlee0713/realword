@@ -1498,6 +1498,33 @@ test('surveyed boards keep their own shape on a fine page and 18-37 follows the 
     for(let i=3;i<m.c.length;i+=4)if(m.c[i]===FX.board)fineQuads++
     assert.ok(fineQuads>=20,'fine prints '+fineQuads)
   }
+  // 세인트마리 빌딩: the road face in road-view order, the pharmacy blinds
+  // round the corner, and a parking cabin that cannot be walked through.
+  const mary=map.buildings.findIndex(row=>row[5]==='금곡로197번길 70'),hospital=plans.buildings[mary],road=hospital.faces[1]
+  assert.deepEqual([...road.bays.map(b=>[b.x,b.sign.name]),...road.gaps.map(g=>[g.x,'('+g.kind+')'])].sort((a,b)=>a[0]-b[0]).map(r=>r[1]),
+    ['(drive)','(booth)','세인트마리 여성병원','새봄약국'])
+  assert.deepEqual(hospital.faces[2].gaps.map(g=>g.kind),['blinds','vacant'])
+  assert.equal(hospital.faces[2].gaps[0].sign,road.bays[1].sign.parts[0])
+  for(const name of ['세인트마리 여성병원','새봄약국','카페왈츠'])assert.ok(doors.some(d=>d.name===name),name)
+  for(const detail of [true,false]){
+    const m=new MeshData(),glass=new MeshData()
+    addressBlock(m,glass,map.buildings[mary],mary,hospital,detail,plans.street)
+    assert.ok(m.p.every(Number.isFinite)&&glass.p.every(Number.isFinite))
+    assert.ok(m.indices.every(i=>i>=0&&i<m.p.length/3))
+    let fineQuads=0
+    for(let i=3;i<m.c.length;i+=4)if(m.c[i]===FX.board)fineQuads++
+    assert.ok(fineQuads>=24,'fine prints '+fineQuads)
+  }
+  {
+    const {shopFixtures}=await import('../src/shopFixtures.js')
+    const {BOOTH}=await import('../src/frontGaps.js')
+    const cabin=road.gaps.find(g=>g.kind==='booth'),at=road.f.move(cabin.x,0)
+    const [bx,,bz]=at.point(0,0,BOOTH.z),[px,,pz]=at.point(0,0,BOOTH.z+BOOTH.size/2+1.2)
+    const open=new Barriers(map),fitted=new Barriers(map)
+    shopFixtures(fitted,map)
+    assert.ok(!open.check(px,pz,.3)&&!fitted.check(px,pz,.3))
+    assert.ok(fitted.check(bx,bz,.3))
+  }
   assert.ok(Math.abs([...face.bays,...face.gaps].reduce((s,b)=>s+b.w,0)-face.w)<1e-6)
   assert.equal(doors.filter(d=>d.building===index&&d.face===0).length,face.bays.length)
   for(const name of ['한신우동','해태식육점','배부장찌개','상록회관'])assert.ok(doors.some(d=>d.name===name),name)

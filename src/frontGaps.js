@@ -1,4 +1,4 @@
-import {FX,shade} from './mesh.js'
+import {FX,shade,boards} from './mesh.js'
 import {random} from './space.js'
 import {signBand} from './storefront.js'
 
@@ -12,13 +12,15 @@ export const bedLength=w=>Math.max(0,w-BED.path*2)
 export function gapFront(m,glass,f,w,gap,detail,street){
   if(gap.kind==='drive')drive(m,f,w,detail,street,gap.sign)
   else if(gap.kind==='terra')terra(m,glass,f,w,detail)
+  else if(gap.kind==='booth'){vacant(m,glass,f,w,detail,true);booth(m,f,gap.sign)}
+  else if(gap.kind==='blinds'){vacant(m,glass,f,w,detail,true);blinds(m,f,w,gap.sign)}
   else vacant(m,glass,f,w,detail)
   if(gap.planter)bed(m,f,w,detail)
 }
 
 // An unlet unit: dark curtain walling over an empty floor, a blank fascia
 // and a letting notice taped inside one light.
-function vacant(m,glass,f,w,detail){
+function vacant(m,glass,f,w,detail,plain=false){
   m.wall(f,0,.02,0,w,4.6,0x2b3032)
   m.wall(f,0,.02,.03,w,.2,0x3a3d3e)
   m.wall(f,0,3.36,.03,w,1.2,0x3d4346)
@@ -34,9 +36,32 @@ function vacant(m,glass,f,w,detail){
     m.box(f,x,.2,.09,.07,3.14,.12,ink)
   }
   for(const y of [.2,2.5,3.3])m.box(f,0,y,.09,w,.07,.12,ink)
+  if(plain)return
   const x=-w/2+bay*(Math.floor(n/2)+.5)
   m.wall(f,x,1.32,.075,.52,.68,0xf1efe8)
   m.wall(f,x,1.78,.078,.44,.14,0xb7302c)
+}
+
+// The parking attendant's cabin that stands on the pavement before the
+// glass. shopFixtures.js reads the same numbers for collision.
+export const BOOTH={z:2.2,size:1.5,height:2.5}
+function booth(m,f,sign){
+  const {z,size,height}=BOOTH,body=0xe9e7e2,pane=0x2b3338
+  m.box(f,0,.02,z,size,height-.44,size,body,0xcfcdc8)
+  m.box(f,0,height-.42,z,size+.12,.42,size+.12,0xd685b4,0xc9c6c0)
+  m.box(f,0,1.15,z+size/2,1.1,.8,.06,pane)
+  for(const s of [-1,1])m.box(f,s*size/2,1.15,z,.06,.8,1.1,pane)
+  if(!sign)return
+  const bw=size-.1
+  m.wall(f,0,height-.4,z+size/2+.09,bw,bw/boards.get(sign.key),white,sign.key,FX.board)
+}
+
+// Drawn blinds with letters on the glass, where a shop's window carries on
+// round the corner from its door.
+function blinds(m,f,w,sign){
+  if(!sign)return
+  const bw=2.5,n=Math.max(1,Math.floor((w-.4)/2.7))
+  for(let i=0;i<n;i++)m.wall(f,(w-.4)*((i+.5)/n-.5),.78,.19,bw,bw/boards.get(sign.key),white,sign.key,FX.board)
 }
 
 // Brick-red rendered corner unit with drawn curtains behind tall windows.

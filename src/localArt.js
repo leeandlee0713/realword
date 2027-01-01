@@ -274,6 +274,55 @@ const surveyed={
     text('국내산',68,265,15,'#1b1a19',58,block)
     text('냉동삼겹살',55,298,17,'#1b1a19',90,block)
   },
+  // 금곡로197번길 70, September 2026.
+  '세인트마리 여성병원'({fill,text}){
+    // White letters fixed straight to the dark slats over the doors.
+    fill('#25272a',0,0,520,100)
+    for(let v=0;v<100;v+=20){fill('#30333a',0,v,520,3);fill('#17191b',0,v+15,520,5)}
+    text('st.',63,57,25,'#f4f4f1',36,regular,700)
+    text("mary's",128,53,36,'#f4f4f1',100,regular,700)
+    text('세인트마리 여성병원',344,52,34,'#f4f4f1',310,block)
+  },
+  새봄약국({fill,text}){
+    fill('#1b1c1e',0,0,600,100)
+    fill('#2a2c2f',0,0,600,4);fill('#101112',0,94,600,6)
+    fill('#e8334a',312,29,15,42);fill('#e8334a',298,43,43,15)
+    text('새봄약국',452,52,52,'#f6f6f3',210,block)
+  },
+  '새봄약국 창'({fill,text}){
+    // Drawn blinds with the pink letters that are stuck on the glass.
+    fill('#d9d4c6',0,0,300,170)
+    for(let v=0;v<170;v+=6)fill('#c2bcac',0,v+4.5,300,1.5)
+    fill('#f6f6f3',28,22,42,42)
+    fill('#e85a86',45,28,8,30);fill('#e85a86',34,39,30,8)
+    text('약',98,112,74,'#f0719c',80,head)
+    text('약',236,112,74,'#f0719c',80,head)
+  },
+  '새봄약국 돌출'({ctx,fill,text}){
+    fill('#1b1c1e',0,0,100,100)
+    ctx.fillStyle='#f8d3e0';ctx.beginPath();ctx.arc(50,50,47,0,7);ctx.fill()
+    ctx.strokeStyle='#ffffff';ctx.lineWidth=4;ctx.beginPath();ctx.arc(50,50,43,0,7);ctx.stroke()
+    text('약',50,54,58,'#ee5d8f',66,head)
+  },
+  '세인트마리 현수막'({ctx,fill,text}){
+    fill('#9c82b4',0,0,330,330)
+    fill('#a78fbe',0,0,330,110)
+    text('보건복지부 지정!',165,34,27,'#f6effa',250,block)
+    text('산부인과 전문병원',165,78,37,'#ffffff',292,block)
+    const disc=(u,v,r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(u,v,r,0,7);ctx.fill()}
+    disc(118,152,37,'#f3dc8c');disc(118,152,31,'#f8ecc0')
+    ctx.fillStyle='#d9472b';ctx.beginPath();ctx.moveTo(100,136);ctx.lineTo(136,136);ctx.lineTo(136,156);ctx.quadraticCurveTo(136,170,118,176);ctx.quadraticCurveTo(100,170,100,156);ctx.fill()
+    disc(213,152,37,'#f3f0f5');disc(213,152,31,'#fbfafc')
+    fill('#e7a8c2',209,138,8,28);fill('#e7a8c2',199,148,28,8)
+    text('세인트마리여성병원은',165,214,18,'#ffffff',300,regular,700)
+    text('건강보험심사평가원과 전문병원심의위원회의',165,241,15,'#ffffff',312,regular,700)
+    text('평가와 심의를 거쳐 보건복지부로부터',165,266,15,'#ffffff',312,regular,700)
+    text('산부인과 전문병원으로 지정받았습니다.',165,291,15,'#ffffff',312,regular,700)
+  },
+  '세인트마리 주차'({fill,text}){
+    fill('#d685b4',0,0,220,60)
+    text('세인트마리 여성병원',110,31,21,'#ffffff',204,block)
+  },
   '굿프라임 기둥간판'({ctx,fill,text}){
     // Three small boards fixed one over another to the pier of the drive.
     fill('#8d887f',0,0,100,330)

@@ -152,9 +152,9 @@ const glazing=[0x5d8790,0x547891,0x3b5767,0x54696f,0x516e7e,0x476568]
 
 function commercial(m,f,w,form,id,top,dy,levels,main,detail,street,address){
   const bright=form==='happy'||form==='blue',medical=form==='medical',garage=form==='garage'
-  const hotel=form==='hotel',residential=form==='towers',cinema=form==='cinema'
-  const stone=bright?0xdacbb1:hotel?0x858992:medical?0xc3b69d:cinema?0x605c5a:residential?0xe0dfdc:cladding[id%6]
-  const pane=bright?0x34679c:medical?0x47647d:hotel?0x446575:glazing[id%6]
+  const hotel=form==='hotel',residential=form==='towers',cinema=form==='cinema',louver=form==='louver'
+  const stone=louver?0x2b2d30:bright?0xdacbb1:hotel?0x858992:medical?0xc3b69d:cinema?0x605c5a:residential?0xe0dfdc:cladding[id%6]
+  const pane=louver?0x1c2226:bright?0x34679c:medical?0x47647d:hotel?0x446575:glazing[id%6]
   skin(m,f,0,4.49,0,w,top-4.49,stone,1.13,.72)
   const module=bright?1.55:medical?1.78:hotel?1.37:1.69
   const count=Math.max(1,Math.round((w-.48)/module))
@@ -185,6 +185,15 @@ function commercial(m,f,w,form,id,top,dy,levels,main,detail,street,address){
           lip(m,f.move(u,0),y+.386,.379,a+.27,.136,0xcccac4,detail)
           if(detail&&j<5)rail(m,f,u,y+.485,.368,a,.993,true,0xe6e6e0)
         }
+      }
+    }else if(louver){
+      // Dark glass behind rows of black slats, as on 세인트마리 빌딩.
+      m.wall(f,0,y,.02,w-.3,dy,pane)
+      const rows=Math.max(3,Math.round(dy/.62))
+      for(let b=0;b<rows;b++){
+        const v=y+dy*(b+.3)/rows
+        if(detail)m.box(f,0,v,.2,w-.12,.11,.34,0x26282b,0x5a5f65,0x131415)
+        else m.wall(f,0,v,.05,w-.12,.2,0x232527)
       }
     }else if(medical&&main&&j===levels-2&&w>18){
       const a=w*.25
@@ -236,7 +245,7 @@ function commercial(m,f,w,form,id,top,dy,levels,main,detail,street,address){
   if(w>1){
     const spacing=bright?11:8.2
     const n=Math.ceil(w/spacing)
-    if(!residential)for(let k=0;k<=n;k++){
+    if(!residential&&!louver)for(let k=0;k<=n;k++){
       if(k!==0&&k!==n&&bright&&k%2===1)continue
       const x=(w-.246)*(k/n-.5)
       const b=k===n||!k?.27:bright?.098:.236
@@ -500,7 +509,7 @@ export function addressBlock(m,glass,row,index,plan,detail,street){
     }
     for(const gap of gaps||[]){
       const loc=f.move(gap.x,0)
-      const done=detail&&beginBay(m,loc,gap.w,0,gap.planter?7.5:4.7,gap.planter?5.2:1.2)
+      const done=detail&&beginBay(m,loc,gap.w,0,gap.planter?7.5:4.7,gap.planter?5.2:gap.kind==='booth'?3.4:1.2)
       gapFront(m,glass,loc,gap.w,gap,detail,street)
       if(done)done()
     }

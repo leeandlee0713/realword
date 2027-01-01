@@ -63,6 +63,19 @@ function customFascia(m,f,w,door,label,kind){
     m.box(f,span-.36,.1,.3,.66,3.36,.3,0xe8b91c)
     m.wall(f,span-.36,.13,.48,.64,3.3,white,second.key,FX.board)
     mounted(m,f,-span+.42,.14,.37,.6,2.3,third.key,0xb01763)
+  }else if(kind==='pharm'){
+    // 새봄약국: a black band, drawn blinds behind pink letters in the lights
+    // clear of the door, and a round sign standing out from the corner.
+    m.box(f,0,3.286,.147,w-.023,1.272,.385,0x1b1c1e,chrome)
+    signBand(m,f,0,3.317,.402,w-.114,1.201,label.key)
+    const bw=2.5,bh=bw/boards.get(first.key)
+    for(const s of [-1,1]){
+      const a=s*(span-.2-bw/2)
+      if(Math.abs(a-door)>bw/2+1.1)m.wall(f,a,.78,.16,bw,bh,white,first.key,FX.board)
+    }
+    const a=span-.12,out=.8
+    m.box(f,a,3.32,out,.08,.84,.84,0x1b1c1e)
+    for(const turn of [1,-1])m.wall(f.move(a,out,turn*Math.PI/2),0,3.34,.04+proud,.8,.8,white,second.key,FX.board)
   }else{
     // 배부장찌개: stained timber with a narrow plate and a row of lanterns.
     m.box(f,0,3.286,.147,w-.023,1.45,.385,0x1d1b1a,0x14110f)
@@ -78,6 +91,12 @@ export function upperFront(m,f,w,sign,detail){
     // Channel letters on the stone band.
     const h=.66,bw=Math.min(w-.3,h*boards.get(sign.key))
     mounted(m,f,0,4.8,.5,bw,h,sign.key,0xd9cfba,.05)
+    return
+  }
+  if(sign.style==='pharm'){
+    // The banner hung over the corner on the floors above.
+    const third=sign.parts[2],bw=Math.min(w-.6,5)
+    mounted(m,f,w/2-bw/2-.3,5.1,.5,bw,bw/boards.get(third.key),third.key,0x8f78a6,.04)
     return
   }
   if(sign.style!=='tavern')return
@@ -109,7 +128,7 @@ export function upperFront(m,f,w,sign,detail){
 const awnings={빽다방:0x172f54,보영만두:0xb3262b,깡우동:0x9c3f38,YUM:0x2a66ad,해물포차:0xd98a2b,상록회관:0x1c9a58,배부장찌개:0xb5373b,
   샤브당:0x7fc241,쉼:0x8b9092,타코의정석:0x1c1c1e,무인치즈실내복:0xf0872b}
 // Shop fronts rebuilt piece by piece from the road view.
-const fronts=['hall','estate9','tavern']
+const fronts=['hall','estate9','tavern','pharm']
 
 // A recessed shop bay. Near corners we taper the returns so an adjoining
 // frontage on the next wall still fits into the actual building footprint.
@@ -280,7 +299,7 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
     for(const dir of [-1,1])m.box(f,dir*(span-.164),.066,.154,.317,4.49,.454,0x1544a6)
     m.box(f,0,3.192,.433,w,.127,.769,0x1649b9)
     for(let k=0;k<9;k++)m.box(f,w*(k-4)/9,3.18,.676,.372,.025,.058,white)
-  }else if(custom==='estate9'){
+  }else if(custom==='estate9'||custom==='pharm'){
     // No canopy: the sheets on the glass are the whole front.
   }else if(['awning','paris','sim','fruit','hall','tavern'].includes(label?.style)||[0,1,4,6].includes(t)&&id%5!==2&&!['sub','lobby'].includes(label?.style)){
     const aw=label?.style==='fruit'?0xab3331:label?.style==='paris'?0x13274f:label?.style==='sim'?tint:label?.style==='awning'||custom?(awnings[label.name]??0x1c4935):t===0?0x9e4230:t===1?0x263f39:t===6?0x5e3a2c:0x69765f

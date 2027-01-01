@@ -157,7 +157,11 @@ const locations=[
   ['금곡로118번길 34-4',1,[['인생건어물',18],['더프라자2',-1]],[[2,'비에이블 스터디카페'],[2,'꾸미필라테스']]],
   ['금곡로197번길 13',2,[['이마트24',2,'f3b633','201f25',9,'수원스타소망점','emart24'],['스타타워',-1],['궁',-1]],[[2,'선미쇼핑'],[3,'스타 라이브']]],
   ['금곡로197번길 17-10',0,[['로얄프라임호텔',-1,'242426','eddebd',16,'ROYAL PRIME HOTEL','로얄프라임호텔','lobby']],[],'hotel'],
-  ['금곡로197번길 70',2,[['새봄약국',11],['세인트마리 여성병원',-1],['카페왈츠',17]],[[2,'세인트마리 여성병원']],'medical'],
+  // The road face from the west: the drive, dark glass behind the parking
+  // attendant's cabin, the hospital doors under their letters and 새봄약국,
+  // whose blinds turn the corner onto the east face. The cafe there is named
+  // from the register: only round cup marks on its glass were seen.
+  ['금곡로197번길 70',1,[['',0,'','',4,'','','drive'],['',0,'','',4.2,'','세인트마리 주차','booth'],['세인트마리 여성병원',-1,'232527','f4f4f1',6.4],['새봄약국',11,'1b1c1e','f6f6f3',8,'','새봄약국','pharm']],[],'louver',2,[['',0,'1b1c1e','f6f6f3',5.5,'','새봄약국 창','blinds'],['카페왈츠',17,'1d1f21','f2f0ea',8],['',0,'','',14.8,'','','vacant']]],
   ['금곡로197번길 18-20',1,[['동광부동산',-1],['동광뷰웰',-1],['인생닭발',21],['프롬데이',13]],[],'towers'],
   // Walked on the September 2026 road view, listed left to right as seen
   // from the street. A nameless entry is frontage without a shop to enter:
