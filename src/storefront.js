@@ -1,0 +1,212 @@
+import {Instances} from './instances.js'
+import {Frame,FX,origin,shade} from './mesh.js'
+import {shops} from './art.js'
+import {entrance} from './places.js'
+import {clamp,pointIn,random,TAU} from './space.js'
+const white=0xffffff,chrome=0xc8c9c0,black=0x242b2a,cream=0xeae4d8
+const wood=0xa7774b
+const line=(m,f,x,y,z,w,h,c)=>m.wall(f,x,y,z,w,h,c,null,FX.metal)
+
+// A recessed shop bay. Near corners we taper the returns so an adjoining
+// frontage on the next wall still fits into the actual building footprint.
+export function recess(m,glass,f,w,id,polygon,first,last){
+  const [name,en,hex,ink,t]=shops[id],x=entrance(w,id),span=w/2
+  const tint=Number.parseInt(hex.slice(1),16)
+  const frame=t===0||t===6?0x44312b:t===4?0x3d5348:t===2||t===3?0x59636b:black
+  const wall=t===3||t===2?0xe3e9ec:t===1?0x514b3d:0xead9ba
+  const rng=random(8113+id*413+Math.floor(f.x*13))
+  const inside=(a,b)=>{const [u,,v]=f.point(a,0,b);return pointIn(u,v,polygon)}
+  let depth=3.7,left,right
+  while(depth>.2){
+    const inset=Math.min(span*.52,.74*depth)
+    left=-span+(first?inset:.082)
+    right=span-(last?inset:.082)
+    if(inside(left,-depth)&&inside(right,-depth)&&inside((left+right)/2,-depth))break
+    depth*=.61
+  }
+  const top=3.315
+  const textured=(a,b,c,d,tex,fx,col=white,s=1,h=1)=>m.quad(f.point(...a),f.point(...b),f.point(...c),f.point(...d),null,col,tex,fx,s,h)
+  // The floor, ceiling and side walls are separate surfaces. The camera
+  // sees a different section of the room through every pane of glass.
+  textured([-span,.103,.055],[span,.103,.055],[right,.103,-depth],[left,.103,-depth],'stone',FX.finish,0xf0e4d1,1.7,1.1)
+  textured([-span,top,.0],[span,top,.0],[right,top,-depth],[left,top,-depth],'oak',FX.finish,t===1?0xe4d8c9:0xffffff,2,1)
+  textured([-span,.103,.0],[left,.103,-depth],[left,top,-depth],[-span,top,.0],'wall'+t,FX.photo,0xcfc9c3)
+  textured([right,.103,-depth],[span,.103,0],[span,top,.0],[right,top,-depth],'wall'+t,FX.photo,0xded4cd)
+  m.wall(f,(left+right)/2,.104,-depth+.009,right-left,top-.101,white,'wall'+t,FX.photo)
+  m.box(f,0,.04,.082,w,.121,.33,0x71695f,0xb3aca6)
+  m.box(f,x,.084,.34,2.08,.041,.53,0x57565b,0x8f918e)
+  if(depth>1.41){
+    const side=x>0?-1:1
+    const u=side*(w*.194)
+    const D=Math.min(depth*.51,1.48)
+    const len=Math.min(w*.368,2.3)
+    const front=f.move(u,-D)
+    const y=t===0?.63:t===1||t===6?.81:.33
+    m.box(front,0,.115,0,len,y,.67,wood)
+    m.wall(front,0,.115,.338,len,y,white,t===3||t===2?'stone':'oak',FX.finish,len/1.8,.67)
+    m.box(front,0,y+.12,0,len+.076,.058,.74,wall)
+    if(t===1||t===6){
+      for(let j=0;j<4;j++){
+        const a=len*((j+.5)/4-.5)
+        m.lathe(front,[[y+.19,.066,.066,a,0],[y+.32,.084,.084,a,0],[y+.326,.061,.061,a,0]],0xffeacc,8)
+        m.box(front,a,.122,.967,.42,.456,.394,0x573a25)
+        m.box(front,a,.578,.967,.48,.071,.432,t===1?0xdca776:0xab3e21)
+      }
+    }else if(t===4){
+      for(let j=-1;j<2;j++)bouquet(m,front,j*.52,y+.18,.073,j+id,.751)
+    }else{
+      const H=t===0?.724:1.19
+      for(const sign of [-1,1])m.box(front,sign*len*.5,y+.19,0,.048,H,.599,frame)
+      m.wall(front,0,y+.167,.21,len,H,white,'wall'+t,FX.photo)
+      m.box(front,0,y+.16+H,0,len+.071,.047,.697,frame)
+      for(let i=1;i<=2;i++)m.box(front,0,y+.154+i*H/3,.26,len,.019,.169,chrome)
+      glass.wall(front,0,y+.177,.327,len,H,white,'street',FX.glaze)
+    }
+    for(let k=0;k<3;k++){
+      const a=(k-1)*w*.22
+      const y=t===1||t===6?2.3:2.89
+      m.beam(f.point(a,3.31,-1.05),f.point(a,y,-1.05),.012,black)
+      m.lathe(f,[[y-.102,.18,.18,a,-1.05],[y+.09,.075,.075,a,-1.05]],t===1?0xa7734f:chrome,8)
+      m.oval(f,a,y-.098,-1.05,.29,.09,.29,0xfff0bd,8,4,FX.light)
+    }
+  }
+  // Satin metal, glazing beads, dado and transom. Clear panels are alpha
+  // blended in a separate pass so the products behind them stay visible.
+  m.box(f,0,2.547,.103,w,.107,.174,frame)
+  m.box(f,0,3.238,.101,w,.091,.2,frame)
+  m.box(f,0,.132,.114,w,.084,.186,frame)
+  const post=(a,b=.099)=>{
+    m.box(f,a,.106,.098,b,3.18,.174,frame)
+    line(m,f,a-.007,.157,.188,b*.55,3.059,shade(frame,1.6))
+  }
+  post(-span+.061,.173);post(span-.061,.173)
+  post(x-.897);post(x+.897)
+  for(const [a,b] of [[-span+.113,x-.89],[x+.89,span-.113]]){
+    const width=b-a,k=Math.max(1,Math.round(width/1.626))
+    if(width<.025)continue
+    for(let j=0;j<k;j++){
+      const center=a+(j+.5)*width/k
+      glass.wall(f,center,.182,.094,width/k,3.1,white,'street',FX.glaze)
+      if(j)post(a+j*width/k,.062)
+      if(t===2||t===3||t===6){
+        m.wall(f,center,.762,.157,width/k,.102,t===2?0xf5d37a:tint)
+        m.wall(f,center,.878,.158,width/k,.042,0xf1ead9)
+      }
+    }
+  }
+  glass.wall(f,x,2.61,.098,1.8,.65,white,'street',FX.glaze)
+  m.box(f,x,2.476,.197,1.997,.166,.241,0x424947)
+  line(m,f,x,2.49,.319,1.963,.117,chrome)
+  m.box(f,x,2.467,.313,.218,.104,.107,black)
+  m.oval(f,x,2.5,.379,.056,.02,.024,0x87ecac,6,3,FX.light)
+  // Stickers belong to the fixed side lights, outside the clear doorway.
+  m.wall(f,x-1.141,1.56,.147,.224,.16,white,'notice1',FX.brand)
+  m.wall(f,x+1.153,1.26,.147,.278,.211,white,'hours'+t,FX.brand)
+  const far=(x>0?-1:1)*(span-.711)
+  if(id%3!==0)m.wall(f,far,1.129,.219,.407,.76,white,'poster'+t,FX.brand)
+  // The top and side of the fascia are solid, and the face has a lit relief print.
+  m.box(f,0,3.286,.167,w-.023,1.272,.385,shade(tint,.61),chrome)
+  m.wall(f,0,3.317,.365,w-.114,1.201,white,'brand'+id,FX.brand)
+  m.box(f,0,3.296,.384,w-.038,.039,.119,frame)
+  m.box(f,0,4.513,.384,w-.038,.039,.118,shade(frame,1.4))
+  if(t!==2&&t!==3&&id%3!==1)for(let k=-1;k<=1;k++){
+    const a=w*k*.3
+    m.beam(f.point(a,4.489,.326),f.point(a,4.66,.848),.021,frame)
+    m.box(f,a,4.585,.82,.276,.093,.169,frame)
+    m.box(f,a,4.572,.833,.219,.014,.132,0xffedcd)
+  }
+  if([0,1,4,6].includes(t)&&id%5!==2){
+    const aw=t===0?0x9e4230:t===1?0x263f39:t===6?0x5e3a2c:0x69765f
+    const panels=id%2===0&&t!==1?Math.max(10,Math.floor(w/.307)):6
+    for(let j=0;j<panels;j++){
+      const a=-span+w*j/panels,b=-span+w*(j+1)/panels
+      const c=j%2===1?(panels>6?cream:shade(aw,1.08)):aw
+      m.quad(f.point(a,2.87,1.064),f.point(b,2.87,1.064),f.point(b,3.291,.329),f.point(a,3.291,.329),null,c)
+      m.wall(f,(a+b)*.5,2.708,1.069,b-a,.164,c)
+    }
+    m.box(f,0,2.701,1.064,w,.019,.037,cream)
+    for(const s of [-1,1])m.beam(f.point(s*(span-.098),2.502,.132),f.point(s*(span-.098),2.892,1.02),.024,frame)
+  }
+  if(id%4!==2){
+    const sign=f.move((id%3===0?-1:1)*(span-.147),.918,Math.PI*.5)
+    const sh=id%3===0?2.166:2.774
+    m.box(sign,0,3.315,0,1.06,sh,.209,shade(tint,.73),chrome)
+    for(const dir of [0,Math.PI])m.wall(sign.move(0,0,dir),0,3.37,.115,.986,sh-.11,white,'v'+id,FX.sign)
+    for(const y of [3.69,3+sh])m.box(sign,.519,y,0,.74,.063,.088,frame)
+  }
+  if(id%2===1||t===0){
+    const loc=f.move((x>0?-1:1)*(span-.855),1.088,-.34)
+    m.box(loc,0,.211,0,.551,.887,.092,frame)
+    m.wall(loc,0,.241,.052,.492,.822,white,'poster'+t,FX.brand)
+    for(const s of [-1,1])m.beam(loc.point(.219*s,.058,-.36),loc.point(.219*s,1.137,.009),.026,wood)
+    m.box(loc,0,.082,.02,.614,.134,.248,0x423829)
+  }
+  if(t===4||rng()<.634){
+    const l=x>0?-1:1
+    for(let j=0;j<(t===4?4:1);j++)bouquet(m,f,l*(span-.34-.386*j),.086,.465+(.056*j),id+j,.8+rng()*.33)
+  }
+}
+export function bouquet(m,f,x,y,z,id,sz=1){
+  const colors=[0xf0bc40,0xd56c86,0xf0e7df,0xf79175]
+  const clay=[0xb58665,0xd5d3c6,0x8b8e89,0xc3b599][id%4]
+  m.lathe(f,[[y,.128*sz,.128*sz,x,z],[y+.355*sz,.182*sz,.182*sz,x,z],[y+.368*sz,.19*sz,.19*sz,x,z],[y+.397*sz,.19*sz,.19*sz,x,z]],clay,10)
+  for(let j=0;j<11;j++){
+    const a=j*2.39,d=(.12+j*.011)*sz,u=x+d*Math.cos(a),v=z+d*Math.sin(a),h=y+(.69+.19*Math.cos(a*3.1))*sz
+    m.beam(f.point(x,y+.29*sz,z),f.point(u,h,v),.013*sz,0x455a28,.009,3)
+    m.oval(f,u,h-.112*sz,v,.139*sz,.256*sz,.137*sz,j%2?0x698044:0x506849,5,3)
+    m.oval(f,u,h,v,.123*sz,.133*sz,.122*sz,colors[(id+(j<2?1:0))%4],5,3)
+  }
+}
+
+// Common moving leaves and handles are instanced separately from stationary walls.
+export function slidingDoors(world,doors){
+  const metal=new Instances(world,m=>{
+    for(const s of [-1,1]){
+      m.box(origin,.414*s,.146,0,.041,2.33,.062,black)
+      line(m,origin,.414*s,.182,.033,.029,2.279,chrome)
+    }
+    m.box(origin,0,.157,0,.859,.081,.079,black)
+    line(m,origin,0,.167,.042,.866,.055,chrome)
+    m.box(origin,0,2.412,0,.868,.085,.079,black)
+    m.wall(origin,0,1.352,.043,.182,.135,white,'notice0',FX.brand)
+    m.wall(origin,0,.974,.035,.795,.022,0xcfd5cf)
+    m.wall(origin,0,1.014,.035,.795,.008,0xfafffc)
+  },132,world.materials.base,false)
+  const clear=new Instances(world,m=>m.wall(origin,0,.219,0,.826,2.221,white,'street',FX.glaze),132,world.materials.glass,false)
+  const poles=new Instances(world,m=>{
+    m.beam([0,.635,.074],[0,1.573,.074],.028,0xb6b6a5,.028,9)
+    for(const y of [.68,1.507])m.beam([0,y,0],[0,y,.081],.026,0x807a6b,.026,6)
+    line(m,origin,-.007,.689,.104,.009,.841,0xf2e0b4)
+  },132,world.materials.base,false)
+  const list=doors.filter(d=>d.shop>=0).map(d=>({d,slide:0,dx:Math.sin(d.angle),dz:Math.cos(d.angle)}))
+  let keep=[],px=Infinity,pz=Infinity
+  return function update(p,dt,local){
+    if(Math.abs(px-p.x)+Math.abs(pz-p.z)>7){
+      px=p.x;pz=p.z
+      keep=list.filter(({d})=>Math.abs(d.x-px)<62&&Math.abs(d.z-pz)<62)
+      keep.sort((a,b)=>(a.d.x-px)**2+(a.d.z-pz)**2-(b.d.x-px)**2-(b.d.z-pz)**2)
+      if(keep.length>66)keep.length=66
+    }
+    let crossing
+    for(const obj of [metal,clear,poles])obj.reset()
+    for(const a of keep){
+      const {d,dx,dz}=a
+      const x=d.x-dx*(d.side-.203),z=d.z-dz*(d.side-.203)
+      const use=(p.x-x)**2+(p.z-z)**2<2.46**2||local.some(q=>q.target===d&&(q.x-x)**2+(q.z-z)**2<5.77)
+      a.slide=clamp(a.slide+dt*(use?2.12:-1.63),0,1)
+      const opening=a.slide*a.slide*(3-2*a.slide)
+      const side=(p.x-x)*dz-(p.z-z)*dx
+      const front=(p.x-x)*dx+(p.z-z)*dz
+      if(opening>.63&&Math.abs(side)<.702&&front<.325&&front>-.1&&p.vx*dx+p.vz*dz<-.53)crossing=d
+      for(const sign of [-1,1]){
+        const offset=sign*(.436+opening*.811)
+        const u=x+dz*offset,v=z-dx*offset
+        metal.place(u,v,d.angle,1,0)
+        clear.place(u,v,d.angle,1,0)
+        poles.place(u-dz*sign*.329,v+dx*sign*.329,d.angle,1,0)
+      }
+    }
+    for(const obj of [metal,clear,poles])obj.update()
+    return crossing
+  }
+}

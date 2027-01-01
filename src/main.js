@@ -1,0 +1,282 @@
+import map from '../data/geumgok.json'
+import {Interaction} from './interact.js'
+import {slidingDoors} from './storefront.js'
+import {createRenderer,times} from './renderer.js'
+import {ground} from './ground.js'
+import {buildings} from './buildings.js'
+import {streets} from './streets.js'
+import {people} from './people.js'
+import {traffic} from './traffic.js'
+import {Walker,places} from './motion.js'
+import {Barriers,clamp} from './space.js'
+import {icon,setIcons} from './icons.js'
+import {makeMap,drawCompass,nearest} from './map.js'
+const $=id=>document.getElementById(id)
+const canvas=$('view'),hud=$('hud')
+const next=()=>new Promise(r=>requestAnimationFrame(r))
+const progress=async (text,n)=>{$('loadText').textContent=text;document.querySelector('.line i').style.width=n+'%';await next()}
+function fail(e){
+  console.error(e)
+  $('loading').classList.remove('done')
+  $('loading').hidden=false;$('retry').hidden=false
+  $('loadText').textContent='3D 화면을 시작하지 못했습니다. WebGL 2가 켜진 최신 브라우저에서 다시 열어주세요.'
+}
+$('retry').onclick=()=>location.reload()
+setIcons()
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost')})
+async function start(){
+  await progress('금곡동 지도를 펼치고 있어요',18)
+  const world=await createRenderer(canvas,map)
+  const barriers=new Barriers(map),player=new Walker(barriers)
+  await progress('건물과 산책로를 그리는 중이에요',38)
+  ground(world,map)
+  const blocks=buildings(world,map)
+  await progress('상점과 가로수를 배치하고 있어요',64)
+  const street=streets(world,map)
+  const cars=traffic(world,map)
+  world.group()
+  const crowd=people(world)
+  await progress('동네 사람들을 만나러 가는 중이에요',86)
+  const keys=new Set(),stick=[0,0]
+  let camGrab,joyGrab,photo=false,hide=false,time=0,elapsed=0,quality=1,toastTimer,lastFrame=0,lastUpdate=-1,lastMap=-1,lastLabel=-1
+  const limited=matchMedia('(prefers-reduced-motion:reduce)').matches
+  const dialogs=[...document.querySelectorAll('dialog')]
+  const locked=()=>document.pointerLockElement===canvas
+  const modal=()=>document.querySelector('dialog[open]')
+  function unlock(){if(locked())document.exitPointerLock()}
+  function toast(text,duration=2300){
+    clearTimeout(toastTimer)
+    const el=$('toast');el.textContent=text;el.classList.add('show')
+    toastTimer=setTimeout(()=>el.classList.remove('show'),duration)
+  }
+  const c=new Interaction({world,player,map,barriers,toast,close,unlock,resetKeys,travel,showMap,redraw:()=>{lastUpdate=lastMap=lastLabel=-1}})
+  world.group(world.outside)
+  const shopDoors=slidingDoors(world,c.doors)
+  world.group()
+  const atlas=makeMap(map,player,travel)
+  const diagnostics=document.createElement('output')
+  diagnostics.id='stats'
+  diagnostics.hidden=!new URLSearchParams(location.search).has('stats')
+  $('stage').appendChild(diagnostics)
+  let count=0,lastSample=performance.now()
+  function resetKeys(){
+    keys.clear();camGrab=null;joyGrab=null;stick[0]=stick[1]=0
+    $('stick').firstElementChild.style.transform=''
+  }
+  function close(){
+    $('skyMenu').hidden=true;$('time').setAttribute('aria-expanded','false')
+    for(const d of dialogs)if(d.open)d.close()
+    resetKeys()
+  }
+  function showMap(){unlock();close();atlas.open(c.room?c.back:null)}
+  function travel(place){
+    close();c.beforeTravel()
+    if(!player.go(...place.slice(1,4))){toast('이동할 공간을 찾지 못했어요.');return}
+    c.boxes()
+    lastUpdate=lastMap=lastLabel=-1
+    player.camDist=undefined;world.setTime(time)
+    toast(place[0])
+  }
+  function viewMode(){
+    player.toggle()
+    $('mode').textContent=player.first?'1인칭':'3인칭'
+    $('camIcon').innerHTML=icon(player.first?'first':'third')
+    $('reticle').hidden=!player.first&&!locked()
+  }
+  function weather(n){
+    time=n;world.setTime(n);close()
+    $('skyIcon').innerHTML=icon(['sun','sunset','moon','snow'][n])
+    $('hour').textContent=times[n].hour
+    Array.from($('skyMenu').children).forEach((el,i)=>el.classList.toggle('active',n===i))
+    toast(times[n].name)
+  }
+  function setPhoto(value){
+    photo=value;unlock();hide=false;hud.hidden=value;$('photo').hidden=!value;close()
+  }
+  function shot(){
+    world.renderer.render(world.scene,world.camera)
+    const c=document.createElement('canvas')
+    c.width=canvas.width;c.height=canvas.height
+    const ctx=c.getContext('2d')
+    ctx.drawImage(canvas,0,0)
+    ctx.font='13px Arial';ctx.fillStyle='#152633ad';ctx.fillRect(0,c.height-25,228,25);ctx.fillStyle='#fff'
+    ctx.fillText('© OpenStreetMap contributors',11,c.height-8)
+    const a=document.createElement('a')
+    a.href=c.toDataURL('image/jpeg',.95);a.download='금곡동-'+Date.now()+'.jpg';a.click()
+    setPhoto(false);toast('산책 사진을 저장했어요')
+  }
+  $('capture').onclick=()=>setPhoto(true)
+  $('closePhoto').onclick=()=>setPhoto(false)
+  $('snap').onclick=shot
+  $('full').onclick=async()=>{
+    try{if(document.fullscreenElement)await document.exitFullscreen();else await $('stage').requestFullscreen()}
+    catch{toast('이 브라우저에서는 전체 화면을 지원하지 않아요')}
+  }
+  if(!document.fullscreenEnabled)$('full').hidden=true
+  $('cam').onclick=viewMode
+  $('sprint').onclick=()=>$('sprint').setAttribute('aria-pressed',String($('sprint').getAttribute('aria-pressed')!=='true'))
+  $('mini').onclick=$('location').onclick=showMap
+  $('auto').onchange=e=>player.auto=e.target.checked
+  $('quality').onchange=e=>{quality=Number(e.target.value);world.setQuality(quality);lastUpdate=-1}
+  $('reset').onclick=()=>travel(places[0])
+  $('help').onclick=()=>{close();unlock();$('helpPanel').showModal()}
+  $('time').onclick=()=>{
+    const menu=$('skyMenu')
+    menu.hidden=!menu.hidden;$('time').setAttribute('aria-expanded',String(!menu.hidden))
+  }
+  times.forEach((t,i)=>{
+    const btn=document.createElement('button')
+    btn.innerHTML=icon(['sun','sunset','moon','snow'][i])+t.name+'<small>'+t.hour+'</small>'
+    btn.classList.toggle('active',i===0)
+    btn.onclick=()=>weather(i)
+    $('skyMenu').appendChild(btn)
+  })
+  for(const d of dialogs){
+    d.querySelector('.close').onclick=close
+    d.addEventListener('close',resetKeys)
+    d.onpointerdown=e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}}
+  }
+  const handled=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD','KeyQ','KeyR','ShiftLeft','ShiftRight'])
+  document.addEventListener('keydown',e=>{
+    const k=e.code
+    if(e.metaKey||e.ctrlKey||e.altKey)return
+    if(modal()){
+      if(e.repeat)return
+      if($('interaction').open){
+        if(/Digit[1-9]/.test(k))c.choices.select(Number(k.slice(-1))-1)
+        if(k==='KeyI')close()
+      }
+      if(k==='KeyM'&&$('mapPanel').open)close()
+      else if(/Digit[1-9]/.test(k)&&$('mapPanel').open)travel(places[Number(k.slice(-1))-1])
+      return
+    }
+    if(k==='Tab'&&!photo&&c.candidates.length>1){e.preventDefault();if(!e.repeat)c.cycle();return}
+    if(handled.has(k)){e.preventDefault();keys.add(k);return}
+    if(e.repeat)return
+    if(k==='Escape'){if(photo||hide)setPhoto(false);close();unlock()}
+    if(!photo){
+      if(k==='KeyE')c.use()
+      if(k==='KeyG')c.greet()
+      if(k==='KeyI')c.bag()
+      if(k==='KeyB')c.ball()
+      if(k==='KeyX')c.leave()
+      if(k==='Space'){e.preventDefault();c.jump()}
+      if(k==='Backquote'){diagnostics.hidden=!diagnostics.hidden}
+    }
+    if(k==='KeyV')viewMode()
+    if(k==='KeyT')weather((time+1)%times.length)
+    if(k==='KeyM'&&!photo)showMap()
+    if(k==='KeyF')$('full').click()
+    if(k==='KeyP')setPhoto(!photo)
+    if(k==='Enter'&&photo)shot()
+    if(k==='KeyH'&&!photo){hide=!hide;hud.hidden=hide}
+    if(k==='Slash'||k==='F1'){e.preventDefault();$('help').click()}
+  })
+  document.addEventListener('keyup',e=>keys.delete(e.code))
+  window.addEventListener('blur',resetKeys)
+  document.addEventListener('visibilitychange',()=>{resetKeys();lastFrame=0})
+  const aim=(x,y,m)=>player.look(x*m*Number($('sensitivity').value),y*m*Number($('sensitivity').value))
+  document.addEventListener('mousemove',e=>{if(locked()&&!modal())aim(e.movementX,e.movementY,.0023)})
+  document.addEventListener('pointerlockchange',()=>{
+    $('reticle').hidden=!player.first&&!locked()
+    if(locked())toast('Esc를 누르면 마우스가 풀려요',1600)
+  })
+  document.addEventListener('pointerlockerror',()=>toast('화면을 드래그해서 둘러보세요'))
+  canvas.onpointerdown=e=>{
+    if(locked()||camGrab||e.button!==0)return
+    if(!$('skyMenu').hidden){close();return}
+    canvas.setPointerCapture(e.pointerId)
+    camGrab={id:e.pointerId,x:e.clientX,y:e.clientY,d:0}
+  }
+  canvas.onpointermove=e=>{
+    if(locked()||!camGrab||e.pointerId!==camGrab.id)return
+    const dx=e.clientX-camGrab.x,dy=e.clientY-camGrab.y
+    camGrab.d+=Math.hypot(dx,dy)
+    if(camGrab.d>3)aim(dx,dy,e.pointerType==='touch'?.0053:.0041)
+    camGrab.x=e.clientX;camGrab.y=e.clientY
+  }
+  canvas.onpointerup=async e=>{
+    if(camGrab?.id!==e.pointerId)return
+    const grab=camGrab;camGrab=null
+    if(grab.d<5&&!photo&&!locked()&&c.greet(e.clientX,e.clientY))return
+    if(grab.d<4&&e.pointerType==='mouse'&&!photo&&!locked()){
+      try{await canvas.requestPointerLock()}catch{toast('마우스를 드래그해서 둘러보세요')}
+    }
+  }
+  canvas.onpointercancel=()=>{camGrab=null}
+  canvas.addEventListener('wheel',e=>{
+    e.preventDefault();player.zoom=clamp(player.zoom+e.deltaY*.003,2.53,8)
+  },{passive:false})
+  function joystick(e){
+    if(e.pointerId!==joyGrab)return
+    const rect=$('stick').getBoundingClientRect(),x=e.clientX-rect.left-rect.width*.5,y=e.clientY-rect.top-rect.height*.5
+    const l=Math.max(rect.width*.31,Math.hypot(x,y))
+    stick[0]=x/l;stick[1]=-y/l
+    $('stick').firstElementChild.style.transform='translate('+stick[0]*32+'px,'+(-stick[1]*32)+'px)'
+  }
+  $('stick').onpointerdown=e=>{$('stick').setPointerCapture(e.pointerId);joyGrab=e.pointerId;joystick(e)}
+  $('stick').onpointermove=joystick
+  $('stick').onpointerup=$('stick').onpointercancel=e=>{if(e.pointerId===joyGrab){joyGrab=null;stick.fill(0);$('stick').firstElementChild.style.transform=''}}
+  const key=(...a)=>Number(a.some(s=>keys.has(s)))
+  function frame(now){
+    const wall=lastFrame?(now-lastFrame)/1000:0,dt=clamp(wall,0,.09)
+    lastFrame=now
+    if(modal()||document.hidden){requestAnimationFrame(frame);return}
+    elapsed+=dt
+    const fast=key('ShiftLeft','ShiftRight')||$('sprint').getAttribute('aria-pressed')==='true'
+    const fwd=key('KeyW','ArrowUp')-key('KeyS','ArrowDown')+stick[1]
+    const strafe=key('KeyD','ArrowRight')-key('KeyA','ArrowLeft')+stick[0]
+    if(c.stool&&Math.hypot(strafe,fwd)>.1)c.stand()
+    const turn=key('KeyR')-key('KeyQ')
+    const d=c.ph.ragdoll||c.stool?0:player.stepInput(dt,strafe,fwd,turn,fast,locked())
+    if(c.stool&&turn)player.look(turn*dt*1.98,0)
+    let agents=c.update(dt,elapsed,time,cars)
+    if(!c.room){
+      const through=shopDoors(player,dt,agents)
+      if(through&&!c.ph.ragdoll&&!c.ph.held&&!c.stool&&!photo&&elapsed>(c.unlockDoor||0)){
+        c.enter(through);agents=c.life.active
+      }
+    }else if(Math.abs(player.x)<1&&player.z>c.room.len-.56&&player.vz>.55&&!c.ph.held&&!photo){
+      c.leave();agents=[]
+    }
+    if(Math.hypot(strafe,fwd)>.1&&dt>.01&&d<.0001&&elapsed-player.lastLimit>6){
+      if(map.extent.some((a,i)=>Math.abs(a-(i%2?player.z:player.x))<1)){
+        toast('산책 구역 끝이에요. M으로 다른 장소를 골라보세요.');player.lastLimit=elapsed
+      }
+    }
+    const first=player.camera(world.camera,dt,limited)
+    c.ph.camera(world.camera)
+    if(!c.room&&(elapsed-lastUpdate>.41 || lastUpdate<0)){
+      world.group(world.outside)
+      blocks(player.x,player.z);street(player.x,player.z,quality===0);lastUpdate=elapsed
+      world.group()
+    }
+    crowd(player,agents,first||!!c.ph.ragdoll,quality===0,c.room)
+    world.render(player,dt,elapsed,wall)
+    if(!diagnostics.hidden){
+      count++
+      if(now-lastSample>980){
+        const {calls,triangles}=world.renderer.info.render
+        diagnostics.textContent=Math.round(count*1000/(now-lastSample))+' fps  ·  '+calls+' draws  ·  '+Math.round(triangles/1000)+'k tris  ·  '+canvas.width+'×'+canvas.height+'  ·  '+player.x.toFixed(1)+', '+player.z.toFixed(1)+'  ·  '+agents.length+'명'
+        count=0;lastSample=now
+      }
+    }
+    if(elapsed-lastMap>.06||lastMap<0){
+      if(!c.room)atlas.render()
+      drawCompass(player.yaw)
+      c.hud()
+      hud.classList.toggle('moving',player.step>.34)
+      lastMap=elapsed
+    }
+    if(elapsed-lastLabel>.4){
+      $('nearby').textContent=c.room?c.room.door.name:nearest(map,player)
+      lastLabel=elapsed
+    }
+    requestAnimationFrame(frame)
+  }
+  frame(performance.now())
+  $('loading').classList.add('done')
+  setTimeout(()=>$('loading').hidden=true,520)
+}
+start().catch(fail)
+

@@ -1,0 +1,182 @@
+import {places} from './motion.js'
+import {clamp,TAU,nearLine,pointIn,wrap,rad} from './space.js'
+const $=k=>document.getElementById(k)
+const coords=(x,z)=>[(126.95+x/88600).toFixed(5),(37.274-z/111000).toFixed(5)]
+export function drawCompass(yaw){
+  const g=$('compass').getContext('2d')
+  const names=['N','NE','E','SE','S','SW','W','NW']
+  g.clearRect(0,0,584,100);g.save();g.scale(2,2)
+  g.textAlign='center'
+  for(let i=0;i<72;i++){
+    const dx=(wrap(i*5-yaw/rad+180,360)-180)*3.02
+    if(Math.abs(dx)>142)continue
+    g.globalAlpha=clamp((142-Math.abs(dx))/43,0,1)
+    g.fillStyle=i===0?'#a0ffdc':'#fff'
+    g.fillRect(146+dx,17,1.2,i%9===0?9:i%3===0?7:3.6)
+    if(i%9===0){
+      g.font='bold 12px Arial'
+      g.fillText(names[i/9],146+dx,41)
+    }
+  }
+  g.globalAlpha=1;g.fillStyle='#71ffbd'
+  g.beginPath();g.moveTo(141,5);g.lineTo(151,5);g.lineTo(146,12.8);g.fill()
+  g.restore()
+}
+export function makeMap(data,walker,travel){
+  let player=walker
+  const [l,t,r,b]=data.extent
+  const mini=$('radar'),big=$('bigMap'),modal=$('mapPanel')
+  const paper=document.createElement('canvas')
+  const density=1.4
+  paper.width=(r-l+200)*density;paper.height=(b-t+200)*density
+  const g=paper.getContext('2d')
+  g.scale(density,density);g.translate(-l+100,-t+100)
+  g.fillStyle='#ebe9df';g.fillRect(l-101,t-101,r-l+202,b-t+202)
+  function path(p,c,w){
+    g.beginPath()
+    for(const [x,y] of p)g.lineTo(x,y)
+    if(w){g.lineWidth=w;g.strokeStyle=c;g.stroke()}
+    else{g.fillStyle=c;g.fill()}
+  }
+  g.lineJoin='round';g.lineCap='round'
+  for(const p of data.green)path(p,'#b3ddad')
+  for(const p of data.water)path(p,'#79c5e2')
+  for(const p of data.paths)path(p,'#f9f9e4',2.7)
+  for(const [n,w,,p] of data.roads)path(p,'#cfcfc4',w+2)
+  for(const [n,w,,p] of data.roads)path(p,w>=14?'#ffdb8a':'#fffef8',w)
+  for(const p of data.elevated)path(p,'#c8c0b5',10)
+  for(const [p,kind] of data.buildings){
+    path(p,kind==='shop'?'#c0c6ce':kind==='center'||kind==='arena'?'#99b6bb':'#cccfce')
+    path([...p,p[0]],'#acb5b6',.89)
+  }
+  const map={x:(r+l)/2,z:(t+b)/2,scale:.25},pins=[]
+  function marker(ctx,x,z,a,size){
+    ctx.save();ctx.translate(x,z);ctx.rotate(a);ctx.scale(size,size)
+    ctx.shadowColor='#183c4760';ctx.shadowBlur=6
+    ctx.fillStyle='#16766033';ctx.beginPath();ctx.arc(0,0,20,0,TAU);ctx.fill()
+    ctx.beginPath();ctx.moveTo(0,-15);ctx.lineTo(10,10);ctx.lineTo(0,6);ctx.lineTo(-10,10);ctx.closePath()
+    ctx.lineJoin='round';ctx.strokeStyle='#fff';ctx.lineWidth=4.5;ctx.stroke()
+    ctx.shadowBlur=0;ctx.fillStyle='#087863';ctx.fill()
+    ctx.restore()
+  }
+  function label(ctx,x,y,s,color='#536261',px=11){
+    ctx.font='bold '+px+'px "Malgun Gothic", sans-serif'
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=3.4;ctx.strokeStyle='#fffdf6e8';ctx.strokeText(s,x,y);ctx.fillStyle=color;ctx.fillText(s,x,y)
+  }
+  const labels=[['금곡로',240,17],['금곡로',-544,-13],['금곡로',-921,-22],['금곡로',455,-78],['금곡로',-1026,400],['당수로',-727,-150],['서수원로',577,-122],['칠보로',-252,813],['금곡천',148,187],['금곡천',-309,240],['금곡천',514,134],['금곡저수지',-519,-163],['금곡로102번길',-752,122],['가온마을',-244,-37],['칠보마을',-292,126],['금곡로37번길',-1332,-185],['어울림공원',531,198],['수변공원',-529,367],['산울림공원',-893,-334],['서수원칠보체육관',-148,-262],['금곡동 행정복지센터',199,133],['금곡로196번길',328,84],['LG빌리지',-1238,16],['금곡로197번길',202,-76]]
+  function render(large){
+    const c=large?big:mini,ctx=c.getContext('2d')
+    const m=large?map:{x:player.x,z:player.z,scale:.83}
+    const w=large?c.clientWidth:180,h=large?c.clientHeight:180
+    if(large){c.width=w*2;c.height=h*2;pins.length=0}
+    ctx.setTransform(c.width/w,0,0,c.height/h,0,0)
+    ctx.fillStyle='#dce4d6';ctx.fillRect(0,0,w,h)
+    const X=x=>w*.5+(x-m.x)*m.scale,Y=z=>h*.5+(z-m.z)*m.scale
+    ctx.drawImage(paper,X(l-100),Y(t-100),paper.width*m.scale/density,paper.height*m.scale/density)
+    if(large){
+      ctx.strokeStyle='#739489';ctx.lineWidth=1;ctx.setLineDash([5,5])
+      ctx.strokeRect(X(l),Y(t),(r-l)*m.scale,(b-t)*m.scale)
+      ctx.setLineDash([])
+    }
+    if(!large||m.scale>.52){
+      for(const [s,x,z] of labels){
+        const dx=X(x),dy=Y(z)
+        if(!large&&Math.hypot(dx-90,dy-90)<38)continue
+        label(ctx,dx,dy,s,s==='금곡천'?'#347ca1':'#586e68',large?12:10.8)
+      }
+    }
+    if(large){
+      for(const [i,[name,x,z]] of places.entries()){
+        const a=X(x),b=Y(z)
+        const other=pins.find(p=>Math.hypot(p.a-a,p.b-b)<26)
+        const y=other?b+21:b
+        pins.push({a,b:y,i})
+        ctx.fillStyle='#174944';ctx.beginPath();ctx.arc(a,y,12,0,TAU);ctx.fill()
+        ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke()
+        ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.fillText(i+1,a,y)
+        if(m.scale>.77)label(ctx,a,y-23,name,'#193532',13)
+      }
+      const s=m.scale>.63?50:100
+      ctx.fillStyle='#213a37';ctx.fillRect(w-19-s*m.scale,h-14,s*m.scale,2)
+      label(ctx,w-19-s*m.scale*.5,h-25,s+' m')
+    }
+    if(walker.goal){
+      const gx=X(walker.goal.x),gz=Y(walker.goal.z)
+      ctx.save();ctx.beginPath();ctx.moveTo(X(player.x),Y(player.z))
+      ctx.setLineDash([5,5]);ctx.lineTo(gx,gz);ctx.strokeStyle='#f57e35';ctx.lineWidth=3;ctx.stroke()
+      ctx.setLineDash([]);ctx.beginPath();ctx.arc(gx,gz,6,0,TAU);ctx.fillStyle='#ee752b';ctx.fill()
+      ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();ctx.restore()
+      if(large)label(ctx,gx,gz+18,walker.goal.name,'#8d491f',12)
+    }
+    marker(ctx,X(player.x),Y(player.z),player.yaw,large?.94:1.07)
+    label(ctx,large?24:w/2,large?21:15,'N','#1c333a',13)
+  }
+  function draw(){if(modal.open)render(true)}
+  let down
+  big.onpointerdown=e=>{
+    big.setPointerCapture(e.pointerId)
+    down=[e.clientX,e.clientY,map.x,map.z]
+  }
+  big.onpointermove=e=>{
+    if(!down)return
+    map.x=clamp(down[2]-(e.clientX-down[0])/map.scale,l,r)
+    map.z=clamp(down[3]-(e.clientY-down[1])/map.scale,t,b)
+    draw()
+  }
+  big.onpointercancel=()=>{down=null}
+  big.onpointerup=e=>{
+    if(!down)return
+    const click=Math.hypot(e.clientX-down[0],e.clientY-down[1])<6
+    down=null
+    if(!click)return
+    const rect=big.getBoundingClientRect()
+    const x=e.clientX-rect.left,y=e.clientY-rect.top,pin=pins.find(p=>Math.hypot(p.a-x,p.b-y)<15)
+    if(pin){travel(places[pin.i]);return}
+    const xx=map.x+(x-rect.width/2)/map.scale,zz=map.z+(y-rect.height/2)/map.scale
+    if(xx<l||xx>r||zz<t||zz>b){$('mapNote').textContent='점선으로 표시한 산책 구역 안을 선택해 주세요.';return}
+    travel(['선택한 위치',xx,zz])
+  }
+  function zoom(n){map.scale=clamp(map.scale*n,Math.min(big.clientWidth/(r-l),big.clientHeight/(b-t))*.86,3.7);draw()}
+  big.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0011))}
+  $('plus').onclick=()=>zoom(1.6)
+  $('minus').onclick=()=>zoom(.625)
+  $('center').onclick=()=>{map.x=player.x;map.z=player.z;map.scale=1.32;draw()}
+  const list=$('placeList')
+  places.forEach((p,i)=>{
+    const btn=document.createElement('button')
+    btn.innerHTML='<b>'+(i+1)+'</b>'+p[0]+'<small></small>'
+    btn.onclick=()=>travel(p)
+    list.appendChild(btn)
+  })
+  new ResizeObserver(draw).observe(big)
+  modal.addEventListener('close',()=>{player=walker})
+  function open(position){
+    player=position||walker
+    modal.showModal()
+    map.scale=Math.min((big.clientWidth-31)/(r-l),(big.clientHeight-31)/(b-t))
+    map.x=(r+l)*.5;map.z=(t+b)*.5
+    $('mapNote').textContent='장소나 지도 위의 지점을 선택하면 그곳으로 이동합니다.'
+    places.forEach((p,i)=>{
+      const d=Math.hypot(p[1]-player.x,p[2]-player.z)
+      list.children[i].querySelector('small').textContent=d<8?'현재 위치':d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km'
+    })
+    draw()
+  }
+  return {open,render:()=>render(false)}
+}
+export function nearest(data,{x,z}){
+  let closest=Infinity,name='금곡동'
+  for(const [n,w,s,p] of data.roads){
+    if(!n)continue
+    const dist=nearLine(x,z,p)-w*.5
+    if(dist<closest){closest=dist;name=n}
+  }
+  for(const [n,a,b,,street] of places){
+    const d=Math.hypot(x-a,z-b)
+    if(d<34 && n!=='금곡로 상가거리'&&n!=='칠보마을 상가거리')return n
+  }
+  if(closest>10)for(const [p] of data.streams)if(nearLine(x,z,p)<22)return '금곡천 산책로'
+  if(closest>40)for(const p of data.green)if(pointIn(x,z,p))return '공원 산책로'
+  return name
+}
+

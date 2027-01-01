@@ -1,0 +1,370 @@
+import * as C from 'cannon-es'
+import * as T from 'three'
+import {MeshData,origin,FX} from './mesh.js'
+import {person} from './people.js'
+import {clamp,project,TAU,angleDiff} from './space.js'
+const v=(...args)=>new C.Vec3(...args)
+const bodyBox=(w,h,d)=>new C.Box(v(w/2,h/2,d/2))
+const zero=new C.Vec3()
+export function vehicleHit(car,x,z){
+  const a=x-car.x,b=z-car.z
+  const side=a*car.dz-b*car.dx,along=a*car.dx+b*car.dz
+  if(Math.abs(side)>car.width+.29 || Math.abs(along)>car.half+.31)return
+  return {side,along,front:along>car.half-.45}
+}
+export function kickOff(speed,side){
+  // Scale the lateral deflection with contact location. Upward velocity is capped.
+  const launch=Math.min(13.6,Math.max(0,speed))
+  return {forward:launch*.79,up:Math.min(5.25,1.05+.35*launch),across:side*launch*.16}
+}
+export class Physics{
+  constructor(world,player,impact,notify){
+    this.world=world;this.player=player;this.impact=impact;this.notify=notify
+    this.sim=new C.World({gravity:v(0,-9.81,0),allowSleep:true})
+    this.sim.broadphase=new C.SAPBroadphase(this.sim)
+    this.sim.solver.iterations=13
+    this.sim.defaultContactMaterial.friction=.55
+    this.sim.defaultContactMaterial.restitution=.12
+    const groundMat=this.stone=new C.Material('pavement')
+    this.ballMat=new C.Material('rubber')
+    this.sim.addContactMaterial(new C.ContactMaterial(groundMat,this.ballMat,{friction:.46,restitution:.73,contactEquationStiffness:1e7}))
+    const ground=new C.Body({mass:0,shape:new C.Plane(),position:v(0,.071,0),material:groundMat})
+    ground.quaternion.setFromEuler(-Math.PI/2,0,0)
+    this.sim.addBody(ground)
+    this.parts=[];this.links=[];this.obstacles=[];this.loose=[];this.ragdoll=null;this.held=null;this.spare=0
+    this.anchor={x:-8000,z:0};this.cooldown=0;this.vy=0;this.score=0
+    this.neighbors=new Map();this.room=null;this.inAir=false
+    player.lift=0;player.hat=0;player.pose=0
+  }
+  fixed(x,y,z,w,h,d,yaw=0){
+    const b=new C.Body({mass:0,shape:bodyBox(w,h,d),position:v(x,y,z),material:this.stone})
+    b.quaternion.setFromEuler(0,yaw,0)
+    this.sim.addBody(b);this.obstacles.push(b)
+  }
+  clearWalls(){
+    for(const b of this.obstacles)this.sim.removeBody(b)
+    this.obstacles.length=0
+  }
+  walls(force=false){
+    const p=this.player
+    if(!force&&Math.hypot(p.x-this.anchor.x,p.z-this.anchor.z)<12)return
+    this.clearWalls()
+    this.anchor={x:p.x,z:p.z}
+    if(this.room){
+      for(const {x,z,w,d,h} of this.room.fixed)this.fixed(x,h/2,z,w,h,d)
+      this.fixed(0,this.room.ball?10.4:4.38,0,this.room.half*2.1,.24,this.room.len*2.1)
+      if(this.room.ball){
+        for(let s of [-1,1]){
+          this.fixed(0,3.6,s*12.22,2.29,1.54,.13)
+          for(let k=0;k<14;k++){
+            const a=k*TAU/14
+            this.fixed(.341*Math.cos(a),3.05,11.74*s+.341*Math.sin(a),.07,.063,.16,-a)
+          }
+        }
+      }
+      return
+    }
+    const used=new Set()
+    for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+      for(const o of p.barriers.nearby(p.x+i*18,p.z+j*18)){
+        if(used.has(o))continue
+        used.add(o)
+        if(o.p){
+          for(let i=0;i<o.p.length;i++){
+            const a=o.p[i],b=o.p[(i+1)%o.p.length]
+            const [x,z]=project(p.x,p.z,a,b)
+            if(Math.hypot(x-p.x,z-p.z)>38)continue
+            const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)
+            if(l>.01)this.fixed((a[0]+b[0])/2,o.h?4:.21,(a[1]+b[1])/2,l+.023,o.h?8:.42,.137,-Math.atan2(dz,dx))
+          }
+        }else if(Math.hypot(o.x-p.x,o.z-p.z)<36)this.fixed(o.x,o.h/2,o.z,o.r*2,o.h,o.r*2)
+      }
+    }
+  }
+  reset(room=null){
+    this.recover(false)
+    this.moveCars([])
+    this.room=room
+    this.clearItems()
+    this.clearWalls()
+    this.anchor.x=Infinity
+    this.vy=0;this.player.lift=0;this.inAir=false
+    this.player.pose=0;this.cooldown=1.35;this.score=0
+    if(room?.ball){this.spawn('ball',...room.ball);this.walls(true)}
+  }
+  jump(){
+    if(this.ragdoll||this.inAir||this.player.pose===2)return
+    this.inAir=true;this.vy=4.04
+  }
+  clearItems(){
+    for(const q of this.loose){
+      this.sim.removeBody(q.b)
+      for(const mesh of [q.mesh,q.shadow]){mesh.removeFromParent();mesh.geometry.dispose()}
+    }
+    this.held=null;this.loose.length=0
+  }
+  spawn(kind,x,z,y=.69){
+    const ball=kind==='ball'
+    const m=new MeshData(),s=new MeshData()
+    if(ball){
+      m.oval(origin,0,0,0,.342,.342,.342,0xe87227,18,12)
+      for(let i=0;i<26;i++){
+        const a=i*TAU/26,k=(i+1)*TAU/26
+        for(let j=0;j<3;j++){
+          const ring=t=>[.17*Math.sin(t),.17*Math.cos(t),0].map((_,index,src)=>src[(index+j)%3])
+          m.beam(ring(a),ring(k),.0057,0x492e24,.0057,3)
+        }
+      }
+    }else{
+      m.box(origin,0,-.252,0,.516,.503,.492,0xc3955d,0xdbb079)
+      m.box(origin,0,-.255,0,.09,.512,.496,0x946044)
+      m.wall(origin,.119,-.1,.25,.161,.126,0xf4f0db)
+      for(const side of [-1,1])m.box(origin,.119,-.07,.255,.012,.067,.012,0x323334)
+    }
+    const b=new C.Body({mass:ball?.611:3.74,shape:ball?new C.Sphere(.171):bodyBox(.516,.504,.492),position:v(x,y,z),material:ball?this.ballMat:this.stone,angularDamping:.31,linearDamping:.071})
+    const mesh=this.world.mesh(m,true)
+    s.floor(origin,0,0,0,ball?.66:.85,ball?.66:.82,0xffffff,'shadow',FX.shade)
+    const shadow=this.world.mesh(s,false,this.world.materials.shade)
+    const item={id:'item'+this.loose.length,b,mesh,shadow,kind,x,z,name:ball?'농구공':'택배 상자',radius:1.94,task:'carry'}
+    this.sim.addBody(b);this.loose.push(item)
+    return item
+  }
+  hand(q){
+    if(!q||this.held||this.ragdoll)return
+    this.held=q
+    this.sim.removeBody(q.b)
+    this.player.pose=3
+    q.b.velocity.setZero();q.b.angularVelocity.setZero()
+    q.shadow.visible=false
+  }
+  ball(){
+    if(this.held||this.ragdoll||this.player.pose===2)return
+    let q=this.loose.find(o=>o.kind==='ball')
+    if(!q)q=this.spawn('ball',this.player.x,this.player.z)
+    this.hand(q)
+  }
+  release(power=1){
+    const q=this.held
+    if(!q)return
+    const p=this.player,dir=power===0?p.face:Math.PI-p.yaw
+    const dx=Math.sin(dir),dz=Math.cos(dir)
+    q.b.position.set(p.x+dx*.64,1.26+p.lift,p.z+dz*.64)
+    q.b.quaternion.setFromEuler(0,p.face,0)
+    const v0=q.kind==='ball'?8.81:4.11
+    const angle=clamp(.46-p.pitch,-.48,1.38)
+    let vX=dx*v0*Math.cos(angle)*power,vY=v0*Math.sin(angle)*power,vZ=dz*v0*Math.cos(angle)*power
+    // A stationary release toward the rim uses a gravity arc. The rim and board remain physical.
+    if(power&&q.kind==='ball'&&this.room?.ball){
+      const rx=-q.b.position.x,rz=(dz<0?-11.74:11.74)-q.b.position.z
+      const l=Math.hypot(rx,rz)
+      if(l<15&&l>1.18&&(dx*rx+dz*rz)/l>.912){
+        const t=.97+l*.037
+        vX=rx/t*1.052;vZ=rz/t*1.052;vY=(3.05-q.b.position.y+4.905*t*t)/t+.182
+      }
+    }
+    q.b.velocity.set(vX+p.vx*.71,vY,vZ+p.vz*.71)
+    q.b.angularVelocity.set(-dz*6*power,power*2,dx*6*power)
+    this.sim.addBody(q.b)
+    q.prevY=q.b.position.y;q.b.wakeUp()
+    q.shadow.visible=true;this.held=null;p.pose=0
+  }
+  hit(car,side){
+    const p=this.player
+    if(this.ragdoll||this.cooldown>0||this.room)return false
+    // The frame may have advanced a few decimetres past first contact.
+    // Separate the torso from the bumper before applying the launch impulse so
+    // contact friction cannot siphon off the upward part of that impulse.
+    if(Number.isFinite(car.x)&&Number.isFinite(car.half)){
+      const along=(p.x-car.x)*car.dx+(p.z-car.z)*car.dz
+      const push=clamp(car.half+.315-along,0,1.33)
+      ;[p.x,p.z]=p.barriers.slide(p.x,p.z,push*car.dx,push*car.dz)
+    }
+    this.release(0)
+    this.walls(true)
+    const dv=kickOff(car.speed,side),heading=p.face,y0=p.lift+.11
+    const whole=new MeshData(true)
+    person(whole,0,[0,0x17355b,0x166946][p.hat])
+    const rig=whole.geometry()
+    const rotation=new C.Quaternion()
+    rotation.setFromEuler(0,heading,0)
+    const start=v(p.x,y0,p.z)
+    const base=rotation.vmult(v(0,1.13,0)).vadd(start)
+    const groups=[
+      [[0,10],0,1.14,0,.436,.604,.392,30],
+      [[9],0,1.655,0,.256,.324,.279,5.6],
+      [[1],.106,.694,0,.176,.438,.21,7.6],[[2],-.106,.694,0,.176,.438,.21,7.6],
+      [[3],.106,.261,.017,.151,.458,.189,4.4],[[4],-.106,.261,.017,.151,.458,.189,4.4],
+      [[5],.24,1.237,0,.153,.344,.172,2.25],[[6],-.24,1.237,0,.153,.344,.172,2.25],
+      [[7],.26,.876,.01,.131,.379,.156,1.64],[[8],-.26,.876,.01,.131,.379,.156,1.64]
+    ]
+    for(const [ids,x,y,z,w,h,d,mass] of groups){
+      const local=v(x,y,z)
+      const pos=rotation.vmult(local).vadd(start)
+      const body=new C.Body({position:pos,mass,shape:bodyBox(w,h,d),quaternion:rotation.clone(),angularDamping:.53,linearDamping:.182,collisionFilterGroup:2,collisionFilterMask:1})
+      this.sim.addBody(body)
+      const geo=rig.clone()
+      const indices=whole.indices.filter(i=>ids.includes(whole.parts[i]))
+      geo.setIndex(indices)
+      geo.translate(-x,-y,-z)
+      const mesh=this.world.add(new T.Mesh(geo,this.world.materials.base))
+      mesh.frustumCulled=false
+      const pushing=y<.9?1.18:.94
+      body.velocity.set((dv.forward*car.dx+car.dz*dv.across)*pushing,dv.up+(y-.9)*.41,(dv.forward*car.dz-car.dx*dv.across)*pushing)
+      body.angularVelocity.set(car.dz*2.8,side*1.47,-car.dx*2.8)
+      this.parts.push({body,mesh,local})
+    }
+    rig.dispose()
+    const connect=(i,j,x,y,z,limit)=>{
+      const a=this.parts[i],b=this.parts[j],pivot=v(x,y,z)
+      const params={pivotA:pivot.vsub(a.local),pivotB:pivot.vsub(b.local),axisA:v(0,1,0),axisB:v(0,1,0),angle:limit,twistAngle:.46,collideConnected:false,maxForce:46000}
+      const link=new C.ConeTwistConstraint(a.body,b.body,params)
+      this.sim.addConstraint(link);this.links.push(link)
+    }
+    connect(0,1,0,1.463,0,.52)
+    for(let s=0;s<2;s++){
+      const side=s===0?1:-1
+      connect(0,2+s,.107*side,.893,0,1.03)
+      connect(2+s,4+s,.107*side,.485,0,1.22)
+      connect(0,6+s,.209*side,1.396,0,1.46)
+      connect(6+s,8+s,.258*side,1.065,0,1.3)
+    }
+    const headingCar=Math.atan2(car.dx,-car.dz)
+    const sideView=headingCar+(angleDiff(headingCar,p.yaw)>0?1:-1)*1.36
+    this.ragdoll={time:0,x:p.x,z:p.z,y:base.y,dir:sideView,dx:car.dx,dz:car.dz}
+    p.vulnerable=false;this.impact(p.x,p.z,car.speed)
+    if(car.car){car.car.speed=0;car.car.brake=3.7}
+    return true
+  }
+  recover(reposition=true){
+    if(!this.ragdoll)return
+    const p=this.player
+    for(const c of this.links)this.sim.removeConstraint(c)
+    for(const a of this.parts){
+      this.sim.removeBody(a.body);a.mesh.removeFromParent();a.mesh.geometry.dispose()
+    }
+    this.parts.length=this.links.length=0
+    if(reposition)p.go(p.x,p.z)
+    p.vulnerable=true;p.pose=0;p.lift=0;this.inAir=false;this.vy=0
+    this.ragdoll=null;this.cooldown=3.74
+  }
+  moveCars(vehicles){
+    // Dynamic objects collide with the same oriented footprints used by traffic.
+    const p=this.player,active=new Set()
+    for(const car of vehicles){
+      if(Math.abs(car.x-p.x)>19||Math.abs(car.z-p.z)>19)continue
+      const id=car.car||car
+      active.add(id)
+      let b=this.neighbors.get(id)
+      if(!b){
+        const bus=car.half>4,h=bus?2.91:1.27
+        b=new C.Body({mass:0,type:C.Body.KINEMATIC,shape:bodyBox(car.width*1.97,h,car.half*1.985),material:this.stone})
+        b.position.y=.24+h*.5
+        this.sim.addBody(b);this.neighbors.set(id,b)
+      }
+      const s=car.car?.speed??car.speed
+      b.position.x=car.x;b.position.z=car.z
+      b.quaternion.setFromEuler(0,Math.atan2(car.dx,car.dz),0)
+      b.velocity.set(car.dx*s,0,car.dz*s)
+      b.aabbNeedsUpdate=true
+    }
+    for(const [id,b] of this.neighbors)if(!active.has(id)){this.sim.removeBody(b);this.neighbors.delete(id)}
+  }
+  update(dt,vehicles,people=[]){
+    const p=this.player
+    this.cooldown-=dt
+    if(!this.ragdoll){
+      if(this.inAir){
+        this.vy-=9.81*dt
+        p.lift=Math.max(0,p.lift+this.vy*dt)
+        if(p.lift===0)this.inAir=false
+      }
+      for(const c of vehicles){
+        const hit=vehicleHit(c,p.x,p.z)
+        if(!hit)continue
+        if(this.cooldown<=0&&hit.front&&c.speed>2.66&&p.lift<.88){this.hit(c,hit.side);break}
+        if(p.lift<.88){
+          const front=c.half+.325-Math.abs(hit.along),side=c.width+.32-Math.abs(hit.side)
+          const [xx,zz]=front<side?[Math.sign(hit.along)*c.dx*front,Math.sign(hit.along)*c.dz*front]:[Math.sign(hit.side)*c.dz*side,-Math.sign(hit.side)*c.dx*side]
+          ;[p.x,p.z]=p.barriers.slide(p.x,p.z,xx,zz)
+        }
+      }
+    }
+    if(!this.ragdoll&&!this.loose.length){
+      if(this.neighbors.size)this.moveCars([])
+      return
+    }
+    this.walls()
+    const moving=this.ragdoll||this.loose.some(q=>q!==this.held&&(q.b.sleepState!==C.Body.SLEEPING||Math.hypot(q.x-p.x,q.z-p.z)<1.75))
+    this.moveCars(moving?vehicles:[])
+    for(const q of this.loose){
+      const {b}=q
+      if(q===this.held)continue
+      const dx=b.position.x-p.x,dz=b.position.z-p.z,d=Math.hypot(dx,dz)
+      if(d<.551&&d>.01&&b.position.y<1.6&&p.lift<.32&&!this.ragdoll){
+        const contact=(p.vx*dx+p.vz*dz)/d
+        if(contact>.05){
+          const s=q.kind==='ball'?1.35:.75
+          b.wakeUp()
+          b.velocity.set(dx/d*contact*s,q.kind==='ball'?.65*contact:0,dz/d*contact*s)
+          b.angularVelocity.set(dz*3,1,-dx*3)
+        }
+      }
+      if(b.position.y<1.74)for(const a of people){
+        if(a.cellar||Math.abs(a.x-b.position.x)>1||Math.abs(a.z-b.position.z)>1)continue
+        const x=b.position.x-a.x,z=b.position.z-a.z,l=Math.hypot(x,z)
+        if(l>.494||l<.01)continue
+        const nx=x/l,nz=z/l,s=b.velocity.x*nx+b.velocity.z*nz
+        if(s<-.34){
+          b.velocity.x-=1.54*s*nx;b.velocity.z-=1.54*s*nz
+          b.velocity.y=Math.max(b.velocity.y,-s*.21)
+          b.wakeUp()
+          a.touched={strength:-s,kind:q.kind}
+        }else if(a.move>.24&&l<.438){
+          b.wakeUp();b.velocity.set(nx*a.move*1.9,.57,nz*a.move*1.9)
+        }
+      }
+    }
+    this.sim.step(1/90,Math.max(dt,.00001),10)
+    for(const q of this.loose){
+      const {mesh,b,shadow}=q
+      if(q===this.held){
+        const angle=p.first?Math.PI-p.yaw:p.face
+        const reach=p.first?.76*Math.cos(p.pitch)-.31*Math.sin(p.pitch):.437
+        const aside=p.first?.26:0
+        const y=p.first?1.69-.313*Math.cos(p.pitch)-.76*Math.sin(p.pitch):1.162
+        mesh.position.set(p.x+Math.sin(angle)*reach-Math.cos(angle)*aside,y+p.lift,p.z+Math.cos(angle)*reach+Math.sin(angle)*aside)
+        mesh.rotation.set(0,angle,0)
+        mesh.visible=true
+        continue
+      }
+      mesh.visible=true
+      const {x,y,z}=b.position
+      q.x=x;q.z=z
+      if(this.room?.ball&&q.kind==='ball'&&q.prevY>=3.05&&y<3.05&&Math.hypot(x,Math.abs(z)-11.74)<.306){
+        this.score++
+        this.notify('골인!  ·  '+this.score+'골')
+      }
+      q.prevY=y;mesh.position.copy(b.position);mesh.quaternion.copy(b.quaternion)
+      shadow.position.set(x,.111,z);shadow.visible=y<3.1
+    }
+    if(this.ragdoll){
+      this.ragdoll.time+=dt
+      for(const {body,mesh} of this.parts){
+        mesh.position.copy(body.position);mesh.quaternion.copy(body.quaternion)
+      }
+      const torso=this.parts[0].body.position
+      p.x=torso.x;p.z=torso.z;this.ragdoll.y=clamp(torso.y,.88,4)
+      if(this.ragdoll.time>2.88)this.recover()
+    }
+  }
+  camera(c){
+    const hit=this.ragdoll
+    if(!hit)return
+    const p=this.player
+    let x=Math.sin(hit.dir),z=-Math.cos(hit.dir),r=5.36
+    for(let i=.7;i<=r;i+=.33)if(p.barriers.check(p.x-x*i,p.z-z*i,.28,hit.y+i*.8,true)){r=Math.max(1.1,i-.38);break}
+    c.position.set(p.x-x*r,hit.y+4.43,p.z-z*r)
+    c.lookAt(p.x+.27*hit.dx,hit.y-.32,p.z+.27*hit.dz)
+  }
+}
+

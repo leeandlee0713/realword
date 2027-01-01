@@ -1,0 +1,116 @@
+import {MeshData,FX,Frame,origin} from './mesh.js'
+import {Track} from './space.js'
+const white=0xffffff, steel=0x65747d
+export function ground(world,map){
+  const m=new MeshData(),decor=new MeshData()
+  m.floor(origin,0,-.016,0,5900,5900,0xe0dbba,'lawn',FX.ground,710,710)
+  for(const [p,k] of map.lots)m.poly(p,.001,k?0xd7d9dc:0xe3dfd6,k?'pave':'lawn',FX.ground,k?7:9)
+  for(const [p,type] of map.buildings){
+    if(['shop','center','public','school','mart','arena'].includes(type)){
+      const xs=p.map(a=>a[0]),zs=p.map(a=>a[1]),x=(Math.min(...xs)+Math.max(...xs))*.5,z=(Math.min(...zs)+Math.max(...zs))*.5
+      const pad=type==='shop'?12:6
+      const apron=p.map(([a,b])=>{const l=Math.hypot(a-x,b-z)||1;return [a+pad*(a-x)/l,b+pad*(b-z)/l]})
+      m.poly(apron,.012,0xeceaea,'pave',FX.ground,6)
+      m.ribbon([...p,p[0]],0,pad*1.75,.013,0xeceaea,'pave',FX.ground,6)
+    }
+  }
+  for(const p of map.green)m.poly(p,.016,0xe6f0ca,'lawn',FX.ground,5)
+  for(const p of map.pitches){
+    m.poly(p,.021,0xc6a18a,'sand',FX.ground,5)
+    m.ribbon([...p,p[0]],0,.14,.029,white)
+  }
+  for(const [p,w] of map.streams){
+    m.ribbon(p,0,w*2+4.3,.025,0x918e80,'sand',FX.ground,3)
+    m.ribbon(p,0,w*2+2,.027,0x879785,'brick',FX.ground,5)
+  }
+  for(const p of map.water)m.poly(p,.031,white,null,FX.water)
+  for(const p of map.paths){
+    m.ribbon(p,0,3.7,.036,0x968978)
+    m.ribbon(p,0,3.38,.039,0xf8ead8,'sand',FX.ground,3)
+  }
+  for(const p of map.bridges){
+    m.ribbon(p,0,4.35,.044,0x926c51,'pave',FX.ground,5)
+    const path=new Track(p)
+    for(const sign of [-1,1]){
+      let q
+      for(let i=0;i<=Math.ceil(path.length/2.1);i++){
+        const [x,z]=path.at(i*path.length/Math.ceil(path.length/2.1),2.04*sign)
+        decor.box(origin,x,.04,z,.124,1.02,.124,0x493f37)
+        if(q)for(const y of [1.05,.77,.38])decor.beam([q[0],y,q[1]],[x,y,z],y===1.05?.064:.026,0x665447)
+        q=[x,z]
+      }
+    }
+  }
+  for(const [n,w,s,p] of map.roads){
+    m.ribbon(p,0,w+2*s,.05,0xf9fafa,'pave',FX.ground,5.6)
+    m.ribbon(p,0,w,.072,0xd0d0d7,'asphalt',FX.road,7)
+  }
+  for(const [w,p] of map.marks){
+    if(w>=11){
+      for(const sign of [-1,1]){
+        m.ribbon(p,sign*.14,.12,.081,0xffbc36)
+        m.ribbon(p,sign*(w*.5-.39),.115,.082,0xf5eece)
+        const n=w>18?3:2
+        const track=new Track(p)
+        for(let lane=1;lane<n;lane++){
+          for(let k=1;k<track.length-1;k+=7.4){
+            const [x,z,u,v]=track.at(k,sign*lane*w*.5/n)
+            m.floor(new Frame(x,z,u,v),0,.081,0,3.7,.14,0xe1ded4)
+          }
+        }
+      }
+    }else{
+      m.ribbon(p,0,.108,.081,0xeebb58)
+    }
+  }
+  for(const [s,p] of map.curbs){
+    m.ribbon(p,0,.34,.091,0xcfccc3)
+    m.ribbon(p,-.26,.18,.082,0x62636a,'asphalt',FX.road)
+    m.ribbon(p,.13,.043,.098,0xefeee1)
+    m.ribbon(p,-.165,.05,.10,0x85888b)
+    if(s>=4.5){
+      m.ribbon(p,2.42,.335,.069,white,'tactile',FX.ground,.335,true)
+      m.ribbon(p,s-.47,.31,.063,0xad9a8e,'pave',FX.ground,5.6)
+      const track=new Track(p)
+      for(let j=5;j<track.length;j+=21){
+        const [x,z,u,v]=track.at(j,-.54)
+        m.floor(new Frame(x,z,u,v),0,.089,0,.8,.44,white,'grate')
+      }
+    }
+  }
+  for(const [x,z,dx,dz,w] of map.cross){
+    const f=new Frame(x,z,dx,dz),n=Math.floor((w-.4)/.89)
+    for(let j=0;j<n;j++)m.floor(f,0,.087,(j-(n-1)*.5)*.89,3.9,.46,0xf4f1e9)
+    m.floor(f,2.95,.088,-w*.25,.38,w*.48,0xf2eee3)
+    if(w>11){
+      // Direction arrow on approach to crosswalk.
+      m.floor(f,9.2,.089,-w*.25,3.1,.23,0xf2eee3)
+      for(const sign of [-1,1])m.floor(f.move(7.94,-w*.25+.259*sign,.57*sign),0,.089,0,1.14,.21,0xf2eee3)
+    }
+  }
+  world.tiles(m,false,288)
+  // The real north-south viaduct crosses Geumgok-ro and the creek at separate grades.
+  for(const p of map.elevated){
+    decor.ribbon(p,0,11.8,7.5,0xb8b5ab)
+    const tr=new Track(p)
+    for(let j=0;j<p.length-1;j++){
+      const [x,z]=p[j],[xx,zz]=p[j+1],l=Math.hypot(xx-x,zz-z)
+      const f=new Frame((x+xx)/2,(z+zz)/2,(xx-x)/l,(zz-z)/l)
+      decor.box(f,0,6.15,0,l+.06,1.32,11.75,0x8b8d86)
+      for(const sign of [-1,1]){
+        decor.box(f,0,7.45,5.85*sign,l+.02,1.06,.25,0xb4b5b1)
+        decor.box(f,0,8.55,5.85*sign,l+.02,.15,.12,steel)
+        decor.box(f,0,5.94,3.65*sign,l+.02,.41,.65,steel)
+      }
+    }
+    for(let j=11;j<tr.length;j+=32){
+      const [x,z,u,v]=tr.at(j)
+      if(Math.abs(z-61)<16||Math.abs(z+248)<11||Math.abs(z-214)<10)continue
+      const f=new Frame(x,z,u,v)
+      decor.box(f,0,0,0,1.55,5.85,2.65,0xaba99f)
+      decor.box(f,0,5.52,0,2.36,.62,9.78,0xbcbab1)
+    }
+  }
+  world.tiles(decor)
+}
+

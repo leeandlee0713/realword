@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#163434">
+<meta name="description" content="수원시 권선구 금곡동의 상가 거리와 아파트, 금곡천 산책로를 걸어보세요. 1인칭과 3인칭으로 자유롭게 둘러보는 3D 산책.">
+<title>금곡동 산책 · 수원시 권선구 | Realword</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%23143036'/%3E%3Cpath d='M20 5L34 33L20 27L6 33Z' fill='%2375f0c1'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./walk.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="view" tabindex="0" aria-label="금곡동 3D 산책. WASD 또는 방향키로 이동하고 화면을 드래그해 둘러보세요."></canvas>
+  <div id="hud">
+    <div class="northWest">
+      <button class="glass location" id="location" title="동네 지도 열기 (M)" aria-label="금곡동 지도 열기">
+        <span class="placemark" data-icon="pin"></span>
+        <span><small>수원시 권선구</small><strong>금곡동</strong></span>
+        <span id="nearby">금곡로</span>
+      </button>
+    </div>
+    <div class="compass" aria-hidden="true"><canvas id="compass" width="584" height="100"></canvas></div>
+    <div class="northEast">
+      <button class="glass time" id="time" title="시간과 날씨 바꾸기 (T)" aria-label="시간과 날씨 선택" aria-expanded="false"><span data-icon="sun" id="skyIcon"></span><b id="hour">14:20</b><span class="chev" data-icon="chevron"></span></button>
+      <button class="glass iconbtn" id="full" data-icon="full" title="전체 화면 (F)" aria-label="전체 화면"></button>
+      <button class="glass iconbtn" id="help" data-icon="settings" title="조작법과 설정 (?)" aria-label="조작법과 설정"></button>
+      <div id="skyMenu" class="panel popover" hidden></div>
+    </div>
+    <button id="mini" aria-label="동네 지도와 장소 목록 (M)" title="지도 열기 (M)"><canvas id="radar" width="400" height="400"></canvas><span data-icon="expand"></span></button>
+    <a class="attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+    <div class="helpbar glass">
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>이동</span>
+      <span><kbd>Shift</kbd>달리기</span>
+      <span><i data-icon="mouse"></i>시선 조절</span>
+      <button id="talk" aria-label="바라보는 이웃에게 말 걸기"><kbd>G</kbd>말 걸기</button>
+    </div>
+    <div class="camControls">
+      <button id="capture" class="glass iconbtn" data-icon="camera" title="사진 모드 (P)" aria-label="사진 모드 열기"></button>
+      <button id="cam" class="glass" title="1인칭과 3인칭 전환 (V)" aria-label="1인칭과 3인칭 전환"><span data-icon="third" id="camIcon"></span><b id="mode">3인칭</b><kbd>V</kbd></button>
+    </div>
+    <div class="joystick" id="stick" aria-label="이동 스틱"><span></span></div>
+    <button id="sprint" data-icon="run" aria-label="달리기 전환" aria-pressed="false" class="glass iconbtn"></button>
+    <div class="sideActions">
+      <button id="bag" class="glass iconbtn" aria-label="가방과 소지품" title="가방 (I)" data-icon="bag"></button>
+      <button id="out" hidden class="glass" title="건물 나가기 (X)">밖으로</button>
+      <button id="jump" class="glass iconbtn" data-icon="jump" aria-label="점프"></button>
+    </div>
+    <div id="talkBubbles"></div>
+    <div id="context" hidden><button id="use"><kbd>E</kbd><span id="action"></span></button><button id="switch" aria-label="다음 대상 선택" title="다음 대상 선택 (Tab)" data-icon="next"></button></div>
+    <div id="goal" hidden><button id="target" class="glass"></button><button id="cancelGoal" data-icon="close" aria-label="길 안내 종료"></button></div>
+    <div id="reticle" hidden></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </div>
+  <div id="photo" hidden>
+    <button class="glass iconbtn" id="closePhoto" aria-label="사진 모드 닫기" data-icon="close"></button>
+    <button class="shutter" aria-label="현재 화면 사진 저장" title="사진 저장 (Enter)" id="snap"><i></i></button>
+  </div>
+  <dialog id="interaction" class="panel">
+    <div class="panelHead"><div><small id="speaker"></small><h2 id="subject"></h2></div><button class="close" aria-label="상호작용 닫기" data-icon="close"></button></div>
+    <div class="scroll"><div id="speech"></div><div id="choices"></div></div>
+  </dialog>
+  <dialog id="helpPanel" class="panel">
+    <div class="panelHead"><div><small>REALWORD &nbsp; / &nbsp; 금곡동</small><h2>조작법과 설정</h2></div><button class="close" aria-label="설정 닫기" data-icon="close"></button></div>
+    <div class="scroll">
+      <div class="bindings">
+        <p><span>이동</span><span><kbd>WASD</kbd> 또는 <kbd>방향키</kbd></span></p>
+        <p><span>달리기</span><kbd>Shift</kbd></p>
+        <p><span>이웃에게 말 걸기</span><span><kbd>G</kbd> 또는 사람 클릭</span></p>
+        <p><span>출입 · 물건 사용</span><kbd>E</kbd></p>
+        <p><span>다른 대상 선택</span><kbd>Tab</kbd></p>
+        <p><span>가방 · 소지품</span><kbd>I</kbd></p>
+        <p><span>건물 나가기</span><kbd>X</kbd></p>
+        <p><span>점프 · 내려놓기</span><kbd>Space</kbd></p>
+        <p><span>농구공 꺼내기 · 던지기</span><kbd>B</kbd></p>
+        <p><span>좌우 둘러보기</span><span><kbd>Q</kbd> <kbd>R</kbd></span></p>
+        <p><span>1인칭 · 3인칭 전환</span><kbd>V</kbd></p>
+        <p><span>지도 · 장소 이동</span><kbd>M</kbd></p>
+        <p><span>시간과 날씨</span><kbd>T</kbd></p>
+        <p><span>사진 모드</span><kbd>P</kbd></p>
+        <p><span>화면 표시 숨기기</span><kbd>H</kbd></p>
+      </div>
+      <p class="tip desktop">화면을 드래그하면 시선을 돌릴 수 있어요. 클릭하면 마우스가 화면에 고정되고, Esc를 누르면 풀립니다. 3인칭에서는 휠로 거리를 조절하세요.</p>
+      <p class="tip touch">왼쪽 스틱을 밀어 이동하고 빈 화면을 쓸어 시선을 조절하세요. 달리기 버튼을 누르면 속도가 바뀝니다.</p>
+      <p class="tip">이웃과 이야기하려면 가까이에서 사람을 직접 누르거나, 바라본 채 G를 누르세요. 가방에서는 가까운 가게를 찾을 수 있어요.</p>
+      <div class="pref"><label for="auto">3인칭 시점 자동 회전</label><input id="auto" type="checkbox" role="switch"></div>
+      <div class="pref"><label for="quality">그래픽 품질</label><select id="quality"><option value="0">가볍게</option><option value="1" selected>자동</option><option value="2">높게</option></select></div>
+      <div class="pref"><label for="sensitivity">시선 감도</label><input id="sensitivity" type="range" min="0.4" max="2" step="0.1" value="1"></div>
+      <button id="reset" class="secondary"><span data-icon="reset"></span>처음 위치로 돌아가기</button>
+      <p class="foot">공개 지도에 가상 상점과 풍경을 더한 3D 산책입니다. 실제 지형·건물·교통과 차이가 있습니다.</p>
+      <p class="credits"><a href="https://github.com/leeandlee0713/realword" target="_blank" rel="noopener">GitHub</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a></p>
+    </div>
+  </dialog>
+  <dialog id="mapPanel" class="panel">
+    <div class="panelHead"><div><small>수원시 권선구</small><h2>금곡동 지도</h2></div><button class="close" aria-label="지도 닫기" data-icon="close"></button></div>
+    <div class="mapLayout">
+      <div class="paper"><canvas id="bigMap" aria-label="금곡동 지도. 원하는 지점을 선택해 이동할 수 있습니다."></canvas>
+        <div class="zoom"><button id="center" aria-label="내 위치로 지도 이동" data-icon="center"></button><button id="plus" aria-label="지도 확대" data-icon="plus"></button><button id="minus" aria-label="지도 축소" data-icon="minus"></button></div>
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+      </div>
+      <div id="places"><p>바로 이동</p><div id="placeList"></div></div>
+    </div>
+    <p id="mapNote">장소나 지도 위의 지점을 선택하면 그곳으로 이동합니다.</p>
+  </dialog>
+  <div id="loading">
+    <div><div class="loaderIcon" data-icon="pin"></div><small>수원시 권선구</small><h1>금곡동</h1>
+    <div class="line"><i></i></div><p id="loadText">동네를 불러오고 있어요</p><button id="retry" hidden>다시 시도</button></div>
+  </div>
+  <noscript>이 산책을 시작하려면 JavaScript를 사용해 주세요.</noscript>
+</main>
+<script defer src="./walk.js"></script>
+</body></html>

@@ -1,0 +1,196 @@
+import * as T from 'three'
+import {makeAtlas} from './art.js'
+import {makeRetailAtlas} from './retailArt.js'
+import {vertex,fragment,depth,skyV,skyF} from './shaders.js'
+import {random,clamp} from './space.js'
+const vec=(...a)=>new T.Vector3(...a)
+export const times=[
+  {name:'낮',hour:'14:20',sunVector:[.29,.84,.52],ambient:[.67,.735,.82],direct:[.56,.485,.37],zenith:[.21,.57,.90],haze:[.84,.91,.97],night:0,snow:0},
+  {name:'노을',hour:'18:10',sunVector:[-.73,.27,.42],ambient:[.68,.60,.65],direct:[.82,.47,.20],zenith:[.36,.46,.77],haze:[1.,.74,.55],night:.31,snow:0},
+  {name:'밤',hour:'21:30',sunVector:[-.8,.44,-.4],ambient:[.26,.31,.45],direct:[.09,.13,.24],zenith:[.024,.046,.139],haze:[.16,.22,.36],night:1,snow:0},
+  {name:'눈 오는 밤',hour:'20:40',sunVector:[.15,.64,.56],ambient:[.35,.4,.53],direct:[.165,.15,.16],zenith:[.125,.14,.255],haze:[.55,.56,.68],night:1,snow:1}
+]
+export async function createRenderer(canvas,map){
+  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
+  renderer.info.autoReset=false
+  const scene=new T.Scene(),outside=new T.Group(),inside=new T.Group(),camera=new T.PerspectiveCamera(57,1,.14,880)
+  scene.add(outside,inside)
+  inside.visible=false
+  let targetGroup=outside
+  camera.rotation.order='YXZ'
+  const [atlas,retail]=await Promise.all([makeAtlas(map),makeRetailAtlas()])
+  const shadowCamera=new T.OrthographicCamera(-49,49,49,-49,.15,260)
+  shadowCamera.layers.set(1)
+  const small=matchMedia('(pointer:coarse)').matches
+  const queues=[],frustum=new T.Frustum(),camMatrix=new T.Matrix4()
+  const moverCamera=new T.OrthographicCamera(-18,18,18,-18,.15,260)
+  moverCamera.layers.set(2)
+  function shadowMap(size){
+    const depthTexture=new T.DepthTexture(size,size,T.UnsignedIntType)
+    depthTexture.minFilter=depthTexture.magFilter=T.LinearFilter
+    depthTexture.compareFunction=T.LessEqualCompare
+    return new T.WebGLRenderTarget(size,size,{depthTexture,depthBuffer:true})
+  }
+  const target=shadowMap(small?1024:2048),mobile=shadowMap(small?512:768)
+  const uniforms={atlas:{value:atlas},shadows:{value:target.depthTexture},movingShadows:{value:mobile.depthTexture},lightMatrix:{value:new T.Matrix4()},movingMatrix:{value:new T.Matrix4()},clockTime:{value:0},quality:{value:1},indoors:{value:0}}
+  uniforms.retail={value:retail}
+  for(const k of ['sunVector','ambient','direct','zenith','haze'])uniforms[k]={value:vec()}
+  for(const k of ['night','snow'])uniforms[k]={value:0}
+  let weather=0,shadowAge=99,quality=1,ratio=small?.88:.84,transition=0
+  function setTime(t,immediate=false){
+    weather=t
+    if(immediate)updateTime(1)
+    else transition=1.36
+    shadowAge=99
+  }
+  function updateTime(rate){
+    const time=times[weather]
+    for(const k of ['sunVector','ambient','direct','zenith','haze']){
+      const v=vec(...time[k])
+      if(k==='sunVector')v.normalize()
+      uniforms[k].value.lerp(v,rate)
+    }
+    uniforms.sunVector.value.normalize()
+    for(const k of ['night','snow'])uniforms[k].value+=(time[k]-uniforms[k].value)*rate
+  }
+  setTime(0,true)
+  const mat=(config)=>new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide,...config})
+  const materials={
+    base:mat({}), person:mat({defines:{WALK:1}}),
+    glass:mat({transparent:true,depthWrite:false,forceSinglePass:true}),
+    shade:mat({transparent:true,depthWrite:false,forceSinglePass:true}),
+    halo:mat({transparent:true,depthWrite:false,blending:T.AdditiveBlending,forceSinglePass:true}),
+    depth:mat({fragmentShader:depth,colorWrite:false,uniforms:{atlas:uniforms.atlas,retail:uniforms.retail,clockTime:uniforms.clockTime}}),
+  }
+  const sky=new T.Mesh(new T.BoxGeometry(2,2,2),mat({vertexShader:skyV,fragmentShader:skyF,depthWrite:false,side:T.BackSide}))
+  sky.frustumCulled=false;sky.renderOrder=100; scene.add(sky)
+  const rng=random(8821)
+  const g=new T.BufferGeometry(),particles=[]
+  for(let i=0;i<3500;i++)particles.push(rng(),rng(),rng())
+  g.setAttribute('position',new T.Float32BufferAttribute(particles,3))
+  const flakes=new T.Points(g,new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
+    vertexShader:`uniform float clockTime;uniform float snow;varying float a;
+      void main(){
+        vec3 o=position*vec3(30.,17.,30.);
+        o.y-=clockTime*(.95+position.z*.72);
+        o.x+=sin(clockTime+o.z)*.61+clockTime*.09;
+        vec3 q=mod(o-cameraPosition,vec3(30.,17.,30.))-vec3(15.,5.,15.);
+        float d=length(q);
+        gl_Position=projectionMatrix*viewMatrix*vec4(q+cameraPosition,1.);
+        gl_PointSize=clamp(26./d,1.45,12.);
+        a=snow*smoothstep(.3,2.,d)*(1.-smoothstep(9.,15.,d));
+      }`,
+    fragmentShader:`varying float a;void main(){gl_FragColor=vec4(.98,.99,1.,a*(1.-smoothstep(.17,.5,length(gl_PointCoord-.5))));}`
+  }))
+  flakes.frustumCulled=false;flakes.renderOrder=200;scene.add(flakes)
+  let w=0,h=0
+  function resize(){
+    w=canvas.clientWidth;h=canvas.clientHeight
+    camera.aspect=w/Math.max(h,1)
+    camera.updateProjectionMatrix()
+    const cap=quality===0?650000:quality===2?4200000:1900000
+    renderer.setPixelRatio(Math.max(.52,Math.min(quality===2?2:1.5,devicePixelRatio,Math.sqrt(cap/w/h))*ratio))
+    renderer.setSize(w,h,false)
+  }
+  resize()
+  function setQuality(v){
+    quality=v
+    ratio=1
+    uniforms.quality.value=v
+    shadowAge=99;resize()
+  }
+  function add(mesh,shadow=true){
+    if(shadow)mesh.layers.enable(targetGroup===scene?2:1)
+    targetGroup.add(mesh)
+    return mesh
+  }
+  function mesh(data,shadow=true,material=materials.base){
+    if(!data.indices.length)return
+    return add(new T.Mesh(data.geometry(),material),shadow)
+  }
+  // Share vertex buffers and bind one small index buffer per spatial cell.
+  // Distant streets no longer have to be transformed on every camera pass.
+  function tiles(data,shadow=true,size=224){
+    const shared=data.geometry(),buckets=new Map(),v=new T.Vector3()
+    const pos=shared.attributes.position,tri=data.indices
+    for(let i=0;i<tri.length;i+=3){
+      const a=tri[i],b=tri[i+1],c=tri[i+2]
+      const k=Math.floor((pos.getX(a)+pos.getX(b)+pos.getX(c))/(3*size))*1000
+        +Math.floor((pos.getZ(a)+pos.getZ(b)+pos.getZ(c))/(3*size))
+      if(!buckets.has(k))buckets.set(k,{index:[],box:new T.Box3()})
+      const bin=buckets.get(k)
+      bin.index.push(a,b,c)
+      bin.box.expandByPoint(v.fromBufferAttribute(pos,a))
+      bin.box.expandByPoint(v.fromBufferAttribute(pos,b))
+      bin.box.expandByPoint(v.fromBufferAttribute(pos,c))
+    }
+    for(const {index,box} of buckets.values()){
+      const geo=new T.BufferGeometry()
+      for(const [key,attr] of Object.entries(shared.attributes))geo.setAttribute(key,attr)
+      geo.setIndex(index)
+      geo.boundingSphere=box.getBoundingSphere(new T.Sphere())
+      add(new T.Mesh(geo,materials.base),shadow)
+    }
+  }
+  const center=vec()
+  function submit(camera,layer){
+    camera.updateMatrixWorld()
+    camMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    frustum.setFromProjectionMatrix(camMatrix)
+    for(const group of queues){
+      if(group.mesh.parent===outside&&!outside.visible)continue
+      if(!layer||group.mesh.layers.isEnabled(layer))group.submit(frustum)
+    }
+  }
+  function shadows(view,matrix,buffer,layer){
+    view.position.copy(camera.position).addScaledVector(uniforms.sunVector.value,120)
+    view.lookAt(camera.position)
+    submit(view,layer);matrix.value.copy(camMatrix)
+    scene.overrideMaterial=materials.depth
+    renderer.setRenderTarget(buffer)
+    renderer.render(scene,view)
+    renderer.setRenderTarget(null)
+    scene.overrideMaterial=null
+  }
+  let measure=0,frames=0
+  function render(player,dt,elapsed,wallDt){
+    if(canvas.clientWidth!==w||canvas.clientHeight!==h)resize()
+    uniforms.clockTime.value=elapsed
+    updateTime(1-Math.exp(-dt*4))
+    flakes.visible=outside.visible && uniforms.snow.value>.015
+    shadowAge+=dt
+    renderer.info.reset()
+    transition-=dt
+    if(outside.visible&&quality>0&&uniforms.night.value<.975){
+      // Buildings and street furniture can reuse their depth map for several metres.
+      if(shadowAge>2.45||center.distanceToSquared(camera.position)>100||transition>0&&shadowAge>.115){
+        center.copy(camera.position)
+        shadows(shadowCamera,uniforms.lightMatrix,target,1)
+        shadowAge=0
+      }
+      shadows(moverCamera,uniforms.movingMatrix,mobile,2)
+    }
+    submit(camera,0)
+    renderer.render(scene,camera)
+    // Adjust the number of rendered pixels on slower integrated GPUs without changing the UI scale.
+    if(quality===1 && wallDt>0 && wallDt<.6 && elapsed>2){
+      measure+=wallDt;frames++
+      if(measure>2.8){
+        const fps=frames/measure
+        if(fps<31 && ratio>.66){ratio=clamp(ratio-.14,.65,1);resize()}
+        if(fps>56 && ratio<1){ratio=clamp(ratio+.045,.65,1);resize()}
+        frames=0;measure=0
+      }
+    }
+  }
+  function interior(enabled){
+    outside.visible=!enabled
+    inside.visible=enabled
+    sky.visible=!enabled
+    uniforms.indoors.value=+enabled
+    shadowAge=99
+  }
+  return {renderer,camera,scene,uniforms,materials,mesh,add,setTime,setQuality,render,resize,
+    interior,inside,outside,queues,tiles,group:g=>{targetGroup=g||scene}}
+}
+
