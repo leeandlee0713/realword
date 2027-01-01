@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {lightField} from './lighting.js'
 import {makeAtlas} from './art.js'
+import portraits from '../data/residents.webp'
 import {makeRetailAtlas} from './retailArt.js'
 import {vertex,fragment,depth,skyV,skyF} from './shaders.js'
 import {random,clamp} from './space.js'
@@ -20,7 +21,9 @@ export async function createRenderer(canvas,map){
   inside.visible=false
   let targetGroup=outside
   camera.rotation.order='YXZ'
-  const [atlas,retail]=await Promise.all([makeAtlas(map),makeRetailAtlas()])
+  const [atlas,retail,faces]=await Promise.all([makeAtlas(map),makeRetailAtlas(),new T.TextureLoader().loadAsync(portraits)])
+  faces.flipY=false
+  faces.anisotropy=2
   const shadowCamera=new T.OrthographicCamera(-49,49,49,-49,.15,260)
   shadowCamera.layers.set(1)
   const small=matchMedia('(pointer:coarse)').matches
@@ -36,6 +39,7 @@ export async function createRenderer(canvas,map){
   const target=shadowMap(small?1024:2048),mobile=shadowMap(small?512:768)
   const uniforms={atlas:{value:atlas},shadows:{value:target.depthTexture},movingShadows:{value:mobile.depthTexture},lightMatrix:{value:new T.Matrix4()},movingMatrix:{value:new T.Matrix4()},clockTime:{value:0},quality:{value:1},indoors:{value:0}}
   uniforms.retail={value:retail}
+  uniforms.faces={value:faces}
   const lighting=lightField(map)
   uniforms.pools={value:lighting.tex}
   uniforms.poolUV={value:lighting.uv}
@@ -64,6 +68,7 @@ export async function createRenderer(canvas,map){
   const mat=(config)=>new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide,...config})
   const materials={
     base:mat({}), person:mat({defines:{WALK:1}}),
+    drive:mat({defines:{DRIVE:1}}),
     glass:mat({transparent:true,depthWrite:false,forceSinglePass:true}),
     shade:mat({transparent:true,depthWrite:false,forceSinglePass:true}),
     halo:mat({transparent:true,depthWrite:false,blending:T.AdditiveBlending,forceSinglePass:true}),

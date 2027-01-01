@@ -80,3 +80,20 @@ Eight individual strips with the same proportions, tile edge to tile edge, each 
 An original SQUARE physically realistic material atlas for high-quality real-time 3D environments. A square texture sheet made of FOUR separate equal square top-down seamless natural material swatches, each is exactly 50% by 50%. 2x2 layout, no frames or padding. Every material photographed orthogonally in soft flat light with no perspective and no baked cast shadow, no objects or text. Crisp surface microstructure, scanned natural material appearance. TOP LEFT: the rough dark gray-brown bark of a mature zelkova street tree, deeply furrowed with irregular vertical fissures, mottled grey scales, richly dimensional and ridged. TOP RIGHT: continuous pale cool-gray fine-grained poured and weathered exterior concrete facade with wisps of grey, tiny scattered dark pores and subtle discoloration; no cracks, no joints or panels. BOTTOM LEFT: a uniform sample of fine charcoal urban asphalt, dark grey with thousands of tiny grey quartz inclusions and rough grain on an older South Korean street. No lines. BOTTOM RIGHT: continuous even close-up of the gritty surface of a single pale warm-gray sandblasted granite sidewalk tile with cloudy mineral patches and tiny black and white aggregate speckling, some age, fine scuffs and pinprick chips; no joints or boundaries or bevels. Exactly four separate flat-lay tiles, fill to all edges, no furniture, no shadows, high photographic realism, meticulously detailed.
 
 </details>
+
+## 주민 얼굴
+
+`residents.webp`는 이 프로젝트를 위해 이미지 생성 도구로 만든 가상의 성인 16명입니다. 게임에 실제 주민의 사진이나 신상을 넣지 않았습니다. `src/head.js`에서 눈과 코, 입의 위치를 조정해 굴곡을 준 입체 얼굴에 입히고, 귀·머리카락·모자·옷은 별도의 도형으로 만듭니다.
+
+<details>
+<summary>residents.webp 생성 프롬프트</summary>
+
+Use case: photorealistic game asset, a single square texture atlas for a realistic contemporary South Korean city game. A precisely regular FOUR by FOUR grid, 16 equal square panels with ZERO gutters and NO frames, exactly four rows of exactly four adult faces. This is a contact sheet for sculpting 3D heads. Neutral orthographic camera facing each person straight ahead, at eye level, nose exactly on the centre line. Very tight close-up from just above the hairline to just below the chin, portrait heads filling each square, show both ears. Nose in the center, relaxed eyes looking into camera, real dark brown irises, lips together. Same SCALE, alignment, diffuse natural daylight and flat frontal exposure across every tile. Eyes at 45% of tile height, mouth at 76%, chin at 94%. Fine realistic Korean facial details, no waxy glamor look. Unobstructed foreheads, hair combed back, ears visible. All original fictional ordinary Korean adult residents, varied bone structures, ages and skin tones, modest and neutral in expression, suitable for an immersive game, no resemblance to public figures. Soft grey plain background. No visible clothing, just tight face crops, no text, no labels, no symbols, no accessories, no shadows across face, no glasses, no hats, not smiling, no open mouths. No profile shots. No tilted heads. 
+The rows must follow these distinct residents from left to right.
+ROW 1: male early twenties warm medium complexion, female mid-thirties brown hair, male forties tanned weathered face, young adult female mid-twenties soft oval face.
+ROW 2: female late fifties gently lined, male mid-twenties pale and lanky, male mid-thirties round fuller face, female around 30 dark brown hair.
+ROW 3: male early fifties angular, young adult male mid-twenties, older male about 65 with short graying hair and wrinkles, female early forties.
+ROW 4: young adult female barista in her twenties, male baker around 40, middle aged male shop owner in his fifties, woman in her thirties.
+Perfect square overall. All sixteen distinct faces. No border. No text.
+
+</details>

@@ -3,6 +3,7 @@ import {Instances} from './instances.js'
 import {random,TAU,nearLine} from './space.js'
 import {roads} from './art.js'
 import {bikesAtStreet} from './bikes.js'
+import {directions,railing} from './furniture.js'
 
 const iron=0x37474b,steel=0x929a9b,white=0xffffff
 function spray(m,x,y,z,r,h,col,a,tilt=0){
@@ -118,12 +119,7 @@ export function streets(world,map){
   const bikeShade=new MeshData()
   bikesAtStreet(m,bikeShade)
   world.mesh(bikeShade,false,world.materials.shade)
-  routeSign(m,227.9,10.04,.922,-.388,0,-1)
-  routeSign(m,215,67,.391,.92,1,1)
-  routeSign(m,-684,-6.6,-.998,-.052,0,1)
-  routeSign(m,-757,24,.118,-.99,4,1)
-  routeSign(m,-1330,-181,.83,.56,5,1)
-  routeSign(m,-487,-19,.996,.089,0,-1)
+  for(const a of directions)routeSign(m,...a)
   map.bus.forEach((b,i)=>busStop(m,b,i))
   // Korean horizontal traffic lights, signal arms and corner guide signs.
   for(const [x,z,u,v,w] of map.cross){
@@ -166,12 +162,13 @@ export function streets(world,map){
   const rand=random(93448)
   const items=[...map.objects,...map.forest.map(([x,z])=>[4,x,z,1,0])].map(([t,x,z,dx,dz],i)=>({
     t,x,z,dx,dz,i,yaw:-Math.atan2(dz,dx),a:rand()*TAU,
+    rail:railing(t,x,z,dx,dz,i),
     type:t===2?2:[0,1,3,4,0,4][Math.floor(rand()*6)],
     scale:(t===4?.75+rand()*.84:.86+rand()*.29)
   }))
   return (px,pz,low=false)=>{
     for(const p of pools)p.reset()
-    for(const {t,x,z,dx,dz,yaw,type,scale,a,i} of items){
+    for(const {t,x,z,dx,dz,yaw,type,scale,a,i,rail} of items){
       const d2=(x-px)**2+(z-pz)**2
       if(d2>(low?240:390)**2)continue
       if(t===1){
@@ -189,16 +186,16 @@ export function streets(world,map){
         if(t!==4)bed.place(x,z,yaw,1,.052)
         if(d2<79**2){
           shadow.place(x,z,yaw,scale*1.67,.081)
+          if(rail)fence.place(rail[0],rail[1],yaw)
           if(t===4){
             hedge.place(x+1.3,z,a,scale*1.33)
           }else if(x>180&&x<241&&z<28&&z>4){
-            fence.place(x+2.69*dx+dz*.685,z+2.69*dz-dx*.685,yaw)
+            // A clear walking strip beside the tree grates on Geumgok-ro.
           }else if(i%4!==0){
             for(let j=0;j<3;j++){
               const dist=1.29+j*1.19
               ;(i%4===1?flowers:hedge).place(x+dx*dist,z+dz*dist,yaw,.78,.059)
             }
-            if(i%3===1)fence.place(x+2.9*dx+dz*.59,z+2.9*dz-dx*.59,yaw)
           }
         }
       }

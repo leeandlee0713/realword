@@ -296,6 +296,15 @@ export async function makeAtlas(map){
     let g=ctx.createRadialGradient(128,128,0,128,128,128)
     g.addColorStop(0,'#fffffece');g.addColorStop(.13,'#ffe7a878');g.addColorStop(.35,'#ffdb8c35');g.addColorStop(1,'#ffe49100');fill(g)
   })
+  for(let i=0;i<8;i++)tile('plate'+i,1792+i%4*172,3328+Math.floor(i/4)*64,172,60,()=>{
+    fill(i===7||i===6?'#ecae39':'#efefec')
+    fill('#355b86',0,0,7,56)
+    text((13+i*7)+['하','우','마','거','소','어','바','아'][i]+' '+(4462+i*127),88,31,32,'#21262a',149)
+  })
+  tile('taxi',2816,3328,192,82,()=>{
+    fill('#efbb50')
+    text('TAXI',96,43,59,'#2c3136',166)
+  })
   tile('pack',1536,3328,256,128,()=>{
     fill('#fcead0');fill('#d76235',7,8,242,105);text('REALWORD',128,62,37,'#fff3dc',220)
   })
@@ -311,7 +320,7 @@ export async function makeAtlas(map){
       for(let q=0;q<9;q++)fill('#98694230',x+r()*61,y+r()*15,12+r()*58,.42)
     }
   })
-  ;['출구    EXIT','공동 현관','안내 데스크'].forEach((s,i)=>tile(['exit','lobby','info'][i],2048+i*512,3456,512,128,()=>{
+  ;['출구    EXIT','공동 현관','안내 데스크'].forEach((s,i)=>tile(['exit','lobby','info'][i],2048+i*512+(i===2?256:0),3456,512,128,()=>{
     fill(i===0?'#137353':'#263e4b');text(s,256,64,66,'#fff',464)
   }))
   const tx=new T.CanvasTexture(c)

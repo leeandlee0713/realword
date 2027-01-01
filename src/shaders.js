@@ -8,6 +8,10 @@ varying vec4 vRect;
 varying vec3 vWorld;
 varying vec3 vNorm;
 uniform float clockTime;
+#ifdef DRIVE
+  attribute float part;
+  attribute vec4 gait;
+#endif
 #ifdef WALK
   attribute float part;
   attribute vec4 gait;
@@ -23,21 +27,38 @@ void main(){
   vRect=txRect;
   vUV=uv;
   float fx=floor(tint.w*255.+.5);
+  #ifdef DRIVE
+    if(part>.5){
+      vec2 center=vec2(gait.w,part<1.5?gait.z:-gait.z);
+      float c=cos(gait.x),s=sin(gait.x);
+      mat2 spin=mat2(c,s,-s,c);
+      p.yz=center+spin*(p.yz-center);n.yz=spin*n.yz;
+    }
+    if(fx==8.)vCol.rgb*=.589+.709*gait.y;
+  #endif
   #ifdef WALK
     float phase=gait.x, stride=gait.y, run=gait.z;
     float wave=sin(phase)*stride;
     float side=mod(part,2.)<.5?-1.:1.;
     float angle=wave*side;
     float swing=.43+.25*run;
-    float bob=.018*cos(phase*2.)*stride-.038*wave*wave;
+    float bob=(.016*cos(phase*2.)-.018)*stride+.019*run;
     if(part>0.5 && part<4.5){
       float knee=stride*(.10+(.49+.7*run)*pow(max(0.,cos(phase)*side),2.));
       float leg=angle*swing+knee*.37;
+      // Analytic ankle height for a planted sole. During swing release
+      // the heel first and bend the knee before advancing the toe.
+      float swingT=pow(max(0.,cos(phase)*side),1.35)*stride;
       if(part>2.5){
+        float tilt=swingT*.18-.33*run*swingT;
+        if(p.y<.16)rotateLimb(p,n,vec2(.097,0.),(knee-leg+tilt)*(1.-smoothstep(.118,.16,p.y)));
         rotateLimb(p,n,vec2(.485,.015),-knee);
-        if(p.y<.16)rotateLimb(p,n,vec2(.13,0.),-.2*angle);
       }
       rotateLimb(p,n,vec2(.89,0.),leg);
+      vec2 ankle=turn(vec2(.097,0.)-vec2(.485,.015),-knee)+vec2(.485,.015);
+      ankle=turn(ankle-vec2(.89,0.),leg)+vec2(.89,0.);
+      float offset=.097-ankle.x-bob+swingT*(.127+.185*run);
+      p.y+=offset*(1.-smoothstep(.154,.838,position.y));
     }else{
       if(part>4.5 && part<8.5){
         if(part>6.5)rotateLimb(p,n,vec2(1.065,-.008),.22+run*.83+.15*stride-.17*angle);
@@ -68,10 +89,18 @@ void main(){
     if(gait.w==4. && part>4.5 && part<8.5)rotateLimb(p,n,vec2(1.395,0.),.96);
     if(gait.w==5. && part>4.5 && part<8.5){
       float work=sin(clockTime*3.37+phase+side*1.9);
-      if(part>6.5)rotateLimb(p,n,vec2(1.065,-.008),.98+.28*work);
-      rotateLimb(p,n,vec2(1.395,0.),.62-.21*work);
+      if(part>6.5)rotateLimb(p,n,vec2(1.065,-.008),1.036+.18*work);
+      rotateLimb(p,n,vec2(1.395,0.),.709-.149*work);
     }
     if(gait.w==5. && part==9.)rotateLimb(p,n,vec2(1.472,.024),-.17);
+    if(part==9.){
+      float idle=clockTime*.89+phase*.036;
+      float glance=(.103*sin(idle)+.062*cos(idle*1.754))*(1.-.64*stride);
+      if(gait.w==1.)glance*=.32;
+      p.xz=turn(p.xz,glance);
+      n.xz=turn(n.xz,glance);
+      rotateLimb(p,n,vec2(1.505,.013),.028*sin(idle*2.231)+.034+(gait.w==1.?.058*sin(5.7*idle):0.));
+    }
     p.y+=bob+.003*sin(clockTime*2.);
     p.x+=.023*cos(phase)*stride;
   #endif
@@ -96,6 +125,7 @@ varying vec3 vNorm;
 uniform sampler2D atlas,retail;
 vec4 getTex(){
   if(vRect.z==0.)return vec4(1.);
+  if(vCol.w*255.>33.5&&vCol.w*255.<35.5)return vec4(1.);
   vec2 coord=vRect.xy+fract(vUV)*vRect.zw;
   if(vCol.w*255.>15.5&&vCol.w*255.<27.5)return textureGrad(retail,coord,dFdx(vUV)*vRect.zw,dFdy(vUV)*vRect.zw);
   return textureGrad(atlas,coord,dFdx(vUV)*vRect.zw,dFdy(vUV)*vRect.zw);
@@ -119,9 +149,10 @@ export const fragment=sample+`
 precision highp sampler2DShadow;
 uniform sampler2DShadow shadows,movingShadows;
 uniform mat4 lightMatrix,movingMatrix;
-uniform vec3 sunVector,ambient,direct,haze;
+uniform vec3 sunVector,ambient,direct,haze,zenith;
 uniform float night,snow,clockTime,quality,indoors,dusk;
 uniform sampler2D pools;
+uniform sampler2D faces;
 uniform vec4 poolUV;
 float shadowAt(vec3 p,vec3 n,float d){
   if(indoors>.5||quality<.5 || d>85. || night>.97)return 1.;
@@ -148,12 +179,28 @@ void main(){
   vec3 view=cameraPosition-vWorld;
   float d=length(view);
   view/=max(.001,d);
+  if(fx==37.){
+    float z=1.-vUV.y;
+    float beam=1.-smoothstep(.018+.09*z,.139+.362*z,abs(vUV.x-.5));
+    float glow=smoothstep(.0,.28,z)*(1.-smoothstep(.28,1.,z));
+    gl_FragColor=vec4(vCol.rgb,night*.196*beam*glow*(1.-smoothstep(36.,86.,d)));
+    return;
+  }
   if(fx==9.||fx==14.){
     gl_FragColor=vec4(fx==9.?tx.rgb:tx.rgb*vCol.rgb,tx.a*(fx==9.?.94:night)*(1.-smoothstep(55.,130.,d)));
     return;
   }
   if(tx.a<.35)discard;
   vec3 base=tx.rgb*vCol.rgb;
+  if(fx==30.){
+    vec2 uv=fract(vUV*4.);
+    float ear=smoothstep(.299,.356,abs(uv.x-.5));
+    float chin=smoothstep(.96,1.,uv.y);
+    vec3 scan=texture2D(faces,vUV).rgb;
+    float hairline=.82+.18*smoothstep(.022,.264,uv.y);
+    scan*=hairline;
+    base=mix(scan,vCol.rgb,max(ear,chin));
+  }
   vec3 n=normalize(vNorm);
   if(fx==18.||fx==19.){
     // Street panorama as an angle-dependent reflection, with Schlick falloff.
@@ -284,6 +331,45 @@ void main(){
     if(fx==1.)lit=base*lamp+.13*rim;
     if(fx==5.)lit=base*mix(1.1,.41,night);
   }
+  if(fx==30.||fx==31.){
+    float diffuse=dot(n,normalize(vec3(-.29,.898,.36)));
+    vec3 soft=vec3(1.018,.971,.948)*(.131*diffuse+.107);
+    float matte=pow(clamp(dot(n,normalize(view+vec3(-.82,.779,.18))),0.,1.),18.);
+    lit=lit*.889+base*soft+vec3(.061,.052,.042)*matte;
+    lit+=vec3(.058,.024,.015)*rim;
+  }
+  if(fx==32.){
+    float strand=sin(vUV.x*67.+.643*sin(vUV.y*7.)+sin(vUV.x*31.));
+    float specular=exp(-34.*pow(abs(n.y-.411-.095*n.x),2.));
+    lit=lit*(.912+.086*strand)+vec3(.043,.048,.055)*specular*(.8+.234*strand)+.027*rim;
+  }
+  if(fx==33.){
+    float folds=sin(vUV.x*33.42+sin(vUV.y*2.5)*2.4)*cos(vUV.y*3.);
+    float edge=pow(max(0.,1.-abs(dot(view,n))),3.);
+    float weave=sin(vUV.x*859.)*sin(vUV.y*613.);
+    float detail=1.-smoothstep(1.,4.,d);
+    lit*=.957+folds*.034+detail*.022*weave;
+    lit+=base*edge*.078;
+  }
+  if(fx==34.||fx==35.){
+    vec3 ray=reflect(-view,n);
+    vec2 st=vec2(.5+.423*ray.x+.054*sin(vWorld.z*.413),.55-.737*ray.y);
+    vec3 city=texture2D(retail,vRect.xy+clamp(st,.003,.997)*vRect.zw).rgb;
+    float window=step(.774,city.r)*smoothstep(.272,.703,st.y);
+    city*=mix(vec3(.876,.912,.961),vec3(.151,.234,.33),night);
+    city+=vec3(.52,.367,.179)*night*window;
+    city=mix(city,.68*haze+.34*zenith,smoothstep(.15,.73,ray.y));
+    city=mix(city,vec3(.21,.216,.226)*(1.-.49*night),smoothstep(.168,.72,-ray.y));
+    float fresnel=.043+.741*rim*rim;
+    if(fx==35.)lit=vec3(.04,.063,.085)+city*(.45+.65*fresnel)+haze*.086;
+    else{
+      if(vRect.z==0.)city=haze*.69;
+      lit=mix(lit,city,.098+fresnel*.72)+base*.074*(.71+.31*n.y);
+      lit+=pow(max(dot(ray,sunVector),0.),96.)*direct*(.31+.43*rim);
+      lit+=vec3(.153,.155,.166)*smoothstep(.675,.991,ray.y)*(.41+.53*rim);
+    }
+  }
+  if(fx==36.)lit=base*(.763+.461*night)+.045;
   if(fx==16.){
     vec2 uv=fract(vUV);
     float edge=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
@@ -336,7 +422,7 @@ void main(){
   }
   float density=.0029+.001*night+.0018*snow+.0092*dusk;
   float fog=1.-exp(-pow(max(0.,d-4.8)*density,1.42));
-  if(fx==6.||fx==8.||fx==12.||fx==13.)fog*=1.-.43*dusk;
+  if(fx==36.||fx==6.||fx==8.||fx==12.||fx==13.)fog*=1.-.43*dusk;
   gl_FragColor=vec4(mix(lit,haze,fog),1.);
 }`
 export const skyV=`

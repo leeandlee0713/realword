@@ -75,7 +75,8 @@ export class Physics{
             const [x,z]=project(p.x,p.z,a,b)
             if(Math.hypot(x-p.x,z-p.z)>38)continue
             const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)
-            if(l>.01)this.fixed((a[0]+b[0])/2,o.h?4:.21,(a[1]+b[1])/2,l+.023,o.h?8:.42,.137,-Math.atan2(dz,dx))
+            const height=o.h?Math.min(8,o.h):.42
+            if(l>.01)this.fixed((a[0]+b[0])/2,height/2,(a[1]+b[1])/2,l+.023,height,.129,-Math.atan2(dz,dx))
           }
         }else if(Math.hypot(o.x-p.x,o.z-p.z)<36)this.fixed(o.x,o.h/2,o.z,o.r*2,o.h,o.r*2)
       }

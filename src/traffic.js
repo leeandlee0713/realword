@@ -1,11 +1,13 @@
 import {origin as f,shade,FX} from './mesh.js'
 import {Instances} from './instances.js'
+import {carDetails} from './carArt.js'
 import {Track,random,wrap,clamp} from './space.js'
 const colors=[0xebeae8,0x293744,0x7f9caf,0xabaeae,0xeef4f5,0xc94a31,0xe6e6dd,0xeeeeed]
 const glass=0x3c4f5e,trim=0x222836,tyre=0x25272b,mirror=0xaeb6b9
-function vehicle(m,id){
+function vehicle(m,id,detail=false){
   const body=colors[id],bus=id===7,suv=id===1||id===4
   const l=bus?5.25:suv?2.3:2.23,w=bus?1.24:suv?.972:.906,h=bus?3.14:suv?1.75:1.469
+  if(detail&&!bus){carDetails(m,id,body);return}
   const box=(x,y,z,a,b,c,d)=>m.box(f,x,y,z,a,b,c,d)
   const frame=(y,front,back,width)=>{
     const a=width*.76,b=width*.969
@@ -52,6 +54,7 @@ function vehicle(m,id){
       for(const s of [-1,1])box(s*w,.539,0,.02,.163,2.5,0xef9c2a)
     }
   }
+  if(detail){carDetails(m,id,body,true);return}
   const radius=bus?.454:.326
   for(let s of [-1,1]){
     for(let t of [-1,1]){
@@ -69,8 +72,16 @@ function vehicle(m,id){
 }
 export function traffic(world,map){
   const pools=colors.map((_,i)=>new Instances(world,m=>vehicle(m,i),21))
+  const close=colors.map((_,i)=>new Instances(world,m=>vehicle(m,i,true),15,world.materials.drive,true,true))
+  const lights=new Instances(world,m=>{
+    for(const s of [-1,1]){
+      m.floor(f,s*.774,.0,4.133,2.74,8.12,0xffefcf,null,FX.beams)
+      m.wall(f,s*.572,.318,.045,.74,.74,0xb8d7ff,'glow',FX.glow)
+    }
+  },74,world.materials.halo,false)
   const shadow=new Instances(world,m=>m.floor(f,0,0,0,2.92,5.62,0xffffff,'shadow',FX.shade),125,world.materials.shade,false)
   const lanes=[],rng=random(903)
+  const sets=[...pools,...close,lights,shadow]
   for(const [name,w,,p] of map.roads){
     if(w<11.9)continue
     const track=new Track(p)
@@ -94,7 +105,7 @@ export function traffic(world,map){
   }
   return function update(player,dt,time,persons=[]){
     const vehicles=[]
-    for(const q of [...pools,shadow])q.reset()
+    for(const q of sets)q.reset()
     for(const {track,cars,s,stops,speed,off} of lanes){
       for(let i=0;i<cars.length;i++){
         const car=cars[i],L=track.length,next=cars[(i+1)%cars.length]
@@ -114,17 +125,27 @@ export function traffic(world,map){
           if(ahead>0&&Math.abs(ax*dz-az*dx)<1.28)gap=Math.min(gap,ahead-.85)
         }
         const wish=clamp(gap*.97,0,speed)
+        const decelerating=car.speed>wish+.32
         car.speed=clamp(wish,Math.max(0,car.speed-dt*7.86),Math.min(speed,car.speed+dt*2.83))
         if(gap<.08 && next!==car && wrap(next.d-car.d,L)<(car.id===7?8:5))car.speed=0
         if(car.brake>0){car.brake-=dt;car.speed=0}
         if(rx*rx+rz*rz<70**2)vehicles.push({x,z,dx:dx*s,dz:dz*s,speed:car.speed,half:car.id===7?5.25:2.26,width:car.id===7?1.27:.94,car})
         car.d=wrap(car.d+car.speed*dt,L)
         if(rx*rx+rz*rz>215**2)continue
-        pools[car.id].place(x,z,yaw)
+        const coach=car.id===7,suv=car.id===1||car.id===4
+        const near=rx*rx+rz*rz<(world.uniforms?.quality?.value===0?17:40)**2
+        if(near){
+          const radius=coach?.454:.326,axle=coach?3.18:suv?1.555:1.43
+          close[car.id].place(x,z,yaw,1,.076,1,1,[car.d/radius,Number(decelerating||car.speed<.287),axle,radius])
+        }else pools[car.id].place(x,z,yaw)
+        if(rx*rx+rz*rz<86**2&&(world.uniforms?.night?.value||0)>.09){
+          const front=coach?5.35:suv?2.35:2.28
+          lights.place(x+dx*s*front,z+dz*s*front,yaw,1,.093,coach?1.615:1,1)
+        }
         shadow.place(x,z,yaw,1,.105,car.id===7?1.39:1,car.id===7?2.24:1.12)
       }
     }
-    for(const q of [...pools,shadow])q.update()
+    for(const q of sets)q.update()
     return vehicles
   }
 }

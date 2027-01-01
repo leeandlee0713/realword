@@ -1,6 +1,7 @@
 import {origin as f,shade,FX} from './mesh.js'
 import {Instances} from './instances.js'
 import {TAU} from './space.js'
+import {head,skinFor} from './head.js'
 
 const navy=0x253246,sole=0xefeada
 const profiles=[
@@ -22,14 +23,15 @@ const profiles=[
   [0xf7e9cd,0x46434e,0x655047,0x675144,0x403229,0xe8af8a],
 ]
 // Joint identifiers pair the right and left sides. All parts follow one continuous gait.
-export function person(m,index,hatColor=0){
-  const [coat,pants,bag,cap,hair,skin]=profiles[index]
+export function person(m,index,hatColor=0,detail=true){
+  const [coat,pants,bag,cap,hair]=profiles[index],skin=skinFor(index)
+  const start=m.p.length/3
   const hero=index===0,hat=[0,2,5,8,9,13].includes(index),long=[1,3,4,7,11,12,15].includes(index)
   const cuff=shade(coat,.74),stitch=shade(coat,1.14),buckle=0xca985e
-  const N=hero?18:9
-  const tube=(a,b,r,color,r2=r)=>m.beam(a,b,r,color,r2,hero?9:6)
-  const oval=(x,y,z,w,h,d,c,n=N,s=hero?8:5)=>m.oval(f,x,y,z,w,h,d,c,n,s)
-  const shape=(rows,c,n=N)=>m.lathe(f,rows,c,n)
+  const N=detail?18:8
+  const tube=(a,b,r,color,r2=r)=>m.beam(a,b,r,color,r2,detail?8:5)
+  const oval=(x,y,z,w,h,d,c,n=N,s=detail?8:5)=>m.oval(f,x,y,z,w,h,d,c,n,s,c===skin?FX.skin:0)
+  const shape=(rows,c,n=N)=>m.lathe(f,rows,c,n,null,FX.fabric)
   const block=(x,y,z,w,h,d,c)=>m.box(f,x,y,z,w,h,d,c)
   for(let s of [1,-1]){
     const i=s>0?1:2,x=.107*s
@@ -38,7 +40,7 @@ export function person(m,index,hatColor=0){
     m.part=i+2
     shape([[.107,.061,.06,x,0],[.173,.079,.077,x,-.014],[.201,.086,.08,x,0],[.234,.074,.071,x,0],[.365,.086,.086,x,-.012],[.48,.089,.088,x,.012],[.532,.073,.08,x,.019]],pants)
     if(hero)shape([[.137,.076,.073,x,0],[.168,.079,.074,x,-.003],[.19,.077,.073,x,-.004]],0x465d70)
-    shape([[.012,.001,.001,x,.058],[.014,.078,.148,x,.058],[.048,.081,.154,x,.058],[.055,.079,.148,x,.058]],sole,12)
+    shape([[.004,.001,.001,x,.058],[.005,.078,.148,x,.058],[.039,.081,.154,x,.058],[.051,.079,.148,x,.058]],sole,12)
     shape([[.05,.078,.147,x,.059],[.09,.076,.143,x,.055],[.112,.072,.125,x,.038],[.155,.066,.076,x,0],[.165,.01,.005,x,0]],hero?0x975231:index%2?0xeae6df:navy,12)
     if(hero){
       block(x,.054,-.088,.086,.053,.013,0x482d29)
@@ -51,8 +53,8 @@ export function person(m,index,hatColor=0){
     m.part=i+6
     shape([[.792,.06,.053,b,.002],[.845,.079,.078,b,.002],[.961,.086,.089,b,0],[1.06,.087,.092,b,0],[1.108,.073,.071,b,0]],coat)
     tube([b,.764,.001],[b,.837,0],.06,cuff,.073)
-    oval(b,.724,.005,.104,.164,.113,skin,8,5)
-    oval(b-.042*s,.745,.052,.049,.081,.043,skin,6,4)
+    oval(b,.713,.005,.095,detail?.123:.176,.105,skin,detail?11:7,5)
+    oval(b-.038*s,.713,.051,.044,.088,.042,skin,detail?8:5,4)
     if(hero){
       tube([b,.789,0],[b,.8,0],.071,sole)
       tube([b,1.04,0],[b,1.051,0],.09,cuff)
@@ -63,48 +65,35 @@ export function person(m,index,hatColor=0){
   oval(0,.91,0,.415,.233,.25,pants)
   shape([[.852,.18,.128],[.896,.232,.148],[.944,.217,.154],[1.084,.199,.145],[1.24,.222,.16],[1.365,.244,.14],[1.41,.211,.127],[1.463,.112,.11],[1.465,.012,.013]],coat)
   shape([[.847,.201,.133],[.881,.228,.149],[.91,.223,.151]],cuff)
-  if(hero){
-    tube([0,.891,.15],[0,1.34,.15],.009,0x624037)
-    for(const s of [-1,1]){
-      tube([s*.18,1.06,.096],[s*.095,.937,.154],.009,cuff)
-      tube([s*.08,1.439,.122],[s*.054,1.306,.169],.007,sole)
-    }
+  if(detail)coatDetails(m,index,coat,cuff,stitch,skin,tube,block,oval)
+  m.part=0
+  m.lathe(f,[[1.414,.082,.081,0,.002],[1.448,.068,.065,0,.012],[1.497,.06,.061,0,0],[1.536,.061,.061,0,-.007],[1.561,.048,.062,0,-.009]],shade(skin,.901),detail?17:9,null,FX.skin)
+  if(index>=12||index%3===1&&!hero){
+    shape([[1.419,.126,.115],[1.446,.114,.106],[1.466,.106,.087],[1.474,.088,.074],[1.468,.054,.048]],stitch)
+    shape([[1.45,.115,.107],[1.461,.112,.101]],cuff)
   }
-  tube([0,1.413,0],[0,1.585,.008],.091,skin,.072)
   if(index<12&&index%3!==1||hero){
-    oval(0,1.388,-.117,.455,.206,.28,cuff)
-    oval(0,1.418,-.109,.47,.185,.28,coat)
-    shape([[1.398,.134,.149],[1.461,.174,.156],[1.488,.165,.142],[1.501,.101,.089]],hero?0xffb340:cuff)
+    oval(0,1.374,-.117,.398,.159,.25,cuff)
+    oval(0,1.418,-.109,.433,.165,.279,coat)
+    shape([[1.402,.129,.132],[1.461,.149,.121],[1.488,.151,.121],[1.49,.112,.102]],hero?0xffb340:cuff)
   }
   m.part=9
-  shape([[1.486,.016,.041,0,.028],[1.516,.071,.088,0,.033],[1.595,.113,.11,0,.026],[1.679,.119,.113,0,.018],[1.742,.092,.095,0,.014],[1.76,.017,.031,0,.011]],skin)
-  for(let s of [-1,1]){
-    oval(.107*s,1.592,.003,.044,.071,.048,skin,6,4)
-    oval(.043*s,1.611,.129,.018,.024,.014,0x301e1e,6,4)
-    tube([.03*s,1.636,.132],[.065*s,1.639,.119],.006,hair)
-  }
-  oval(0,1.58,.135,.027,.029,.032,skin,6,4)
-  tube([-.024,1.549,.134],[.024,1.548,.134],.004,0x9d5747)
-  oval(0,1.688,-.009,.265,.244,.272,hair)
-  oval(0,1.615,-.064,.246,.191,.185,hair)
-  for(let s of [-1,1])oval(s*.106,1.643,.014,.052,.117,.118,hair,7,4)
-  if(long){
-    oval(0,1.508,-.096,.268,.325,.163,hair)
-    if(index===1||index===7)oval(.061,1.665,-.158,.141,.154,.148,hair)
-  }
+  head(m,index,hair,hat,long,detail)
   if(hat){
     const hc=hero?(hatColor||0xe96435):cap
-    shape([[1.666,.129,.14,0,.003],[1.68,.143,.152,0,0],[1.765,.137,.142,0,.003],[1.813,.092,.101,0,.004],[1.832,.01,.01,0,.003]],hc)
-    shape([[1.661,.136,.145],[1.684,.147,.157],[1.702,.147,.155]],shade(hc,.86))
-    oval(0,1.69,.15,.259,.035,.207,hc,14,4)
-    if(hero){
-      oval(0,1.832,.002,.04,.02,.039,0xe4b999)
-      block(0,1.67,-.155,.113,.022,.013,0xffcf86)
-      block(0,1.725,.147,.064,.056,.018,sole)
-      for(let j=0;j<12;j++){
-        const a=j/12*TAU
-        oval(Math.cos(a)*.094,1.594+.017*Math.sin(j),-.048+Math.sin(a)*.069,.066,.114,.069,hair,8,4)
+    shape([[1.668,.102,.123,0,.003],[1.684,.112,.134,0,0],[1.752,.106,.121,0,.003],[1.788,.073,.082,0,.004],[1.805,.004,.004,0,.003]],hc)
+    shape([[1.667,.107,.13],[1.679,.114,.138],[1.695,.114,.135]],shade(hc,.79))
+    oval(0,1.694,.133,.201,.023,.159,hc,detail?21:12,5)
+    if(detail){
+      for(let s of [-1,1]){
+        tube([0,1.807,0],[.059*s,1.781,.072],.003,shade(hc,.869))
+        tube([.059*s,1.781,.072],[.076*s,1.707,.093],.003,shade(hc,.863))
       }
+    }
+    if(hero){
+      oval(0,1.806,.002,.032,.014,.035,0xe4b999)
+      block(0,1.67,-.133,.096,.02,.008,0xd4ac74)
+      block(0,1.709,.126,.035,.029,.008,sole)
     }
   }
   m.part=10
@@ -112,16 +101,23 @@ export function person(m,index,hatColor=0){
     // Shop uniform with a waist tie, shoulder straps, apron and badge.
     shape([[.773,.225,.168],[.951,.227,.16],[1.004,.217,.163]],bag)
     shape([[.992,.221,.167],[1.026,.222,.168]],shade(bag,.8))
-    m.quad([-.198,.996,.135],[.198,.996,.135],[.137,1.348,.151],[-.137,1.348,.151],null,bag)
+    const bib=(u,t)=>{
+      const x=u*(.194-.049*t),z=.175-.064*u*u+.012*Math.sin(t*2.45)
+      return [x,.996+.353*t,z]
+    }
+    for(let j=0;j<8;j++)for(let i=0;i<4;i++){
+      const u=j/4-1,t=i/4
+      m.quad(bib(u,t),bib(u+.25,t),bib(u+.25,t+.25),bib(u,t+.25),null,bag,null,FX.fabric)
+    }
     for(const side of [-1,1]){
-      tube([side*.111,1.33,.151],[side*.127,1.452,.058],.019,bag)
+      tube([side*.111,1.332,.144],[side*.127,1.452,.058],.019,bag)
       tube([side*.127,1.452,.058],[side*.157,1.366,-.13],.019,bag)
       tube([side*.157,1.366,-.13],[side*.104,.997,-.159],.016,bag)
     }
-    block(0,1.121,.169,.317,.196,.022,bag)
-    block(0,1.208,.181,.303,.012,.012,shade(bag,1.6))
-    block(-.082,1.269,.171,.101,.054,.014,sole)
-    block(-.082,1.284,.181,.075,.009,.006,bag)
+    block(0,1.092,.181,.236,.126,.021,bag)
+    block(0,1.205,.194,.226,.009,.008,shade(bag,1.46))
+    block(-.067,1.247,.177,.106,.05,.014,sole)
+    block(-.067,1.276,.19,.076,.009,.008,bag)
   }
   if(hero||index===2||index===5||index===8){
     for(let s of [-1,1]){
@@ -154,24 +150,92 @@ export function person(m,index,hatColor=0){
     for(let s of [-1,1])tube([.26,.71,.006],[.29,.604,s*.109],.009,0xab8159)
     block(.292,.315,0,.147,.29,.266,0xe3b983)
   }
+  // The head has its own measurements. Taper jackets and vary shoulder
+  // and hip width across the rest of the cast.
+  const width=long?.801:index===6?.963:index===10?.907:hero?.843:.864
+  for(let i=start;i<m.p.length/3;i++){
+    const part=m.parts[i]
+    if(part===9)continue
+    const k=i*3
+    m.p[k]*=width
+    m.p[k+2]*=(part>0&&part<5)?.943:.912
+    if(part>=5&&part<=8)m.p[k]+=Math.sign(m.p[k])*.011
+  }
+}
+
+// Seams and hardware catch the shop light from either side. Shoulder seams
+// are bound to the upper arms and cuff ribbing to the forearms.
+function coatDetails(m,index,coat,cuff,stitch,skin,tube,block,oval){
+  const dark=shade(cuff,.61),lined=[0,2,6,8,9,10,14].includes(index)
+  m.part=0
+  if(lined){
+    const zipper=[[0,.879,.15],[0,.949,.159],[0,1.083,.148],[0,1.24,.163],[0,1.362,.143],[0,1.439,.12]]
+    for(let i=1;i<zipper.length;i++){
+      const a=zipper[i-1],b=zipper[i]
+      tube(a,b,.008,dark)
+      tube([a[0],a[1],a[2]+.004],[b[0],b[1],b[2]+.004],.0033,0xaca79a)
+    }
+    block(.001,1.325,.154,.013,.049,.011,0x97816a)
+    for(let s of [-1,1]){
+      tube([s*.16,1.057,.097],[s*.103,.948,.14],.005,dark)
+      tube([s*.172,1.067,.088],[s*.116,.951,.137],.004,stitch)
+      tube([s*.147,1.364,.12],[s*.171,1.363,.11],.009,cuff)
+      tube([s*.107,1.425,.108],[s*.14,1.337,.153],.004,0xeae7dc)
+    }
+  }else{
+    for(const h of [1.215,1.255,1.296]){
+      const satin=shade(coat,.92)
+      m.lathe(f,[[h,.223,.161],[h+.004,.224,.161]],satin,17,null,FX.fabric)
+    }
+  }
+  for(const s of [-1,1]){
+    const i=s>0?1:2,x=.258*s
+    m.part=i+4
+    tube([.211*s,1.419,.047],[.276*s,1.363,.074],.0039,cuff)
+    tube([.304*s,1.303,-.062],[.329*s,1.135,-.038],.0037,cuff)
+    m.part=i+6
+    for(let j=0;j<4;j++)tube([x,.778+j*.012,0],[x,.783+j*.012,0],.063+j*.0025,shade(cuff,.849+j*.032))
+    if(s===-1&&index%4===0){
+      tube([x,.746,.002],[x,.765,.002],.053,0x443f3a)
+      oval(x-.052,.759,.004,.015,.05,.05,0x8f9c9c,11,5)
+      oval(x-.062,.759,.004,.008,.037,.037,0x253446,11,4)
+    }
+    for(let j=0;j<4;j++){
+      const z=.032-j*.021
+      const reach=.621+.012*Math.abs(j-1)+.012*(j===3)
+      const a=[x,.695,z],b=[x-s*.009,reach,z+.008],c=[x-s*.019,reach-.011,z+.025]
+      tube(a,b,.013,skin,.0112)
+      tube(b,c,.0115,skin,.0079)
+    }
+    m.part=i
+    const seam=shade(0x45505a,.92)
+    tube([s*.203,.808,.041],[s*.176,.551,.069],.0036,seam)
+    m.part=i+2
+    for(let j=0;j<4;j++){
+      tube([s*.106-.041,.106+j*.009,.135-j*.018],[s*.106+.041,.111+j*.009,.135-j*.018],.0039,sole)
+    }
+    tube([s*.18,.079,-.019],[s*.179,.071,.115],.007,index%2?0x767c85:0xa39e91)
+  }
 }
 
 export function people(world){
   const pools=profiles.map((_,i)=>new Instances(world,m=>person(m,i),i?18:1,world.materials.person,true,true))
+  const distant=profiles.map((_,i)=>i?new Instances(world,m=>person(m,i,0,false),18,world.materials.person,true,true):null)
   const hats=[pools[0],...([0x17355b,0x166946].map(color=>new Instances(world,m=>person(m,0,color),1,world.materials.person,true,true)))]
   const soft=new Instances(world,m=>m.floor(f,0,0,0,.92,1.12,0xffffff,'shadow',FX.shade),136,world.materials.shade,false)
-  const all=[...pools,...hats.slice(1),soft]
+  const all=[...pools,...distant.slice(1),...hats.slice(1),soft]
   return function draw(player,agents,first,low,interior){
     for(const p of all)p.reset()
     if(!first){
-      hats[player.hat||0].place(player.x,player.z,player.face,1,.068+(player.lift||0),1,1,[player.phase,player.step,player.run,player.pose])
-      soft.place(player.x,player.z,player.face,1,.103)
+      hats[player.hat||0].place(player.x,player.z,player.face,1,(interior?.065:.048)+(player.lift||0),1,1,[player.phase,player.step,player.run,player.pose])
+      soft.place(player.x,player.z,player.face,1,interior?.092:.079)
     }
     for(const a of agents){
       const d=Math.hypot(a.x-player.x,a.z-player.z)
       if(a.cellar||d>(low?54:88)||(first&&d<.46))continue
-      pools[a.k].place(a.x,a.z,a.yaw,a.scale,a.base??.067,1,1,[a.phase,a.move,a.effort,a.pose])
-      soft.place(a.x,a.z,a.yaw,a.scale,a.base?a.base+.009:.103)
+      const pool=interior||d<(low?5:12)?pools[a.k]:(distant[a.k]||pools[0])
+      pool.place(a.x,a.z,a.yaw,a.scale,a.base??(interior?.065:.048),1,1,[a.phase,a.move,a.effort,a.pose])
+      soft.place(a.x,a.z,a.yaw,a.scale,a.base?a.base+.009:interior?.092:.079)
     }
     for(const p of all)p.update()
   }

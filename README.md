@@ -65,11 +65,12 @@ python -m http.server 8080 --bind 127.0.0.1 --directory docs
 - `src/physics.js`와 `src/traffic.js`에서 강체와 차량을 시뮬레이션합니다.
 - `src/renderer.js`, `src/shaders.js`, `src/storefront.js`, `src/rooms.js` 등에서 3D 화면을 만듭니다.
 - `src/tabby.js`, `src/coat.js`, `src/catWalk.js`에서 고양이의 몸과 털, 보행 동작과 낮은 시점의 카메라를 만듭니다.
+- `src/head.js`와 `src/people.js`에서 주민마다 다른 얼굴과 복장을 만듭니다. `src/carArt.js`에서는 가까운 차의 차체와 유리, 브레이크등과 움직이는 바퀴를 그립니다. `src/furniture.js`에서 난간과 정류장 모형에 맞춰 충돌 범위를 설정합니다.
 - 지도 변환은 선택 사항입니다. Python과 Shapely 2.1 환경에서 `python tools/geo.py path/to/map.osm`을 실행합니다. 추출 좌표와 자료 출처는 [공간 자료 설명](data/README.md)에 있습니다.
 
 ## 참고 및 출처
 
 건물과 길은 [© OpenStreetMap 기여자](https://www.openstreetmap.org/copyright)의 공개 지리 데이터를 활용했습니다. 가공한 [공간 데이터](data/geumgok.json)에는 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)을 적용합니다. 건물 높이와 상호, 버스 운행, 실내 및 일부 산책로는 게임용으로 조정했습니다. 공공시설 위치를 확인할 때 [권선구청 금곡동 안내](https://ksun.suwon.go.kr/submain_view.asp?MenuID=sub07120105&TopID=sub07)와 [수원도시공사](https://www.suwonudc.co.kr/PageLink.do?link=%2Fpotal%2Fmain%2Fintro%2Fintro10&menuNo=050000&subMenuNo=050106)를 참고했습니다.
 
-[참고 영상 1](https://www.youtube.com/shorts/BlnAswvZAuI), [참고 영상 2](https://www.youtube.com/shorts/gKi9BWkBU2k), [관련 도시 산책 영상](https://www.youtube.com/watch?v=AGZOq9WahUk)과 [금곡동 벚꽃길 보행 영상](https://www.youtube.com/watch?v=RvqQWeDS3V4)에서 시점과 거리 분위기를 참고했습니다. 해질녘 보도와 고양이의 조명과 구도를 잡을 때 [게시글의 두 번째 사진](https://www.fmkorea.com/10709673031)을 참고했습니다. 고양이, 사람, 건물, 차량과 인터페이스는 이 프로젝트를 위해 제작했습니다. [매장용 이미지와 생성 과정](data/README.md) 및 [Three.js와 cannon-es 라이선스](docs/NOTICE.txt)도 확인할 수 있습니다.
+[참고 영상 1](https://www.youtube.com/shorts/BlnAswvZAuI), [참고 영상 2](https://www.youtube.com/shorts/gKi9BWkBU2k), [관련 도시 산책 영상](https://www.youtube.com/watch?v=AGZOq9WahUk)과 [금곡동 벚꽃길 보행 영상](https://www.youtube.com/watch?v=RvqQWeDS3V4)에서 시점과 거리 분위기를 참고했습니다. 해질녘 보도와 고양이의 조명과 구도를 잡을 때 [게시글의 두 번째 사진](https://www.fmkorea.com/10709673031)을 참고했습니다. 고양이, 사람, 건물, 차량과 인터페이스는 이 프로젝트를 위해 제작했습니다. [매장·거리·인물 이미지와 제작 과정](data/README.md) 및 [Three.js와 cannon-es 라이선스](docs/NOTICE.txt)도 확인할 수 있습니다.
 

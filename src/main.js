@@ -2,7 +2,9 @@ import map from '../data/geumgok.json'
 import {Interaction} from './interact.js'
 import {slidingDoors} from './storefront.js'
 import {CatWalk} from './catWalk.js'
+import {drive} from './cadence.js'
 import {bikeObstacles} from './bikes.js'
+import {outdoorFurniture} from './furniture.js'
 import {createRenderer,times} from './renderer.js'
 import {ground} from './ground.js'
 import {buildings} from './buildings.js'
@@ -15,7 +17,10 @@ import {icon,setIcons} from './icons.js'
 import {makeMap,drawCompass,nearest} from './map.js'
 const $=id=>document.getElementById(id)
 const canvas=$('view'),hud=$('hud')
-const next=()=>new Promise(r=>requestAnimationFrame(r))
+const next=()=>new Promise(resolve=>{
+  const id=setTimeout(resolve,155)
+  requestAnimationFrame(()=>{clearTimeout(id);resolve()})
+})
 const progress=async (text,n)=>{$('loadText').textContent=text;document.querySelector('.line i').style.width=n+'%';await next()}
 function fail(e){
   console.error(e)
@@ -31,6 +36,7 @@ async function start(){
   const world=await createRenderer(canvas,map)
   const barriers=new Barriers(map),player=new Walker(barriers)
   bikeObstacles(barriers)
+  outdoorFurniture(barriers,map)
   await progress('건물과 산책로를 그리는 중이에요',38)
   ground(world,map)
   const blocks=buildings(world,map)
@@ -81,6 +87,13 @@ async function start(){
   diagnostics.hidden=!new URLSearchParams(location.search).has('stats')
   $('stage').appendChild(diagnostics)
   let count=0,lastSample=performance.now()
+  let cpu=0,paint=0,sample=0,slow=0
+  const probe=()=>{
+    const now=performance.now()
+    const dt=now-sample
+    sample=now
+    return dt
+  }
   function resetKeys(){
     keys.clear();camGrab=null;joyGrab=null;stick[0]=stick[1]=0
     $('stick').firstElementChild.style.transform=''
@@ -157,7 +170,7 @@ async function start(){
   })
   for(const d of dialogs){
     d.querySelector('.close').onclick=close
-    d.addEventListener('close',resetKeys)
+    d.addEventListener('close',()=>{lastFrame=0;lastSample=performance.now();cpu=paint=slow=count=0;resetKeys()})
     d.onpointerdown=e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}}
   }
   const handled=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD','KeyQ','KeyR','ShiftLeft','ShiftRight'])
@@ -254,10 +267,10 @@ async function start(){
   $('stick').onpointerup=$('stick').onpointercancel=e=>{if(e.pointerId===joyGrab){joyGrab=null;stick.fill(0);$('stick').firstElementChild.style.transform=''}}
   const key=(...a)=>Number(a.some(s=>keys.has(s)))
   if(new URLSearchParams(location.search).has('cat'))catMode(true)
-  function frame(now){
+  function frame(now,fallback=false){
+    if(!diagnostics.hidden)probe()
     const wall=lastFrame?(now-lastFrame)/1000:0,dt=clamp(wall,0,.09)
     lastFrame=now
-    if(modal()||document.hidden){requestAnimationFrame(frame);return}
     elapsed+=dt
     const fast=key('ShiftLeft','ShiftRight')||$('sprint').getAttribute('aria-pressed')==='true'
     const fwd=key('KeyW','ArrowUp')-key('KeyS','ArrowDown')+stick[1]
@@ -298,12 +311,17 @@ async function start(){
     }
     const visible=!c.room&&windowPeople.length?agents.concat(windowPeople):agents
     crowd(focus,visible,first||!!c.ph.ragdoll,quality===0,c.room)
+    if(!diagnostics.hidden)cpu+=probe()
     world.render(focus,dt,elapsed,wall)
     if(!diagnostics.hidden){
       count++
+      paint+=probe()
+      if(wall>.85)slow++
       if(now-lastSample>980){
         const {calls,triangles}=world.renderer.info.render
-        diagnostics.textContent=Math.round(count*1000/(now-lastSample))+' fps  ·  '+calls+' draws  ·  '+Math.round(triangles/1000)+'k tris  ·  '+canvas.width+'×'+canvas.height+'  ·  '+player.x.toFixed(1)+', '+player.z.toFixed(1)+'  ·  '+agents.length+'명'
+        diagnostics.textContent=Math.round(count*1000/(now-lastSample))+(fallback?' Hz (보조)':' fps')+'  ·  '+calls+' draws  ·  '+Math.round(triangles/1000)+'k tris  ·  '+canvas.width+'×'+canvas.height+'  ·  '+player.x.toFixed(1)+', '+player.z.toFixed(1)+'  ·  '+agents.length+'명'+
+          ' · '+(cpu/count).toFixed(1)+' + '+(paint/count).toFixed(1)+'ms · '+(document.hasFocus()?'화면':'배경')+(slow?' · '+slow+' 지연':'')
+        cpu=paint=slow=0
         count=0;lastSample=now
       }
     }
@@ -318,9 +336,8 @@ async function start(){
       $('nearby').textContent=cat.active?'금곡로 · 길고양이':c.room?c.room.door.name:nearest(map,player)
       lastLabel=elapsed
     }
-    requestAnimationFrame(frame)
   }
-  frame(performance.now())
+  drive(frame,modal)
   $('loading').classList.add('done')
   setTimeout(()=>$('loading').hidden=true,520)
 }

@@ -11,7 +11,9 @@ import {Physics,vehicleHit,kickOff} from '../src/physics.js'
 import {traffic} from '../src/traffic.js'
 import {Instances} from '../src/instances.js'
 import {CatWalk} from '../src/catWalk.js'
+import {Cadence} from '../src/cadence.js'
 import {bikeObstacles,parked} from '../src/bikes.js'
+import {outdoorFurniture,railing} from '../src/furniture.js'
 import {lightField} from '../src/lighting.js'
 
 // Browser-only texture imports have no bearing on geometry or simulation tests.
@@ -24,7 +26,10 @@ const {Notebook}=await import('../src/notebook.js')
 const {Interaction}=await import('../src/interact.js')
 const {recess,slidingDoors}=await import('../src/storefront.js')
 const {Frame,MeshData}=await import('../src/mesh.js')
-const barriers=new Barriers(map),doors=doorsFor(map,barriers),near=vicinity(doors,map)
+const barriers=new Barriers(map)
+bikeObstacles(barriers)
+outdoorFurniture(barriers,map)
+const doors=doorsFor(map,barriers),near=vicinity(doors,map)
 const empty={extent:[-100,-100,100,100],buildings:[],objects:[],banks:[],forest:[],bus:[]}
 function fixture(){
   const root=new T.Scene(),mat=new T.MeshBasicMaterial()
@@ -389,5 +394,88 @@ test('street lights, occlusion and the curbside bicycle footprints are spatially
   bikeObstacles(scene)
   for(const [x,z] of parked)assert.ok(scene.check(x,z,.2))
   assert.ok(!scene.check(208.95,16.7,.224))
+})
+
+test('display scheduling is single-stepped, recovers after a stall and stops when paused',()=>{
+  const clock=new Cadence()
+  assert.ok(clock.accept(0,true,true))
+  assert.ok(!clock.accept(12,false,true))
+  for(let t=16;t<1500;t+=16){
+    assert.ok(clock.accept(t,true,true))
+    assert.ok(!clock.accept(t+1,false,true))
+  }
+  assert.ok(!clock.fallback)
+  assert.ok(clock.accept(1900,false,true))
+  assert.ok(clock.fallback)
+  assert.ok(!clock.accept(1910,true,true))
+  assert.ok(clock.accept(1926,true,true))
+  assert.ok(!clock.fallback)
+  assert.ok(!clock.accept(3500,false,false))
+  assert.ok(!clock.accept(6000,true,false))
+  assert.ok(clock.accept(6010,true,true))
+})
+
+test('street and shop texture rectangles stay inside their atlases and never overlap',async()=>{
+  const {atlas}=await import('../src/mesh.js')
+  const {makeAtlas}=await import('../src/art.js')
+  const {makeRetailAtlas}=await import('../src/retailArt.js')
+  const ctx=new Proxy({getImageData:()=>({data:new Uint8Array(4)})},{get:(t,k)=>k in t?t[k]:()=>ctx})
+  const initial={...atlas},globals={document:globalThis.document,Image:globalThis.Image,Path2D:globalThis.Path2D}
+  try{
+    globalThis.document={createElement:()=>({getContext:()=>ctx})}
+    globalThis.Image=class{width=1024;height=1024;async decode(){}}
+    globalThis.Path2D=class{}
+    for(const [fn,count] of [[()=>makeAtlas(map),120],[makeRetailAtlas,80]]){
+      const prior=new Set(Object.keys(atlas))
+      const bitmap=await fn()
+      const rects=Object.entries(atlas).filter(([k])=>!prior.has(k))
+      assert.ok(rects.length>count)
+      const occupied=[]
+      for(const [name,[x,y,w,h]] of rects){
+        assert.ok(x>=0&&y>=0&&w>0&&h>0&&x+w<=65535&&y+h<=65535,name)
+        for(const [k,a,b,u,v] of occupied){
+          assert.ok(a>=x+w||b>=y+h||a+u<=x||b+v<=y,name+' crosses '+k)
+        }
+        occupied.push([name,x,y,w,h])
+      }
+      bitmap.dispose()
+    }
+  }finally{
+    for(const [k,v] of Object.entries(globals))if(v===undefined)delete globalThis[k];else globalThis[k]=v
+    for(const key of Object.keys(atlas))delete atlas[key]
+    Object.assign(atlas,initial)
+  }
+})
+
+test('the guard rail blocks a walker and low throws at its actual height',()=>{
+  const rail=map.objects.map((item,i)=>railing(...item,i)).find(q=>q&&q[0]>216&&q[0]<223&&q[1]<16)
+  assert.ok(rail)
+  const [x,z,u,v]=rail
+  assert.ok(barriers.check(x,z,.17,.5))
+  assert.ok(!barriers.check(x,z,.17,1.32))
+  const [xx,zz]=barriers.slide(x-v*.934,z+u*.934,v*2,-u*2,.31)
+  assert.ok((xx-x)*-v+(zz-z)*u>.306)
+})
+
+test('all coats, hair, faces and wheel assemblies have finite, closed index ranges',async()=>{
+  const {person}=await import('../src/people.js')
+  const {carDetails}=await import('../src/carArt.js')
+  const check=m=>{
+    const n=m.p.length/3
+    assert.ok(n>100)
+    assert.equal(m.parts.length,n)
+    assert.ok(m.indices.every(i=>i>=0&&i<n))
+    for(const a of [m.p,m.n,m.c,m.uv])assert.ok(a.every(Number.isFinite))
+  }
+  for(let id=0;id<16;id++)for(let near of [true,false]){
+    const m=new MeshData(true)
+    person(m,id,0,near);check(m)
+    assert.ok(m.c.some((v,i)=>i%4===3&&v===30))
+  }
+  for(let id=0;id<8;id++){
+    const m=new MeshData(true)
+    carDetails(m,id,0xe9e9ee,id===7);check(m)
+    assert.ok(m.parts.includes(1)&&m.parts.includes(2))
+  }
 })
 
