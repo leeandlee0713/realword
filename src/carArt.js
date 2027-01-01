@@ -157,7 +157,7 @@ export function carDetails(m,id,body,bus=false){
     m.oval(f,0,.673,z+.036,.098,.077,.05,chrome,10,5,FX.metal)
   }else{
     m.wall(f,0,1.078,z+.027,2.337,1.296,glass,'street',FX.carWindow)
-    m.wall(back,0,1.383,z+.029,2.36,1.179,glass,'street',FX.carWindow)
+    m.wall(back,0,1.449,z+.055,.124,1.122,rubber)
     for(const s of [-1,1]){
       m.box(f,1.037*s,.627,z+.047,.287,.296,.054,rubber)
       m.wall(f,1.036*s,.707,z+.078,.218,.143,0xfff1da,null,FX.headlamp)

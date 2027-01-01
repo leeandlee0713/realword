@@ -27,6 +27,11 @@ export function outdoorFurniture(barriers,map){
     if(rail)rectangle(...rail,2.78,.075,1.006)
   }
   for(const [x,z] of directions)barriers.disc(x,z,.136,5.613)
+  for(const [x,z,u,v,w] of map.cross||[]){
+    if(w<11)continue
+    barriers.disc(x+u*2.21+v*(w*.5+1.14),z+v*2.21-u*(w*.5+1.14),.138,6.18)
+    if(Math.abs(x+756.5)<17&&Math.abs(z-106)<11)barriers.disc(x+u*2.21-v*(w*.5+1.14),z+v*2.21+u*(w*.5+1.14),.094,3.18)
+  }
   for(const [x,z,u,v,name] of map.bus){
     if(name?.startsWith('금곡동행정복지센터'))rectangle(x-3.53*u+.311*v,z-3.53*v-.311*u,u,v,.724,.172,2.694)
     rectangle(x-.42*v,z+.42*u,u,v,3.2,.516,.592)

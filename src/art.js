@@ -275,6 +275,9 @@ export async function makeAtlas(map){
   tile('road30',2560,3200,256,256,()=>{
     disk(128,128,126,'#c32828');disk(128,128,102,'white');text('30',128,131,122,'#252939',187)
   })
+  tile('road50',3009,3330,62,62,()=>{
+    disk(31,31,30,'#bd2826');disk(31,31,24.2,'#fffefa');text('50',31,31,31,'#151b1f',45)
+  })
   tile('open',2816,3200,256,128,()=>{
     fill('#203639');text('OPEN',128,49,53,'#ffe0a3',208);text('09:00 — 21:00',128,95,20,'#fff',209)
   })
@@ -312,7 +315,7 @@ export async function makeAtlas(map){
   })
   const numbers=[...new Set(map.buildings.map(b=>b[3]).filter(s=>/^\d{2,4}$/.test(s)))].slice(0,128)
   numbers.forEach((num,i)=>tile('no'+num,i%16*256,3584+Math.floor(i/16)*64,256,64,()=>{
-    fill('#ebe7df');text(num,128,33,62,'#39516a',223,700)
+    ctx.clearRect(0,0,256,64);text(num,128,33,61,'#ffffff',218,800)
   }))
   tile('parquet',1536,3456,512,128,()=>{
     fill('#9e7f5b')

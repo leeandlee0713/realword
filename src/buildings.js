@@ -1,7 +1,9 @@
+import {towerBlock} from './towers.js'
+import {sangchon} from './village.js'
 import {recess} from './storefront.js'
 import {upperFloors} from './architecture.js'
 import {beginBay,cullBays} from './facadeVisibility.js'
-import {MeshData,FX,Frame,edges,origin,shade,atlas} from './mesh.js'
+import {MeshData,FX,Frame,edges,origin,shade} from './mesh.js'
 import {shops,publicNames} from './art.js'
 import {shopId} from './places.js'
 import {directory,heightOf} from './directory.js'
@@ -33,6 +35,8 @@ function front(m,f,w,id){
   m.box(f,0,3.31,.15,w,1.25,.285,bg)
 }
 function facade(m,p,type,l,name,index,detail,glass,row,plan,street){
+  if(type==='apt'){towerBlock(m,row,index,plan,detail);return}
+  if(row[5]==='금곡로 63'){sangchon(m,row,plan,street,detail);return}
   if(type==='mart'&&plan.civic){hypermarket(m,row,plan,street);return}
   if(plan.civic){districtBuilding(m,row,plan,street);return}
   if(type==='shop'&&plan.info){
@@ -40,53 +44,32 @@ function facade(m,p,type,l,name,index,detail,glass,row,plan,street){
     return
   }
   const rng=random(7771+index*178)
-  const apt=type==='apt',shopping=type==='shop',school=type==='school',center=type==='center',mart=type==='mart'
+  const shopping=type==='shop',school=type==='school',center=type==='center',mart=type==='mart'
   const height=heightOf(row)
   const neutral=[0xeadfcb,0xe2e3df,0xfcecd9,0xccc9bd,0xe8e3dc][Math.floor(rng()*5)]
-  const accent=apt?[0xbd7650,0x486c83,0x607971,0x9e7f67][index%4]:center?0x58788b:0x6d7174
-  const fac=apt?index%3:shopping?3+index%3:school?6:mart||center?5:7
+  const accent=center?0x58788b:0x6d7174
+  const fac=shopping?3+index%3:school?6:mart||center?5:7
   const trim=shopping?shade(neutral,.66):accent
   const nt=publicNames.indexOf(name)
   m.poly(p,height,0x849498)
   let longest=0
   edges(p,(f,w)=>longest=Math.max(longest,w))
   edges(p,(f,w,k)=>{
-    const bottom=shopping?4.6:apt?2.85:3.3
-    const mod=apt?11.8:shopping?12.5:15
+    const bottom=shopping?4.6:3.3
+    const mod=shopping?12.5:15
     const s=Math.max(.3,Math.round(w/mod*2)*.5)
     const t=Math.max(.5,(l-1)/(fac===7?3:4))
-    const end=apt && w>6.4 && w<12.8
     if(shopping&&detail&&w>4.7&&l>1){
       const finish=beginBay(m,f,w,4.4,Math.min(height,22.2),1.73)
       const top=upperFloors(m,f,w,index,k,l)
       finish()
       if(top<height-.06)m.wall(f,0,top,0,w,height-top,white,'fac'+fac,FX.window,s,(height-top)/13.92)
-    }else if(!end && w>3.4)m.wall(f,0,bottom,0,w,height-bottom,white,'fac'+fac,FX.window,s,t)
+    }else if(w>3.4)m.wall(f,0,bottom,0,w,height-bottom,white,'fac'+fac,FX.window,s,t)
     else m.wall(f,0,bottom,0,w,height-bottom,neutral)
     if(!shopping||w<=4.7||!detail)m.wall(f,0,0,0,w,bottom+.02,shade(neutral,.67))
     m.wall(f,0,height-.035,0,w,.53,trim)
     m.wall(f,0,height+.38,.015,w,.185,0xd3d3cc)
-    if(apt){
-      m.wall(f,-w/2+Math.min(.56,w/2),1,.018,Math.min(w,1.12),height-.35,accent)
-      if(w>7){
-        m.wall(f,0,2.59,.023,w,.42,accent)
-        m.wall(f,0,height-1.21,.019,w,.69,accent)
-        if(end && atlas['no'+name])m.wall(f,0,height*.64,.037,6.3,2.45,white,'no'+name)
-        if(!end&&w>15){
-          const n=Math.max(2,Math.round(w/7.3))
-          for(let i=0;i<n;i++){
-            const u=((i+.5)/n-.5)*w
-            m.wall(f,u,3.04,.04,.29,height-3.6,0xece7dc)
-            if(i%2===1 && w/n>5){
-              m.wall(f,u,3.21,.32,w/n-.9,height-4.22,0xf3f5f5,'fac0',FX.window,.5,t)
-              for(const sign of [-1,1])m.wall(f.move(sign*(w/n-.9)/2,.16,Math.PI*.5),0,3.04,0,.34,height-3.6,0xc6c6c0)
-            }
-          }
-        }
-        if(w>longest-.3)entry(m,f,w,type)
-        else m.wall(f,0,.58,.03,w*.71,1.54,0xa1b4bd,'fac5',FX.glass,s,.6)
-      }
-    }else if(shopping&&w>4.7){
+    if(shopping&&w>4.7){
       const n=Math.max(1,Math.round(w/7))
       for(let j=0;j<n;j++){
         const id=shopId(index,k,j)
@@ -117,7 +100,7 @@ function facade(m,p,type,l,name,index,detail,glass,row,plan,street){
       }
       if(type==='house' && w<5)m.wall(f,0,0,.05,w,height,white,'brick',0,w/4,height/5)
     }
-    if(w>16)m.box(f,0,height,-3.9,Math.min(6.5,w*.29),apt?2.7:1.7,4.77,neutral,trim,false)
+    if(w>16)m.box(f,0,height,-3.9,Math.min(6.5,w*.29),1.7,4.77,neutral,trim,false)
   })
 }
 function arena(m,p){
@@ -159,8 +142,9 @@ export function buildings(world,map){
   // Split by block. Only nearby shopping blocks get full storefront detail.
   const tiles=new Map()
   for(const [i,[p,type,l,name]] of map.buildings.entries()){
-    const [x,z]=p[0],shop=type==='shop',id=shop?'s'+i:[Math.floor(x/104),Math.floor(z/104)].join(',')
-    if(!tiles.has(id))tiles.set(id,{x,z,shop,list:[],radius:0})
+    const [x,z]=p[0],shop=type==='shop',apt=type==='apt'
+    const id=shop?'s'+i:apt?'a'+Math.floor(x/73)+','+Math.floor(z/73):[Math.floor(x/104),Math.floor(z/104)].join(',')
+    if(!tiles.has(id))tiles.set(id,{x,z,shop,apt,list:[],radius:0})
     const tile=tiles.get(id)
     tile.list.push([p,type,l,name,i])
   }
@@ -177,7 +161,7 @@ export function buildings(world,map){
       else facade(m,p,type,l,name,i,detail,glass,map.buildings[i],plans.buildings[i],plans.street)
     }
     const mesh=world.mesh(m)
-    if(detail)cullBays(mesh,m.segments,world.queues)
+    if(detail&&tile.shop)cullBays(mesh,m.segments,world.queues)
     if(glass.indices.length){
       const panes=world.mesh(glass,false,world.materials.glass)
       mesh.add(panes)
@@ -193,7 +177,7 @@ export function buildings(world,map){
   return (x,z,low=false)=>{
     for(const t of tiles.values()){
       const dist=Math.hypot(Math.max(0,t.left-x,x-t.right),Math.max(0,t.front-z,z-t.back))
-      const close=t.shop&&dist<(low?43:67)
+      const close=t.shop?dist<(low?43:67):t.apt&&dist<(low?27:57)
       if(dist>(low?118:169)&&t.detail){release(t.detail);t.detail=null}
       if(dist>956&&t.base){release(t.base);t.base=null}
       const inRange=dist<(low?431:774)

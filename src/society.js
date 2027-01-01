@@ -1,3 +1,4 @@
+import {pedestrianSignal} from './signals.js'
 import {Navigation} from './navigation.js'
 import {random,Track,TAU,angleDiff,clamp,distance,lerp} from './space.js'
 import {places} from './motion.js'
@@ -106,6 +107,7 @@ function planIfNew(p,h){return h.includes(p)?'':p}
 export class Society{
   constructor(map,barriers,near,nav=new Navigation(map)){
     this.barriers=barriers;this.near=near
+    this.waitSignal=pedestrianSignal(map)
     this.nav=nav;this.now=0;this.time=0;this.pal=null;this.active=[];this.residents=[]
     this.rng=random((Math.random()*4294967295)>>>0)
     this.room=null;this.last=-20;this.lastChatter=-4;this.locals=new Map();this.workers=new Map()
@@ -118,6 +120,9 @@ export class Society{
         const [x,z,u,v]=track.at((j+.09+seed()*.82)*track.length/count,(seed()-.5)*1.32)
         const a=citizen(++i,x,z,1+Math.floor(seed()*11),this.rng)
         a.yaw=Math.atan2(u,v)+(seed()>.5?Math.PI:0)
+        // An offset path can cross a road or clip a building corner. Seed
+        // residents on walkable ground, never in a live lane or a hedge.
+        if(!this.nav.walkable(x,z)||barriers.check(x,z,.332))continue
         this.residents.push(a)
       }
     }
@@ -434,12 +439,14 @@ export class Society{
             if(sep>0&&sep<1.03){vx+=(a.x-b.x)*(1.03-sep)*1.7/sep;vz+=(a.z-b.z)*(1.03-sep)*1.7/sep}
           }
           dir=Math.atan2(vx,vz)
-          const halt=!this.room&&vehicles.some(car=>Math.hypot(car.x-a.x,car.z-a.z)<8 && (a.x-car.x)*car.dx+(a.z-car.z)*car.dz>0 && Math.abs((a.x-car.x)*car.dz-(a.z-car.z)*car.dx)<2.48)
+          const waiting=!this.room&&this.waitSignal(a.x,a.z,vx,vz,now)
+          if(waiting)dir+=Math.sin(now*2.17+a.id)*.422
+          const halt=waiting||!this.room&&vehicles.some(car=>Math.hypot(car.x-a.x,car.z-a.z)<8 && (a.x-car.x)*car.dx+(a.z-car.z)*car.dz>0 && Math.abs((a.x-car.x)*car.dz-(a.z-car.z)*car.dx)<2.48)
           const step=halt?0:Math.min(speed*dt,len)
           const tx=Math.sin(dir)*step,tz=Math.cos(dir)*step
           if(d<33||this.room)[a.x,a.z]=walls.slide(a.x,a.z,tx,tz,.248)
           else{a.x+=tx;a.z+=tz}
-          if(dist(a,point(oldX,oldZ))<dt*.23)a.wrong+=dt
+          if(!halt&&dist(a,point(oldX,oldZ))<dt*.23)a.wrong+=dt
           else a.wrong=0
           if(a.wrong>2.1){a.path=[];a.decide=now;a.wrong=0}
         }

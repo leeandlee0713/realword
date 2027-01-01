@@ -1,3 +1,4 @@
+import {diagonals} from './signals.js'
 import {places} from './motion.js'
 import {createIndex,roadview,facadePosition,viewpoints} from './finder.js'
 import {clamp,TAU,nearLine,pointIn,wrap,rad} from './space.js'
@@ -79,6 +80,7 @@ export function makeMap(data,walker,travel,controls){
   for(const [n,w,,p] of data.roads)path(p,'#cfcfc4',w+2)
   for(const [n,w,,p] of data.roads)path(p,w>=14?'#ffdb8a':'#fffef8',w)
   for(const p of data.elevated)path(p,'#c8c0b5',10)
+  for(const p of diagonals)path(p,'#fff8dc',1.982)
   for(const [p,kind] of data.buildings){
     path(p,kind==='shop'?'#c0c6ce':kind==='center'||kind==='arena'?'#99b6bb':'#cccfce')
     path([...p,p[0]],'#acb5b6',.89)

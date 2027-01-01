@@ -1,3 +1,4 @@
+import {bulbColour} from './signals.js'
 // All scene colours are authored in display space. Light ramps are artistic, in sRGB.
 export const vertex=`
 attribute vec4 tint;
@@ -180,7 +181,7 @@ uniform vec3 sunVector,ambient,direct,haze,zenith;
 uniform float night,snow,clockTime,quality,indoors,dusk;
 uniform vec2 clockHands;
 uniform sampler2D pools;
-uniform sampler2D faces;
+uniform sampler2D faces,balconies,rearWindows;
 uniform vec4 poolUV;
 uniform sampler2D waterImage;
 uniform mat4 waterMatrix;
@@ -274,6 +275,59 @@ void main(){
   #endif
   float rim=pow(1.-abs(dot(n,view)),3.);
   vec3 lit=base*light;
+  if(fx>=50.&&fx<=54.){
+    // Each 1/4 UV interval is a single bay and a single floor. Use the
+    // same unit seed for the glass tint and its light after sunset.
+    vec2 grid=vUV*4.;
+    vec2 unit=floor(grid),f=fract(grid);
+    vec3 across=vec3(n.z,0.,-n.x);
+    float house=floor(dot(vWorld,n)*3.+.5);
+    vec2 key=unit+vec2(house,20.);
+    float id=hash(key);
+    vec3 paint=vCol.rgb;
+    if(fx>=52.){
+      // Moa Miraedo. Irregular blocks on the aprons and the end walls
+      // are approximately one or two window bays high.
+      float blockTone=hash(floor((grid+vec2(.24,.13))*vec2(1.,.5))+vec2(house,.2));
+      float chip=hash(unit+vec2(19.,1.));
+      paint=mix(paint,vec3(.79,.8,.78),step(.72,blockTone));
+      paint=mix(paint,vec3(.965,.94,.908),step(.859,blockTone));
+      paint=mix(paint,vec3(.69,.713,.716),step(.897,chip));
+      paint=mix(paint,vec3(.931,.718,.51),step(chip,.162));
+    }
+    if(fx==54.){
+      float wx=dot(vWorld,across)*4.;
+      float weather=.984+.028*hash(floor(vec2(wx,vWorld.y*4.)));
+      lit=paint*light*weather*(.98+.02*smoothstep(.0,.06,f.y));
+    }else{
+      bool rear=fx==51.||fx==53.;
+      vec2 gradU=dFdx(vUV),gradV=dFdy(vUV);
+      vec2 uv=vUV+vec2(.25*floor(hash(vec2(house,unit.x))*4.),0.);
+      vec3 color=rear?textureGrad(rearWindows,uv,gradU,gradV).rgb:textureGrad(balconies,uv,gradU,gradV).rgb;
+      vec2 aa=clamp(fwidth(grid),vec2(.001),vec2(.33));
+      vec2 edge=rear?vec2(.387,.279):fx==52.?vec2(.376,.313):vec2(.422,.389);
+      vec2 midpoint=rear?vec2(.5,.513):vec2(.5,.55);
+      vec2 pane=1.-smoothstep(edge-aa*.87,edge+aa*.87,abs(f-midpoint));
+      float glazing=pane.x*pane.y;
+      float frameAmount=smoothstep(.594,.83,color.r);
+      float glass=glazing*(1.-frameAmount);
+      vec3 concrete=color*paint*(rear?1.147:1.088);
+      if(fx==52.||fx==53.){
+        float ledge=1.-smoothstep(.027,.054+aa.y,abs(f.y-.916));
+        concrete=mix(concrete,paint*(.902+.066*color.r-.119*ledge),.756);
+      }
+      vec3 shadow=mix(concrete,color,glazing);
+      vec3 re=reflect(-view,n);
+      float fresnel=.144+rim*.312+clamp(re.y*.1,-.031,.106);
+      float gleam=pow(max(0.,dot(re,sunVector)),121.);
+      vec3 reflected=mix(vec3(.36,.461,.508),mix(haze,zenith,.28),smoothstep(-.3,.44,re.y));
+      lit=shadow*light*mix(1.,.77+id*.288,glass);
+      lit+=glass*(1.-night)*(reflected*fresnel+.61*gleam*direct);
+      float lamp=step(.561,hash(key+vec2(11.,5.)));
+      vec3 interior=mix(vec3(.99,.711,.446),vec3(.7,.809,.829),step(.661,id));
+      lit+=glass*lamp*interior*(.45+.411*color.g)*night*(1.-.56*dusk);
+    }
+  }
   if(fx==41.){
     // Curtain wall seen from the pavement. The opening changes with angle,
     // and blinds, mullions and the suspended ceiling sit at different depths.
@@ -321,6 +375,19 @@ void main(){
     float marks=max(1.-smoothstep(.071,.071+stepSize,r),max(tick,max(hand.x,hand.y)));
     vec3 dial=mix(vec3(.88,.91,.875)*(.65+.19*light+.36*night),vec3(.078,.156,.159),marks);
     lit=mix(brass,dial,rim1);
+  }
+  if(fx==55.){
+    // Running bond, with smooth mortar coverage at long distances.
+    vec2 bricks=vUV;
+    vec2 aa=clamp(fwidth(bricks)*.424,vec2(.001),vec2(.4));
+    bricks.x+=.5*mod(floor(bricks.y),2.);
+    vec2 uv=abs(fract(bricks)-.5);
+    vec2 joints=smoothstep(vec2(.47,.438)-aa,vec2(.47,.438)+aa,uv);
+    float fine=1.-smoothstep(.241,.396,aa.y);
+    float variation=.846+.242*hash(floor(bricks));
+    float mortar=mix(.103,max(joints.x,joints.y),fine);
+    lit=mix(lit*variation,lit*.79+ambient*vec3(.235,.258,.241),mortar);
+    lit*=.977+.041*hash(floor(vWorld.xz*179.)+floor(vWorld.y*317.));
   }
   if(fx==42.){
     // Dry-jointed aluminium and precast wall panels.
@@ -374,11 +441,7 @@ void main(){
   if(fx==2.) lit=base*(.79+.18*night)+lit*.24;
   if(fx==6.) lit=mix(base*.87,base*1.5+vec3(.17),night);
   if(fx==8.) lit=base*vec3(1.3,1.,1.);
-  if(fx==12. || fx==13.){
-    float state=mod(clockTime,22.);
-    if(fx==12.)lit=state<12.?vec3(.19,1.,.56):vec3(.14,.21,.20);
-    if(fx==13.)lit=state>=12.?vec3(1.,.2,.12):vec3(.21,.14,.15);
-  }
+${bulbColour}
   if(fx==4.){
     vec2 p=vWorld.xz;
     float t=clockTime*.371;
@@ -472,7 +535,11 @@ void main(){
     city=mix(city,.68*haze+.34*zenith,smoothstep(.15,.73,ray.y));
     city=mix(city,vec3(.21,.216,.226)*(1.-.49*night),smoothstep(.168,.72,-ray.y));
     float fresnel=.043+.741*rim*rim;
-    if(fx==35.)lit=vec3(.04,.063,.085)+city*(.45+.65*fresnel)+haze*.086;
+    if(fx==35.){
+      float sky=smoothstep(.005,.597,ray.y);
+      vec3 smoke=mix(vec3(.061,.101,.123),vec3(.094,.142,.167),sky);
+      lit=smoke+city*(.264+.587*fresnel)+haze*.066;
+    }
     else{
       if(vRect.z==0.)city=haze*.69;
       lit=mix(lit,city,.098+fresnel*.72)+base*.074*(.71+.31*n.y);

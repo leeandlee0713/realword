@@ -1,3 +1,4 @@
+import {isBranch,scramble} from './signals.js'
 import {origin as o,MeshData,FX,Frame,shade} from './mesh.js'
 import {directory} from './directory.js'
 import {boulevardStreet} from './boulevard.js'
@@ -146,16 +147,48 @@ export function streets(world,map){
   // Korean horizontal traffic lights, signal arms and corner guide signs.
   for(const [x,z,u,v,w] of map.cross){
     if(w<11)continue
+    const west=x<-550&&x>-1010&&z>-55&&z<190
+    const toSide=west?.771:.493
     const f=new Frame(x,z,u,v).move(2.21,-w*.5-1.14)
     m.beam(f.point(0,0,0),f.point(0,6.15,0),.132,steel,.108,7)
-    m.box(f,0,5.96,w*.219,.16,.16,w*.493,steel)
+    m.box(f,0,5.96,w*.5*(toSide-.055),.16,.16,w*toSide,steel)
     m.beam(f.point(0,5.16,0),f.point(0,6,2.6),.068,steel)
+    const lamps=isBranch(u,v)?[FX.redSide,FX.amberSide,0,FX.greenSide]:[FX.signal2,FX.amber,0,FX.signal]
+    const head=t=>{
+      m.box(t,0,5.305,0,1.76,.53,.466,0x242928)
+      for(let i=0;i<4;i++){
+        m.oval(t,.645-.43*i,5.566,.249,.316,.317,.063,0x292b2b,west?8:6,west?4:3,lamps[i])
+        if(west)m.box(t,.645-.43*i,5.738,.297,.358,.056,.335,0x191e1c)
+      }
+    }
     const face=f.move(0,w*.369,-Math.PI/2)
-    m.box(face,0,5.305,0,1.76,.53,.466,0x272e30)
-    for(let i=0;i<4;i++)m.oval(face,.645-.43*i,5.566,.249,.318,.324,.061,i===3?0x27865d:0x332e2e,9,4,i===3?FX.signal:i===0?FX.signal2:0)
+    head(face)
+    if(west){
+      head(f.move(0,w*.703,-Math.PI/2))
+      const g=f.move(0,w*.542,-Math.PI/2)
+      m.wall(g,0,5.219,.176,1.143,1.143,white,'road50')
+      m.box(f,0,5.938,w*.58,.093,.107,w*.543,0x262c2b)
+      if(scramble(x,z)){
+        for(const s of [1,-1]){
+          const pole=f.move(0,s===1?0:w+2.28,s===1?0:Math.PI)
+          m.beam(pole.point(0,0,0),pole.point(0,3.178,0),.079,iron,.078,7)
+          m.box(pole,0,2.05,.122,.493,1.043,.269,0x20272a)
+          for(const [ix,bulb] of [FX.pedRed,FX.pedGreen].entries()){
+            const y=2.686-ix*.472
+            m.oval(pole,0,y+.204,.278,.116,.112,.053,white,6,3,bulb)
+            m.wall(pole,0,y+.026,.288,.093,.14,white,null,bulb)
+            for(const side of [-1,1]){
+              m.box(pole,side*(ix?.068:.036),y-.121,.285,.051,.141,.033,white)
+              m.wall(pole,side*(ix?.068:.036),y-.121,.304,.051,.14,white,null,bulb)
+              m.wall(pole,side*.075,y+.038,.281,.03,.096,white,null,bulb)
+            }
+          }
+        }
+      }
+    }
     const road=map.roads.find(([name,w,s,p])=>name&&w>10&&nearLine(x,z,p)<2)
     const id=road?roads.findIndex(a=>a[0]===road[0]):-1
-    if(id>=0)m.wall(face,2.27,5.03,.086,2.5,1.18,white,'road'+id,FX.sign)
+    if(id>=0)m.wall(face,west?-2.48:2.27,5.03,.086,2.5,1.18,white,'road'+id,FX.sign)
   }
   world.tiles(m)
   const pools=[],make=(fn,cap,material,shadow)=>{

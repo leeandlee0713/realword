@@ -62,7 +62,7 @@ export function doorsFor(map,barriers){
     }else{
       const estate=map.buildings[i][6]
       const name=type==='apt'?[estate,/^\d+$/.test(n)?n+'동':n,'로비'].filter(Boolean).join(' '):n||labels[type]||'안내 데스크'
-      const main=facades.filter(v=>v.w>=5).sort((a,b)=>b.w-a.w).slice(0,2)
+      const main=plan.entrances
       for(const {f,w,k} of main){
         door(i,f,0,name,type,-1,k,2.4,plan.identity)
       }

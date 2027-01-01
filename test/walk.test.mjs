@@ -795,7 +795,10 @@ test('two simulated bus liveries approach the municipal stop on the proper side,
   const {world}=fixture()
   const advance=traffic(world,{buildings:[],roads:[road],cross:map.cross,bus:map.bus})
   const sides=new Set(),seen=new Set(),waiting=new Set(),left=new Set()
-  const p={x:254,z:0,vulnerable:false}
+  // Watch from the westbound shelter. The old observer at (254,0)
+  // was standing in the curb lane, causing the driver to wait for them.
+  const stop=map.bus.find(([x,z,u,v,n])=>u<0&&n.startsWith('금곡동행정'))
+  const p={x:stop[0],z:stop[1],vulnerable:false}
   for(let tick=0;tick<2460;tick++){
     const t=tick*.1
     for(const q of advance(p,.1,t)){
@@ -830,5 +833,170 @@ test('adaptive detail ignores pauses and improves stationary clarity without dro
   for(let k=0;k<980;k++)auto.observe(.015,false)
   assert.ok(!auto.lite)
   assert.equal(auto.scale,1)
+})
+
+test('vehicles follow continuous lane paths and opposing signals include clearance time',async()=>{
+  const {lanePath}=await import('../src/lanePath.js')
+  const {Track}=await import('../src/space.js')
+  const {period,redAt,offset,stopForLight}=await import('../src/signals.js')
+  let clear=0
+  for(let t=0;t<period;t+=.1){
+    const a=stopForLight(t,0,25,5),b=stopForLight(t,1,25,5)
+    assert.ok(a||b)
+    if(a&&b)clear++
+  }
+  assert.ok(clear>30)
+  for(let s=0;s<2;s++){
+    const amber=offset[s]+redAt[s]-1
+    assert.ok(!stopForLight(amber,s,2,9))
+    assert.ok(stopForLight(amber,s,18,9))
+    assert.ok(stopForLight(amber+1.3,s,.2,9))
+  }
+  const path=new Track(map.roads.find(([n,,,p])=>n==='금곡로'&&p.at(-1)[0]>1000)[3])
+  for(const d of [-8.5,8.5]){
+    const lane=lanePath(path,d)
+    for(let t=.1;t<lane.length;t+=.1){
+      const [x,z,u,v]=lane.at(t),[a,b]=lane.at(t-.1)
+      assert.ok(Math.hypot(x-a,z-b)<.10001)
+      assert.ok(Math.abs(Math.hypot(u,v)-1)<.0001)
+    }
+    const [x,z]=lane.at(lane.length*.315)
+    assert.ok(Math.abs(lane.project(x,z)-lane.length*.315)<.01)
+  }
+})
+
+test('the scramble junction has an exclusive crossing phase for waiting pedestrians',async()=>{
+  const {pedestrianSignal,diagonals,stopForLight}=await import('../src/signals.js')
+  const wait=pedestrianSignal(map)
+  for(const [[x,z],[a,b]] of diagonals){
+    const n=Math.hypot(a-x,b-z),dx=(a-x)/n,dz=(b-z)/n
+    for(const [u,v,f] of [[x,z,1],[a,b,-1]]){
+      assert.ok(wait(u-.25*f*dx,v-.25*f*dz,dx*f,dz*f,4))
+      assert.ok(!wait(u-.25*f*dx,v-.25*f*dz,dx*f,dz*f,35))
+    }
+    assert.ok(!wait(.5*(x+a),.5*(z+b),dx,dz,2))
+  }
+  for(const side of [0,1])assert.ok(stopForLight(38,side,8,4,true))
+})
+
+test('street furniture, western signal heads and crossings build valid geometry',async()=>{
+  const {streets}=await import('../src/streets.js')
+  const {ground}=await import('../src/ground.js')
+  const {world}=fixture()
+  let batches=0
+  world.queues=[]
+  world.tiles=m=>{
+    for(let k of ['p','n','uv','c'])assert.ok(m[k].every(Number.isFinite),k)
+    assert.ok(m.indices.length>0&&m.indices.every(i=>i>=0&&i<m.p.length/3))
+    batches++
+  }
+  ground(world,map)
+  streets(world,map)
+  assert.ok(batches>=3)
+})
+
+test('residential elevations match both lobby positions, linework and each identified complex',async()=>{
+  const {directory,heightOf}=await import('../src/directory.js')
+  const {towerBlock,paintScheme}=await import('../src/towers.js')
+  const plans=directory(map)
+  const styles=new Set()
+  let units=0
+  for(const [i,row] of map.buildings.entries()){
+    if(row[1]!=='apt')continue
+    const plan=plans.buildings[i],m=new MeshData()
+    towerBlock(m,row,i,plan,i%3===0)
+    for(const k of ['p','n','uv','c'])assert.ok(m[k].every(Number.isFinite),i+' '+k)
+    assert.ok(m.indices.length>0&&m.indices.every(a=>a>=0&&a<m.p.length/3))
+    assert.ok(Math.max(...m.p.filter((_,k)=>k%3===1))>=heightOf(row)-.513)
+    styles.add(paintScheme(row[6],row[3]).kind)
+    for(const d of doors.filter(d=>d.building===i))assert.ok(plan.entrances.find(a=>a.k===d.face))
+    if(row[6])units++
+  }
+  assert.ok(units>=217&&styles.size>=11)
+  const star=map.buildings.find(b=>b[6].includes('서희')&&b[3]==='522')
+  assert.equal(star[2],15)
+  assert.equal(paintScheme(star[6],'524').green,true)
+  assert.equal(paintScheme(star[6],'522').green,false)
+})
+
+test('LG main arcade, bell tower and all fascia rectangles are reachable and valid',async()=>{
+  const {directory}=await import('../src/directory.js')
+  const {signLayout}=await import('../src/localArt.js')
+  const {sangchon}=await import('../src/village.js')
+  const {addressBlock}=await import('../src/blocks.js')
+  const plans=directory(map)
+  const i=map.buildings.findIndex(r=>r[5]==='금곡로 63')
+  const j=map.buildings.findIndex(r=>r[3]==='LG빌리지 종합상가')
+  const tower=new MeshData(),stores=new MeshData()
+  const mall=plans.buildings[j]
+  assert.equal(mall.main,1)
+  assert.equal(map.buildings[j][4],16.8)
+  assert.equal(map.buildings[j][5],'금곡로73번길 71')
+  assert.ok(doors.filter(d=>d.building===j).length>=18)
+  assert.ok(doors.some(d=>d.building===i&&d.face===2))
+  sangchon(tower,map.buildings[i],plans.buildings[i],plans.street,true)
+  addressBlock(stores,new MeshData(),map.buildings[j],j,mall,true,plans.street)
+  for(const m of [tower,stores]){
+    for(const k of ['p','n','uv','c'])assert.ok(m[k].every(Number.isFinite),k)
+    assert.ok(m.indices.length>500&&m.indices.every(i=>i>=0&&i<m.p.length/3))
+  }
+  for(const limit of [4096,2048]){
+    const {rects,entries,height}=signLayout(plans.panels,limit)
+    assert.ok(height<=limit)
+    assert.ok(entries.length>=900)
+    const last=new Map()
+    for(const [x,y,w,h] of rects){
+      assert.ok(x+w<=limit&&y+h<=height&&w>16&&h>12)
+      assert.ok(x>=(last.get(y)||0))
+      last.set(y,x+w)
+    }
+  }
+})
+
+test('six continuous lane paths at the LG roundabout clear kerbs and give way across both exits',async()=>{
+  const {villageRoutes,cx,cz}=await import('../src/lgRoutes.js')
+  const routes=villageRoutes(map.roads)
+  const roads=map.roads.filter(([n])=>n==='금곡로'||n==='금곡로37번길')
+  assert.ok(map.bus.some(r=>r[4].startsWith('LG빌리지3차')))
+  for(const s of [-1,1])for(let i=0;i<3;i++){
+    const {track,entrance,exit}=routes.link(s,i)
+    assert.ok(exit-entrance>44)
+    let previous=null
+    for(let d=entrance-15;d<exit+15;d+=.5){
+      const [x,z,u,v]=track.at(s===1?d:track.length-d)
+      assert.ok(!barriers.check(x,z,1.31),[x,z].join(' '))
+      assert.ok(Math.hypot(x-cx,z-cz)>11.65)
+      if(previous)assert.ok(previous[0]*u+previous[1]*v>.989)
+      previous=[u,v]
+    }
+  }
+  const {world}=fixture()
+  const drive=traffic(world,{roads,buildings:[],bus:map.bus,cross:map.cross})
+  const seen=new Set(),through=new Set()
+  const observer={x:cx,z:cz,vulnerable:false}
+  let dwell=0
+  for(let tick=0;tick<1710;tick++){
+    const t=tick*.12,vehicles=drive(observer,.12,t)
+    for(const a of vehicles){
+      const r=Math.hypot(a.x-cx,a.z-cz)
+      if(r<21){
+        seen.add(a.car)
+        if(a.car.departAt>t&&a.speed<.1)dwell++
+      }
+      if(r>49&&seen.has(a.car))through.add(a.car)
+      if(r>38)continue
+      for(const b of vehicles){
+        if(a===b)break
+        const x=a.x-b.x,z=a.z-b.z
+        if(Math.hypot(x,z)>11)continue
+        const dot=Math.abs(a.dx*b.dx+a.dz*b.dz),side=Math.abs(a.dx*b.dz-a.dz*b.dx)
+        const overlap=(p,q)=>Math.abs(x*p.dx+z*p.dz)<p.half+q.half*dot+q.width*side-.15&&
+          Math.abs(x*p.dz-z*p.dx)<p.width+q.half*side+q.width*dot-.1
+        assert.ok(!overlap(a,b)||!overlap(b,a),'vehicle overlap near the circle at '+t+' s')
+      }
+    }
+  }
+  assert.ok(through.size>60)
+  assert.ok(dwell>12)
 })
 

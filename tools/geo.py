@@ -72,6 +72,11 @@ for w in root.findall("way"):
         if name=="금곡로102번길" and hw=="tertiary":width=16
         if name=="당수로":width=16
         if t.get("oneway")=="yes" or t.get("junction")=="roundabout":width=6
+        # Two circulating lanes and a mountable apron at the LG Village junction.
+        # Make room for the flared approaches instead of two 6 m strips meeting
+        # the boulevard at a point.
+        if width==6 and line.distance(Point(-1049.82,-5.98))<16 and (name=='금곡로' or t.get("junction")=="roundabout"):
+            width=8.2
         side=7.2 if width>18 else 5.3 if width>=11 else 3.5 if width>=6 else 1.2
         for r in parts(line.intersection(area)):
             if r.length>1:streets[(name,width,side)].append(r)
@@ -107,7 +112,14 @@ for w in root.findall("way"):
 
 for (name,w,s),lines in streets.items():
     for road in parts(line_merge(unary_union(lines))):
-        if road.length>1:roads.append((road.simplify(.22),name,w,s))
+        if road.length<=1:continue
+        if name=='금곡로' and w==8.2:
+            x,y=road.centroid.coords[0]
+            if y>3:
+                road=LineString([(-1060.1,3.2),(-1055.19,15.7),(-1053.93,26.88),(-1053.2,36.5),(-1047,35),(-1040.71,36.33),(-1040.75,22.7),(-1039.6,3.3)])
+            else:
+                road=LineString([(-1036,-5),(-1025.63,-10.58),(-1016.79,-12.03),(-1006,-12.63),(-1008.6,-18.7),(-1006,-24.8),(-1023.18,-24.42),(-1045.6,-19.1)])
+        roads.append((road.simplify(.22),name,w,s))
 roads.sort(key=lambda r:-r[2])
 for n in root.findall("node"):
     t=tags(n)
@@ -194,6 +206,7 @@ for j,(g,n,w,s) in enumerate(roads):
                 off=d+side*(ww*.5+4.3)
                 if off<3 or off>g.length-3:continue
                 x,z,dx,dz=pos(g,off)
+                if w<11 and math.hypot(x+1049.82,z+5.98)<56:continue
                 if all(math.hypot(x-a,z-b)>6 for a,b,*_ in crossings):
                     crossings.append([x,z,dx*side,dz*side,w])
                     segments.append(Point(x,z).buffer(4.7))
@@ -226,6 +239,11 @@ for j,(g,n,w,s) in enumerate(roads):
             x-=dz*(w*.5+1.9);z+=dx*(w*.5+1.9)
             if Point(x,z).distance(solid)<3 or Point(x,z).distance(asphalt)<1:continue
             if all(math.hypot(x-a,z-b)>12 for a,b,*_ in bus):bus.append([round(x,1),round(z,1),dx,dz,title.replace(',','.').replace('철보마을','칠보마을').replace('중촌고교','중촌초교')])
+# The platform on the outside of the circle is on a link road, so the
+# projection onto a through road above does not find it.
+for pt,title in stops:
+    if title.startswith('LG빌리지3차') and not any(math.hypot(x-pt.x,y-pt.y)<11 for x,y,*_ in bus):
+        bus.append([round(pt.x,2),round(pt.y,2),.602,.7986,title])
 for p in paths:
     if p.length>28:
         walks.append(points(p,.4))
@@ -240,7 +258,15 @@ prepare(keepout)
 outer=zone.buffer(65);prepare(outer)
 for item in objects:
     t,x,z,dx,dz=item
+    # Leave the arrival path at the LG Village shelter open.
+    if math.hypot(x+1062.12,z-12.23)<.5:
+        x,z=-1060.13,25.82
+        item=[t,x,z,dx,dz]
     if not contains_xy(outer,x,z) or contains_xy(keepout,x,z):continue
+    # The raised central bed and splitter islands have dedicated furniture.
+    if math.hypot(x+1049.82,z+5.98)<21.68:continue
+    if -1062<x<-1034 and -11<z<46:continue
+    if -1052<x<-1000 and -29<z<-7:continue
     # Keep the fire-engine apron and accessible parking clear.
     if 105<x*.9205-z*.39073<146 and 115<x*.39073+z*.9205<131:continue
     cell=round(x/5),round(z/5)

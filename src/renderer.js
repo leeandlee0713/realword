@@ -1,4 +1,6 @@
 import * as T from 'three'
+import balconyArt from '../data/balconies.webp'
+import rearArt from '../data/rear.webp'
 import {AutoDetail} from './performance.js'
 import {lightField} from './lighting.js'
 import {makeAtlas} from './art.js'
@@ -17,14 +19,17 @@ export const times=[
   {name:'해질녘 골목',hour:'19:15',sunVector:[-.52,.63,-.46],ambient:[.326,.437,.558],direct:[.178,.179,.19],zenith:[.05,.108,.161],haze:[.255,.327,.392],night:.82,snow:0,dusk:1}
 ]
 export async function createRenderer(canvas,map){
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
+  const multisample=new URLSearchParams(location.search).get('msaa')
+  const aa=multisample?multisample==='1':!(navigator.hardwareConcurrency<=8||navigator.deviceMemory<=4)
+  const renderer=new T.WebGLRenderer({canvas,antialias:aa,alpha:false,powerPreference:'high-performance'})
   renderer.info.autoReset=false
   const scene=new T.Scene(),outside=new T.Group(),inside=new T.Group(),camera=new T.PerspectiveCamera(57,1,.14,880)
   scene.add(outside,inside)
   inside.visible=false
   let targetGroup=outside
   camera.rotation.order='YXZ'
-  const textures=Promise.all([makeAtlas(map),makeRetailAtlas(),new T.TextureLoader().loadAsync(portraits)])
+  const loader=new T.TextureLoader()
+  const textures=Promise.all([makeAtlas(map),makeRetailAtlas(),loader.loadAsync(portraits),loader.loadAsync(balconyArt),loader.loadAsync(rearArt)])
   const shadowCamera=new T.OrthographicCamera(-49,49,49,-49,.15,260)
   shadowCamera.layers.set(1)
   const small=matchMedia('(pointer:coarse)').matches
@@ -43,6 +48,7 @@ export async function createRenderer(canvas,map){
   uniforms.clockHands={value:new T.Vector2()}
   uniforms.localSigns={value:makeDirectoryAtlas(map)}
   uniforms.faces={value:null}
+  uniforms.balconies={value:null};uniforms.rearWindows={value:null}
   const lighting=lightField(map)
   uniforms.pools={value:lighting.tex}
   uniforms.poolUV={value:lighting.uv}
@@ -124,7 +130,12 @@ export async function createRenderer(canvas,map){
     preview.dispose()
   })
   warmup.removeFromParent()
-  const [atlas,retail,faces]=await textures
+  const [atlas,retail,faces,balconies,rearWindows]=await textures
+  for(const tex of [balconies,rearWindows]){
+    tex.flipY=false;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=2
+    tex.needsUpdate=true
+  }
+  uniforms.balconies.value=balconies;uniforms.rearWindows.value=rearWindows
   faces.flipY=false;faces.anisotropy=2
   uniforms.atlas.value=atlas;uniforms.retail.value=retail;uniforms.faces.value=faces
   let w=0,h=0

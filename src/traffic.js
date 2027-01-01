@@ -1,3 +1,6 @@
+import {lanePath} from './lanePath.js'
+import {villageRoutes,speedOnBend,cx,cz} from './lgRoutes.js'
+import {isBranch,scramble,stopForLight} from './signals.js'
 import {origin as f,shade,FX} from './mesh.js'
 import {directory} from './directory.js'
 import {carParks} from './boulevard.js'
@@ -18,6 +21,21 @@ function vehicle(m,id,detail=false,signs){
     box(0,1.392,0,w*2+.05,1.583,l*2+.042,0x222f3b)
     box(0,3.061,0,1.83,.289,4.83,0x9dacaf)
     const board=id===8?signs.coach:id===9?signs.coachBack:id===10?signs.greenBack:null
+    const back=f.move(0,0,Math.PI)
+    m.wall(back,0,2.604,l+.051,1.917,.359,0xffffff,board?.key||'busLine',board?FX.local:FX.sign)
+    m.wall(back,0,1.381,l+.034,2.324,1.192,0x314656,'street',FX.carWindow)
+    m.wall(back,0,1.138,l+.044,1.084,.194,0xffffff,red?signs.coachLogo.key:'busLabel',red?FX.local:FX.sign)
+    if(detail){
+      m.box(back,0,.331,l+.017,2.405,.127,.105,0x373940)
+      m.wall(back,0,.744,l+.047,1.579,.306,0x919896,'extractor',FX.vent)
+      for(let j=1;j<=5;j++)m.wall(back,0,1.477+.178*j,l+.056,2.19,.009,0x484d51)
+      for(const a of [-1,1]){
+        m.box(back,1.151*a,.582,l+.013,.035,.661,.045,0xbbc1c0)
+        m.box(back,.754*a,.434,l+.044,.155,.058,.025,0xc0b495)
+        m.wall(back,.99*a,1.091,l+.058,.161,.052,0xff9d33)
+        m.box(f,a*1.193,.316,-3.891,.073,.213,.89,0x232b2e)
+      }
+    }
     m.wall(f,0,2.396,l+.044,2.37,.496,0xffffff,board?.key||'busLine',board?FX.local:FX.sign)
     if(red)box(0,.798,l+.026,2.47,.296,.021,0xcc1d39)
     for(let s of [-1,1]){
@@ -70,53 +88,100 @@ export function traffic(world,map){
   const shadow=new Instances(world,m=>m.floor(f,0,0,0,2.92,5.62,0xffffff,'shadow',FX.shade),125,world.materials.shade,false)
   const lanes=[],rng=random(903)
   const sets=[...pools,...close,lights,shadow]
-  for(const [name,w,,p] of map.roads){
-    if(w<11.9)continue
-    const track=new Track(p)
-    if(track.length<120)continue
+  const village=villageRoutes(map.roads)
+  for(const road of map.roads){
+    const [name,w,,poly]=road
+    if(w<11.9||village?.south===road)continue
+    const route=new Track(poly)
+    if(route.length<120)continue
     for(const s of [-1,1])for(let lane=0;lane<(w>18?3:2);lane++){
-      const cars=[],n=Math.max(1,Math.floor(track.length/(49+lane*12)))
+      const offset=(lane+.5)*w/(w>18?6:4)
+      const link=village?.east===road?village.link(s,lane):null
+      const track=link?link.track:lanePath(route,offset*s)
+      const p=link?link.p:poly
+      const localBus=link&&s<0&&link.outer
+      // Keep the two curbside bus lines frequent. Leave a longer headway on
+      // through lanes so rush-hour queues can disperse during one green.
+      const spacing=lane===2?73:76+lane*11
+      const cars=[],n=Math.max(1,Math.floor(track.length/spacing))
       for(let k=0;k<n;k++){
         const red=k%12===7&&name==='금곡로'
         const line=red?s>0?8:9:s>0?7:10
-        cars.push({d:(k+.66*rng())/n*track.length,speed:8,id:lane===2&&k%6===1?line:Math.floor(rng()*7)})
+        const pace=.92+rng()*.138
+        cars.push({pace,d:(k+.736*rng())/n*track.length,speed:8,id:(lane===2&&k%6===1||localBus&&k%13===5)?line:Math.floor(rng()*7)})
       }
       const stops=[],shelters=[]
       // Project each curbside stop only onto its own direction of travel.
-      if(lane===2)for(const [x,z,u,v] of map.bus||[]){
-        let best=Infinity,at=0
+      if(lane===2||localBus)for(const [x,z,u,v,name] of map.bus||[]){
+        if(link&&Math.abs(x-cx)<32&&Math.abs(z-cz)<32){
+          if(localBus&&name.startsWith('LG빌리지3차'))shelters.push(track.length-track.project(x,z)-1.8)
+          continue
+        }
+        if(localBus&&x>-950)continue
+        if(link?.branch&&x<-950&&z>1)continue
+        let best=Infinity
         for(let j=1;j<p.length;j++){
           const [a,b]=p[j-1],dx=p[j][0]-a,dz=p[j][1]-b
           if((dx*u+dz*v)*s<=0)continue
           const l=Math.hypot(dx,dz),t=clamp(((x-a)*dx+(z-b)*dz)/(l*l),0,1)
           const r=Math.hypot(x-a-t*dx,z-b-t*dz)
-          if(r<best){best=r;at=track.s[j-1]+l*t}
+          if(r<best)best=r
         }
-        if(best<w*.5+3.22&&best>w*.35)shelters.push((s>0?at:track.length-at)-1.8)
+        if(best<w*.5+3.22&&best>w*.35){
+          const at=track.project(x,z)
+          shelters.push((s>0?at:track.length-at)-1.8)
+        }
       }
       for(const [x,z,u,v,ww] of map.cross){
         if(w!==ww)continue
-        let nearest=Infinity,at=0
+        let nearest=Infinity
         for(let i=1;i<p.length;i++){
           const [x0,z0]=p[i-1],dx=p[i][0]-x0,dz=p[i][1]-z0,l=Math.hypot(dx,dz)
           const q=clamp(((x-x0)*dx+(z-z0)*dz)/(l*l),0,1),d=Math.hypot(x-x0-dx*q,z-z0-dz*q)
-          if(d<nearest && (dx*u+dz*v)*s<0){nearest=d;at=track.s[i-1]+l*q}
+          if(d<nearest && (dx*u+dz*v)*s<0)nearest=d
         }
-        if(nearest<1)stops.push(s>0?at:track.length-at)
+        if(nearest<1){
+          const at=track.project(x,z)
+          stops.push([s>0?at:track.length-at,isBranch(u,v),scramble(x,z)])
+        }
       }
-      lanes.push({track,cars,s,stops,shelters,speed:11.4-lane*1.16,off:(lane+.5)*w/(w>18?6:4)})
+      lanes.push({track,cars,s,stops,shelters,link,speed:11.4-lane*1.16})
     }
   }
   return function update(player,dt,time,persons=[]){
     const vehicles=[]
     for(const q of sets)q.reset()
-    for(const {track,cars,s,stops,shelters,speed,off} of lanes){
+    // The branch crosses both lanes. Give circulating traffic priority
+    // until the rear bumper clears. Once a driver commits, hold the other
+    // stream out even if the first vehicle brakes for a pedestrian.
+    let entering=false,circulating=false,priority=false
+    if(village)for(const lane of lanes){
+      const gate=lane.link?.merge
+      if(!gate)continue
+      for(const car of lane.cars){
+        const d=car.d-gate.at,half=car.id>=7?5.4:2.38
+        if(d-half>15.6||d+half< -26)continue
+        if(!gate.entering)priority=true
+        if(d+half< -10.42)continue
+        if(gate.entering)entering=true
+        else circulating=true
+      }
+    }
+    for(const lane of lanes){
+      const {track,cars,s,stops,shelters,speed,link}=lane
       for(let i=0;i<cars.length;i++){
         const car=cars[i],L=track.length,next=cars[(i+1)%cars.length]
-        const [x,z,dx,dz]=track.at(s>0?car.d:L-car.d,off*s)
+        const [x,z,dx,dz]=track.at(s>0?car.d:L-car.d)
         const yaw=Math.atan2(dx*s,dz*s),rx=player.x-x,rz=player.z-z
-        let gap=(next===car?90:wrap(next.d-car.d,L))-(next.id>=7?7.1:3.85)
-        if(time%22>=12)for(const stop of stops)if(stop>=car.d)gap=Math.min(gap,stop-car.d-3)
+        const spacing=next===car?90:wrap(next.d-car.d,L)
+        const bumper=(car.id>=7?5.28:2.36)+(next.id>=7?5.28:2.36)
+        let gap=spacing-(next.id>=7?8.84:5.31)
+        for(const [stop,side,walk] of stops){
+          const ahead=stop-car.d
+          if(ahead<0||ahead>39)continue
+          const clearance=ahead-(car.id>=7?5.44:2.35)-3
+          if(clearance>=-.24&&stopForLight(time,side,clearance,car.speed,walk))gap=Math.min(gap,ahead-3)
+        }
         if(Math.abs(rx*dz-rz*dx)<1.59){
           const advance=(rx*dx+rz*dz)*s
           if(advance>0)gap=Math.min(gap,advance-(player.vulnerable===false?3.2:1.14))
@@ -138,10 +203,15 @@ export function traffic(world,map){
           const ahead=(ax*dx+az*dz)*s
           if(ahead>0&&Math.abs(ax*dz-az*dx)<1.28)gap=Math.min(gap,ahead-.85)
         }
-        const wish=clamp(gap*.97,0,speed)
+        const gate=link?.merge
+        if(gate&&(gate.entering?!entering&&(priority||circulating):entering)){
+          const wait=gate.at-11.43-(car.id>=7?5.4:2.38)-car.d
+          if(wait>-.731&&wait<28)gap=Math.min(gap,Math.max(0,wait)*1.84)
+        }
+        const limit=speedOnBend(link,car.d,s,speed)*car.pace,wish=clamp(gap*.91,0,limit)
         const decelerating=car.speed>wish+.32
-        car.speed=clamp(wish,Math.max(0,car.speed-dt*7.86),Math.min(speed,car.speed+dt*2.83))
-        if(gap<.08 && next!==car && wrap(next.d-car.d,L)<(car.id>=7?8:5))car.speed=0
+        car.speed=clamp(wish,Math.max(0,car.speed-dt*7.86),car.speed+dt*2.83)
+        if(next!==car&&dt>0)car.speed=Math.min(car.speed,Math.max(0,(spacing-bumper-1.117)/dt))
         if(car.brake>0){car.brake-=dt;car.speed=0}
         if(rx*rx+rz*rz<70**2)vehicles.push({x,z,dx:dx*s,dz:dz*s,speed:car.speed,half:car.id>=7?5.25:2.26,width:car.id>=7?1.27:.94,car})
         car.d=wrap(car.d+car.speed*dt,L)

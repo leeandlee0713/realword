@@ -1,5 +1,6 @@
 import {counters,specialty} from './specialties.js'
 import {boulevard} from './frontages.js'
+import {podia} from './westEnd.js'
 import {shops} from './art.js'
 import {edges} from './mesh.js'
 
@@ -27,7 +28,8 @@ export function directory(map){
     return [id,board]
   }))
   const buildings=map.buildings.map(([p,type,l,name,h,address,estate])=>{
-    const info=boulevard[address],faces=[],label=estate||name
+    const info=type==='shop'?(podia[name]||boulevard[address]):undefined
+    const faces=[],label=estate||name
     const main=info?.main??(type==='mart'?0:type==='center'?0:undefined)
     let longest=0
     edges(p,(f,w,k)=>{
@@ -37,7 +39,7 @@ export function directory(map){
       let x=-w*.5
       for(const [name,id,bg,fg,width=7,second,title,style] of list){
         const n=w*width/weight
-        const ground=main===k&&['palace','sejong','happy','medical','blue','cinema','hotel'].includes(info.form)
+        const ground=main===k&&['palace','sejong','happy','medical','blue','cinema','hotel','chilbo','woosung','biz','lg'].includes(info.form)
         const fill=bg||(id<0?servicePalette[code(name)%5]:shops[id][2].slice(1))
         const ink=fg||(id<0||bg?'fff9ed':shops[id][3].slice(1))
         const sign=panel(name,fill,ink,second,title,style,ground?2:1)
@@ -48,8 +50,9 @@ export function directory(map){
       }
       faces[k]={bays,f,w,k}
     })
-    const bands=(info?.bands||[]).map(([floor,left,width,name,bg,ink,second,scale=.373])=>({
-      floor,left:left*.01,width:width*.01,scale,sign:panel(name,bg,ink,second,name,'strip',info.form==='happy'||info.form==='palace'?2:1)
+    const bands=(info?.bands||[]).map(([floor,left,width,name,bg,ink,second,scale=.373,face=main,rise])=>({
+      floor,left:left*.01,width:width*.01,scale,face,rise,
+      sign:panel(name,bg,ink,second,name,scale>.5&&info.advertised!==false?'poster':'strip',info.form==='happy'||info.form==='palace'?2:1)
     }))
     const identity=label&&label!==address&&!/^\d+$/.test(label)?
       panel(label,type==='apt'?'e4e2dc':'38424a',type==='apt'?'344b60':'fffaea','',''+label,type==='apt'?'estate':'title',type==='apt'?1:0):null
@@ -61,7 +64,18 @@ export function directory(map){
       '금곡로 190':[[1,.03,1.96]],
       '금곡로196번길 10':[[0,-.28,1.76]],
     }[address]
-    return {faces,info,main,form:info?.form,bands,identity,plate,longest,civic}
+    // A block on the edge of the map can have both long walls outside
+    // the walking area. In that case build a real lobby on the short wall.
+    const inside=face=>{
+      if(!map.extent||type!=='apt')return true
+      const [x,,z]=face.f.point(0,0,2.4),[west,north,east,south]=map.extent
+      return x>=west&&x<=east&&z>=north&&z<=south
+    }
+    const candidates=faces.filter(face=>face&&face.w>=5).sort((a,b)=>b.w-a.w)
+    const entrances=candidates.filter(inside).slice(0,2)
+    if(!entrances.length)entrances.push(...candidates.slice(0,2))
+    const star=label?.includes('서희')&&name==='521'?panel('STARHILLS','424a4f','e8dec3','','STARHILLS','star',3):null
+    return {faces,entrances,info,main,form:info?.form,bands,identity,plate,longest,civic,star}
   })
   const street={}
   function add(key,...data){street[key]=panel(...data)}
@@ -110,6 +124,12 @@ export function directory(map){
   add('nurim','누림공원','435d46','fafaea','Nurim Park')
   add('walking','금곡천 산책로','704831','ffeddf','보행자 우선    •    천천히')
   add('chilbo','칠보산','325e3b','eef4de','Chilbosan')
+  add('sauna','LG 사우나','1b2a44','f3f0e7','','사우나','sauna',2)
+  add('lg','LG빌리지 종합상가','c8acaa','373a3d','','LG빌리지 종합상가','lg',3)
+  add('woori','우리은행','102b5d','fcffff','금곡동지점','우리은행','woori',2)
+  add('church','천주교 상촌성당','7b473b','fff7e3','SANGCHON','천주교 상촌성당','title',2)
+  add('round','회전교차로','156cad','fefefe','','회전교차로','round')
+  add('school30','30','44454a','fcfff7','','30','slow30')
   const result={buildings,panels:[...panels.values()],street}
   cache.set(map,result)
   return result

@@ -8,21 +8,31 @@ const sans='Arial,"Malgun Gothic","Apple SD Gothic Neo",sans-serif'
 
 // Lay out large fascias before short street numbers. Each tile has a solid
 // edge so even mipmapped, oblique signage doesn't bleed into adjacent signs.
+export function signLayout(panels,limit=4096){
+  const styles=[[126,54],[172,48],[224,58],[448,96],[174,264]]
+  const size=s=>s.style==='flag'?[144,96]:styles[s.size+1]
+  const entries=panels.slice().sort((a,b)=>size(b)[1]-size(a)[1]||size(b)[0]-size(a)[0])
+  // First fit into descending rows, even across different aspect ratios.
+  // Keep all large labels intact on a device that can fit them.
+  for(let factor=1;factor>=.21;factor-=.025){
+    const shelves=[]
+    let bottom=0
+    const rects=entries.map(sign=>{
+      const [w,h]=size(sign).map(n=>2*Math.floor(n*factor*.5))
+      let line=shelves.find(r=>r.x+w<=limit)
+      if(!line){line={x:0,y:bottom};shelves.push(line);bottom+=h}
+      const rect=[line.x,line.y,w,h]
+      line.x+=w
+      return rect
+    })
+    const height=Math.ceil(bottom/16)*16
+    if(height<=limit)return {entries,rects,width:limit,height}
+  }
+  throw Error('Sign bank overflow')
+}
 export function makeDirectoryAtlas(map){
   const canvas=document.createElement('canvas')
-  const width=4096
-  const styles=[[128,60],[176,56],[256,64],[456,96],[174,264]]
-  const entries=directory(map).panels.slice().sort((a,b)=>b.size-a.size)
-  let x=0,y=0,line=0
-  const rects=entries.map(sign=>{
-    const [w,h]=sign.style==='flag'?[144,96]:styles[sign.size+1]
-    if(x+w>width){x=0;y+=line;line=0}
-    const rect=[x,y,w,h]
-    x+=w;line=Math.max(line,h)
-    return rect
-  })
-  const height=Math.ceil((y+line)/32)*32
-  if(height>4096)throw Error('Sign bank overflow')
+  const {entries,rects,width,height}=signLayout(directory(map).panels)
   canvas.width=width;canvas.height=height
   const ctx=canvas.getContext('2d',{alpha:false})
   entries.forEach(({key,bg,fg,title,second,style,name},i)=>{
@@ -59,6 +69,51 @@ export function makeDirectoryAtlas(map){
         }
         ctx.restore()
       }
+    }else if(style==='lg'){
+      ctx.save();ctx.scale(6.8,1)
+      text('LG',37.65,17,20,fg,39,sans)
+      fill('#224364',28,31,20,69)
+      for(const [q,i] of [['빌리지',27],['종합상가',49]]){
+        for(const [n,c] of Array.from(q).entries()){
+          text(c,i+1,42+n*14,14,'#263446',15)
+          text(c,i,41+n*14,14,'#eadad2',15)
+        }
+      }
+      ctx.restore()
+    }else if(style==='star'){
+      ctx.save()
+      ctx.scale(5.12,1)
+      ctx.strokeStyle='#64b2a1';ctx.lineWidth=2.9
+      ctx.beginPath();ctx.moveTo(16,13);ctx.lineTo(48,2);ctx.lineTo(75,11);ctx.lineTo(47,17);ctx.lineTo(16,9);ctx.stroke()
+      ctx.restore();ctx.save()
+      ctx.translate(256,60);ctx.rotate(Math.PI/2);ctx.scale(.18,1.95)
+      text(title,0,0,68,fg,425,serif,600)
+      ctx.restore()
+    }else if(style==='sauna'){
+      for(let i=6;i<512;i+=17)fill('#8896a7',i,0,2,100)
+      text('L   ♨   G',256,23,43,'#fff5ee',452,sans)
+      text('♨',256,19,46,'#d54349',115)
+      text('사 우 나',256,73,54,fg,453)
+    }else if(style==='woori'){
+      ctx.beginPath();ctx.arc(67,50,38,0,Math.PI*2);ctx.fillStyle='#3bbefa';ctx.fill()
+      ctx.beginPath();ctx.ellipse(67,56,37,11,0,Math.PI,2*Math.PI);ctx.fillStyle='#f2f4fb';ctx.fill()
+      text(title,260,51,62,fg,257)
+      text(second,451,66,24,'#dbdddd',84)
+    }else if(style==='round'){
+      ctx.save();ctx.translate(256,50);ctx.scale(5.12,1)
+      for(let j=0;j<3;j++){
+        ctx.strokeStyle=fg;ctx.lineWidth=6
+        ctx.beginPath();ctx.arc(0,0,29,1.66,.104,true);ctx.stroke()
+        ctx.beginPath();ctx.moveTo(17,4);ctx.lineTo(29,-11);ctx.lineTo(40,4);ctx.fillStyle=fg;ctx.fill()
+        ctx.rotate(2*Math.PI/3)
+      }
+      ctx.restore()
+    }else if(style==='slow30'){
+      ctx.save();ctx.translate(256,50);ctx.scale(5.12,1)
+      ctx.strokeStyle=fg;ctx.lineWidth=4
+      ctx.beginPath();ctx.arc(0,0,46,0,Math.PI*2);ctx.stroke()
+      text('30',0,4,66,fg,72,sans)
+      ctx.restore()
     }else if(style==='slow'){
       text('어린이',256,23,42,fg,481)
       text('보호구역',256,76,42,fg,481)
@@ -125,6 +180,31 @@ export function makeDirectoryAtlas(map){
       text(title.slice(4),308,51,74,fg,356)
     }else if(style==='home'){
       text(title,256,53,90,fg,441,sans)
+    }else if(style==='poster'){
+      fill('#ffffff32',0,0,512,3)
+      fill('#00000036',0,96,512,4)
+      const tint=name.length%3===0?'#fff6cc':fg
+      if(second){
+        fill('#00000024',0,70,512,26)
+        text(title,256,37,57,fg,466,regular,900)
+        text(second,256,83,22,tint,437,regular,700)
+      }else text(title,256,51,69,fg,457)
+      // Vertical rubber seals on the panels carrying a window graphic.
+      const n=name.length>6?5:3
+      for(let i=1;i<n;i++){
+        fill('#181e285f',i*512/n,0,4,100)
+        fill('#ffffff69',i*512/n+4,0,1.5,100)
+      }
+    }else if(style==='sim'){
+      text(title,256,37,59,fg,445)
+      fill('#ffffff',0,71,512,28)
+      ;['SKT','KT','LG U+'].forEach((a,i)=>text(a,91+164*i,86,24,['#e34a2a','#132330','#c33662'][i],133,sans))
+    }else if(style==='bank'){
+      text('KB',86,52,72,'#e9a937',126,sans)
+      text('국민은행',320,50,69,fg,285)
+    }else if(style==='paris'){
+      text(title,256,42,69,'#f9f2db',474,serif,700)
+      text('B A K E R Y    &    C A F É',256,84,19,'#f1e5bd',315,sans,500)
     }else if(style==='estate'){
       text(title,256,49,66,fg,438)
     }else{

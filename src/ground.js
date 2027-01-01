@@ -1,3 +1,4 @@
+import {diagonals} from './signals.js'
 import {MeshData,FX,Frame,origin} from './mesh.js'
 import {Track} from './space.js'
 import {waterLevel} from './water.js'
@@ -47,15 +48,18 @@ export function ground(world,map){
     m.ribbon(p,0,w,.072,0xd0d0d7,'asphalt',FX.road,7)
   }
   for(const [w,p] of map.marks){
+    const [x,z]=p[0]
+    const school=w>18&&x<-1032&&z>30&&z<375
+    if(w<9&&Math.hypot(x+1049.82,z+5.98)<52)continue
     if(w>=11){
       for(const sign of [-1,1]){
-        m.ribbon(p,sign*.14,.12,.081,0xffbc36)
+        m.ribbon(p,sign*(school?1.248:.14),.12,.081,0xffbc36)
         m.ribbon(p,sign*(w*.5-.39),.115,.082,0xf5eece)
-        const n=w>18?3:2
+        const n=!school&&w>18?3:2
         const track=new Track(p)
         for(let lane=1;lane<n;lane++){
           for(let k=1;k<track.length-1;k+=7.4){
-            const [x,z,u,v]=track.at(k,sign*lane*w*.5/n)
+            const [x,z,u,v]=track.at(k,sign*(school?5.922:lane*w*.5/n))
             m.floor(new Frame(x,z,u,v),0,.081,0,3.7,.14,0xe1ded4)
           }
         }
@@ -96,6 +100,16 @@ export function ground(world,map){
       // Direction arrow on approach to crosswalk.
       m.floor(f,9.2,.089,-w*.25,3.1,.23,0xf2eee3)
       for(const sign of [-1,1])m.floor(f.move(7.94,-w*.25+.259*sign,.57*sign),0,.089,0,1.14,.21,0xf2eee3)
+    }
+  }
+  // Diagonal zebra stripes appear between the four parallel crossings.
+  // Share a clear diamond in the middle to avoid superimposed markings.
+  for(const [[x,z],[a,b]] of diagonals){
+    const d=Math.hypot(a-x,b-z)
+    const f=new Frame((x+a)/2,(z+b)/2,(a-x)/d,(b-z)/d)
+    for(const s of [-1,1]){
+      for(let u=2.43;u<d/2-2.33;u+=.867)m.floor(f,u*s,.092,0,.444,3.189,0xebeae4)
+      for(const v of [-1,1])m.floor(f,.232*d*s,.094,1.677*v,d*.323,.104,0xe8e5d8)
     }
   }
   world.tiles(m,false,288)

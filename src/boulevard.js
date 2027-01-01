@@ -1,3 +1,5 @@
+import {westFixtures,westItem,westPaint} from './westProps.js'
+import {lgFurniture,lgPaint,lgItem} from './lgRoad.js'
 import {Frame,FX,shade} from './mesh.js'
 import {random,rad} from './space.js'
 
@@ -22,6 +24,7 @@ bayRow(106.41,174,0,2.64,[0,1,-1,4,2])
 bayRow(132.91,174,0,2.67,[4,0,3,-1,1])
 bayRow(106.62,179.29,-90,-2.67,[5,4,0])
 bayRow(143.96,179.55,90,2.69,[3,-1,0,4,1])
+const districtCars=[]
 export function curbside(){
   const elements=[]
   const add=(kind,f,w,d,h,opt=0)=>elements.push({kind,f,w,d,h,opt})
@@ -73,9 +76,13 @@ export function curbside(){
     const f=new Frame(x,z,(X-x)/d,(Z-z)/d)
     for(let k=.893;k<d;k+=2.49)add('bollard',f.move(k,0),.218,.218,.856)
   }
+  westFixtures(add)
+  districtCars.length=0
+  lgFurniture(add,districtCars)
   return elements
 }
 const list=curbside()
+carParks.push(...districtCars)
 export function blockFixtures(rectangle){
   for(const {f,id} of carParks)if(id>=0)rectangle(f.x,f.z,f.u,f.v,1.906,4.517,id===1||id===4?1.812:1.539)
   for(const {kind,f,w,d,h} of list){
@@ -300,6 +307,8 @@ function hallItems(m,f,kind,w,d,h,signs){
 export function boulevardStreet(m,signs){
   for(const [i,{f,w,d,h,kind,opt}] of list.entries()){
     if(kind==='wire'||kind==='notice'||kind==='pot')hallItems(m,f,kind,w,d,h,signs)
+    westItem(m,f,kind,opt)
+    lgItem(m,f,kind,w,h,opt,signs)
     if(kind==='hedge')hedge(m,f,w,d,h,i)
     if(kind==='hydrant')hydrant(m,f)
     if(kind==='median')median(m,f,w)
@@ -314,5 +323,7 @@ export function boulevardStreet(m,signs){
   }
   hallSquare(m,signs)
   asphaltDetails(m)
+  westPaint(m)
+  lgPaint(m,signs)
 }
 

@@ -23,6 +23,7 @@ export function facadePosition(d,barriers){
 // Hand-framed street viewpoints complement door-level fast travel.
 // All aim angles are derived from world coordinates, with no Street View
 // imagery, remote viewer or API key in the game.
+const look=(name,x,z,tx,tz,height)=>[name,x,z,Math.atan2(tx-x,z-tz)/rad,-Math.atan2(height,Math.hypot(x-tx,z-tz))]
 const shot=(name,u,v,targetU,targetV,height)=>{
   const [x,,z]=streetGrid.point(u,0,v),[a,,b]=streetGrid.point(targetU,0,targetV)
   return [name,x,z,Math.atan2(a-x,z-b)/rad,-Math.atan2(height,Math.hypot(x-a,z-b))]
@@ -34,10 +35,17 @@ export const viewpoints={
   fire:shot('호매실119안전센터',121.12,93.13,127,130,3.974),
   hotel:shot('아리테호텔타워',121.47,122.28,125,83,11.18),
   boulevard:shot('금곡로 사거리',169.15,125.3,239,90,4.78),
-  home:shot('홈플러스 서수원점',504.27,94.14,526.11,130,12.82),
+  home:shot('홈플러스 서수원점',562.81,96.72,523.6,130.1,15.94),
   hall:shot('금곡동 행정복지센터',162.25,202.92,143.26,203.69,6.152),
+  chilbo:look('칠보프라자',-731.48,10.14,-761.65,15.79,10.88),
+  bank:look('우성메디피아',-706.35,-41.38,-703.16,-6.67,9.76),
+  moa:look('모아미래도 2단지',-780.72,-10.59,-806.18,-65.29,19.63),
+  shops:look('금곡로102번길',-743.91,116.37,-766.41,68.41,5.074),
+  village:look('LG빌리지 종합상가',-1048.03,12.743,-1092.55,21.12,9.68),
+  circle:look('금곡로 회전교차로',-1047.6,21.07,-1049.89,-7.85,4.832),
+  church:look('상촌성당',-1043.41,83.34,-1082.33,77.87,9.013),
 }
-export const sceneKeys={'금곡로196번길 20':'hall','금곡로 201':'royal','금곡로 205':'happy','금곡로 204':'sejong','금곡로 194':'fire','금곡로 193':'hotel','금곡로 236':'home','금곡로 202':'boulevard'}
+export const sceneKeys={'금곡로102번길 15':'shops','금곡로102번길 20':'shops','금곡로102번길 29':'shops','금곡로102번길 30':'shops','금곡로 100':'chilbo','금곡로 106':'bank','금곡로196번길 20':'hall','금곡로 201':'royal','금곡로 205':'happy','금곡로 204':'sejong','금곡로 194':'fire','금곡로 193':'hotel','금곡로 236':'home','금곡로 202':'boulevard'}
 
 export function createIndex(data,doors,plans){
   const rows=[],byBuilding=new Map()
@@ -54,7 +62,7 @@ export function createIndex(data,doors,plans){
     const [,type,levels,name,,address,estate]=data.buildings[i]
     const plan=plans.buildings[i]
     const main=list.find(d=>d.face===plan.main&&d.sign?.style==='lobby')||list.find(d=>d.face===plan.main)||list[0]
-    const scene=sceneKeys[address]
+    const scene=plan.form==='lg'?'village':name==='상촌성당'?'church':name==='모아미래도 2단지 동쪽 상가'||estate?.includes('모아미래도')&&name==='205'?'moa':sceneKeys[address]
     const isShop=!!plan.info
     const building=type==='apt'?main.name.replace(/ 로비$/,''):name||address
     if(building&&building!=='상가'&&building!=='어린이집'){

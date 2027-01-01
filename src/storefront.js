@@ -127,12 +127,12 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
   const far=(x>0?-1:1)*(span-.711)
   if(id%3!==0&&(!label||id!==7))m.wall(f,far,1.129,.219,.407,.76,white,board?.key||'poster'+t,board?FX.local:FX.brand)
   // The top and side of the fascia are solid, and the face has a lit relief print.
-  m.box(f,0,3.286,.167,w-.023,1.272,.385,shade(tint,.61),chrome)
-  m.wall(f,0,3.317,.365,w-.114,1.201,white,label?.key||'brand'+id,label?FX.local:FX.brand)
+  m.box(f,0,3.286,.147,w-.023,1.272,.385,shade(tint,.61),chrome)
+  m.wall(f,0,3.317,.402,w-.114,1.201,white,label?.key||'brand'+id,label?FX.local:FX.brand)
   if(plate){
     const a=x+1.157
     m.box(f,a,2.275,.179,.621,.33,.067,0xd6dadd)
-    m.wall(f,a,2.287,.217,.597,.306,white,plate.key,FX.local)
+    m.wall(f,a,2.287,.233,.597,.306,white,plate.key,FX.local)
   }
   m.box(f,0,3.296,.384,w-.038,.039,.119,frame)
   m.box(f,0,4.513,.384,w-.038,.039,.118,shade(frame,1.4))
@@ -148,8 +148,8 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
     for(const dir of [-1,1])m.box(f,dir*(span-.164),.066,.154,.317,4.49,.454,0x1544a6)
     m.box(f,0,3.192,.433,w,.127,.769,0x1649b9)
     for(let k=0;k<9;k++)m.box(f,w*(k-4)/9,3.18,.676,.372,.025,.058,white)
-  }else if(label?.style==='awning'||[0,1,4,6].includes(t)&&id%5!==2&&!['sub','lobby'].includes(label?.style)){
-    const aw=label?.style==='awning'?0x1c4935:t===0?0x9e4230:t===1?0x263f39:t===6?0x5e3a2c:0x69765f
+  }else if(['awning','paris','sim','fruit'].includes(label?.style)||[0,1,4,6].includes(t)&&id%5!==2&&!['sub','lobby'].includes(label?.style)){
+    const aw=label?.style==='fruit'?0xab3331:label?.style==='paris'?0x13274f:label?.style==='sim'?tint:label?.style==='awning'?(label.name==='빽다방'?0x172f54:0x1c4935):t===0?0x9e4230:t===1?0x263f39:t===6?0x5e3a2c:0x69765f
     const panels=!label&&id%2===0&&t!==1?Math.max(10,Math.floor(w/.307)):6
     for(let j=0;j<panels;j++){
       const a=-span+w*j/panels,b=-span+w*(j+1)/panels
@@ -159,6 +159,43 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
     }
     m.box(f,0,2.701,1.064,w,.019,.037,cream)
     for(const s of [-1,1])m.beam(f.point(s*(span-.098),2.502,.132),f.point(s*(span-.098),2.892,1.02),.024,frame)
+  }
+  if(label?.style==='fruit'){
+    const side=x>0?-1:1
+    for(let k=0;k<2;k++){
+      const rack=f.move(side*(span-.55-.889*k),.944)
+      const h=k?.506:.321
+      m.box(rack,0,.07,0,.79,h,.579,0x805137)
+      m.box(rack,0,h+.07,0,.832,.138,.626,0xb67c35,0x71432e)
+      for(let j=0;j<4;j++)for(let i=0;i<3;i++){
+        const c=[0xe99123,0xa5ad35,0xb83c29,0x79a343][(k*2+Math.floor(rng()*2))%4]
+        m.oval(rack,(j-1.5)*.194,h+.238+rng()*.066,(i-1)*.178,.173,.179,.156,c,6,3)
+      }
+      m.wall(rack,0,h+.122,.344,.339,.169,0xffedc7)
+    }
+  }
+  if(label?.style==='sim'){
+    for(let j=0;j<4;j++){
+      const a=(j<2?-1:1)*(span-.44-.44*(j%2))
+      if(Math.abs(a-x)<.986)continue
+      m.box(f,a,.206,.21,.42,1.588,.052,j%2?0xfce83e:0x952265)
+      m.wall(f,a,.32,.246,.36,1.33,white,'ad'+(j%4),FX.sign)
+    }
+  }
+  if(label?.style==='paris'){
+    for(let i=0;i<3;i++){
+      const h=.045-i*.012
+      m.box(f,0,.079,1.24+i*.286,w-.32,h,.302,0x575859,0x9b9a97)
+      m.wall(f,0,.089,1.398+i*.286,w-.36,.012,0xddddcd)
+    }
+    for(const edge of [-1,1]){
+      const a=edge*(span-.365),b=x+edge*1.395
+      if((a-b)*edge<.57)continue
+      const g=(a+b)/2,r=Math.abs(a-b)
+      for(const end of [a,b])m.box(f,end,.11,1.831,.091,1.018,.091,0x807a73,0xe9dfc6)
+      m.box(f,g,1.104,1.831,r+.12,.067,.101,0xd0cac3)
+      glass.wall(f,g,.205,1.831,r,.87,0x83adab,'street',FX.glaze)
+    }
   }
   if(label&&label.style==='rx'){
     const arm=f.move(span-.19,1.066,Math.PI*.5)

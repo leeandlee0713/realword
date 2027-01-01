@@ -1,3 +1,5 @@
+import {diagonals} from './signals.js'
+import {cx,cz,ringPoint} from './lgRoutes.js'
 import {clamp} from './space.js'
 // Metre grid with a preference for paths, then pavements, then open ground.
 // Buildings, unbridged water and larger fixtures are never traversable.
@@ -19,8 +21,16 @@ export class Navigation{
     }
     for(const p of map.paths)draw(p,'#fff',3.55)
     for(const [n,w,s,p] of map.roads)draw(p,'#eee',w+2*s)
-    for(const [n,w,s,p] of map.roads)draw(p,w>6?'#333':'#666',w+.3)
+    for(const [n,w,s,p] of map.roads)draw(p,w>11?'#000':w>6?'#333':'#666',w+.3)
+    // The ring, both splitter islands and the flares are traffic space.
+    // Crossing stripes are reinstated below, after masking the two legs.
+    if(l<cx&&r>cx&&t<cz&&b>cz){
+      draw(Array.from({length:32},(_,i)=>ringPoint(18.78,i*11.25)),'#000')
+      draw([[-1059,5],[-1036,5],[-1036.76,37],[-1058.271,37]],'#000')
+      draw([[-1040,-26],[-1007,-29],[-1007,-8.39],[-1034,-4]],'#000')
+    }
     for(const [x,z,u,v,w] of map.cross)draw([[x-v*(w/2+1),z+u*(w/2+1)],[x+v*(w/2+1),z-u*(w/2+1)]],'#fff',3.8)
+    for(const p of diagonals)draw(p,'#fff',3.51)
     for(const p of map.bridges)draw(p,'#fff',3.49)
     for(const [p] of map.buildings){draw(p,'#000');draw([...p,p[0]],'#000',1.96)}
     for(const p of map.banks){draw(p,'#000');draw([...p,p[0]],'#000',1.33)}
