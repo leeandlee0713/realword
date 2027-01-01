@@ -79,7 +79,7 @@ export class Interaction{
     const p=this.player
     this.back={x:p.x,z:p.z,yaw:p.yaw}
     // Give the player a clear landing at the pavement when they walked all the way through.
-    if(d.shop>=0&&(p.x-d.x)*Math.sin(d.angle)+(p.z-d.z)*Math.cos(d.angle)<-.69){
+    if((d.shop>=0||d.kind==='arena')&&(p.x-d.x)*Math.sin(d.angle)+(p.z-d.z)*Math.cos(d.angle)<-.69){
       this.back={x:d.x,z:d.z,yaw:Math.PI-d.angle}
     }
     this.room=room(this.world,d)
@@ -208,7 +208,7 @@ export class Interaction{
       }else{
         const h=(a.pose===2?1.4:1.82)*a.scale
         const project=y=>{
-          v.set(a.x,y,a.z).project(this.world.camera)
+          v.set(a.x,y+(this.world.height?.(a.x,a.z)||0),a.z).project(this.world.camera)
           return [(v.x+1)*innerWidth/2,(1-v.y)*innerHeight/2,v.z]
         }
         const [u,y,depth]=project(h),[,bottom]=project(.08)
@@ -264,6 +264,7 @@ export class Interaction{
       case 'borrow': this.choices.library();break
       case 'info': this.choices.info();break
       case 'hoops': this.choices.basket();break
+      case 'snack': this.choices.shop();break
     }
     this.updatePrompt()
   }
@@ -304,7 +305,7 @@ export class Interaction{
     const geo=new T.CircleGeometry(snow?.034:.052,5)
     const petals=new T.InstancedMesh(geo,mat,68)
     const state=Array.from({length:68},()=>[Math.random()*6.28,Math.random()*1.48,2.58+Math.random()*2.64,.73+Math.random()*.62])
-    petals.position.set(o.x,0,o.z);petals.frustumCulled=false
+    petals.position.set(o.x,this.world.height?.(o.x,o.z)||0,o.z);petals.frustumCulled=false
     this.world.outside.add(petals)
     this.leaves={petals,state,t:0,tmp:new T.Object3D()}
     const a=this.life.active.find(a=>dist(o,a)<1.5&&!a.cellar)
@@ -346,7 +347,7 @@ export class Interaction{
     for(const a of this.life.active){
       if(i>=this.bubbles.length)break
       if(!a.said||a.speakUntil<now||a.cellar||dist(this.player,a)>10||!clear(this.player,a))continue
-      v.set(a.x,(a.pose===2?1.66:2.09)*a.scale,a.z).project(this.world.camera)
+      v.set(a.x,(a.pose===2?1.66:2.09)*a.scale+(this.world.height?.(a.x,a.z)||0),a.z).project(this.world.camera)
       if(v.z>1||v.z<0||Math.abs(v.x)>.79||v.y>.67||v.y<-.52)continue
       const x=clamp((1+v.x)*innerWidth/2,106,innerWidth-106),y=(1-v.y)*innerHeight/2
       if(other&&Math.abs(other.x-x)<210&&Math.abs(other.y-y)<58)continue

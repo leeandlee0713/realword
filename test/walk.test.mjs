@@ -1000,3 +1000,112 @@ test('six continuous lane paths at the LG roundabout clear kerbs and give way ac
   assert.ok(dwell>12)
 })
 
+test('terrain keeps every marked road, shore, crosswalk and bridge coplanar with the surface below it',async()=>{
+  const {elevation,subdivide,drape,profile}=await import('../src/terrain.js')
+  const {ground}=await import('../src/ground.js')
+  assert.equal(elevation(214,7),0)
+  assert.ok(elevation(-1080,7)>elevation(-720,7)+4)
+  assert.ok(elevation(-1755,-150)>elevation(-1080,7)+27)
+  assert.ok(elevation(800,80)<0)
+  for(const [x,z] of map.water[0])assert.ok(Math.abs(elevation(x,z)-8.16)<.003)
+  const skyline=new Uint8Array(512*4)
+  profile(-760,0,skyline)
+  assert.ok(skyline[128*4+1]>skyline[384*4+1]+22)
+  let seen=0
+  ground({tiles(m){
+    subdivide(m)
+    const base=m.p.slice()
+    drape(m)
+    assert.equal(m.datum.length,m.p.length/3)
+    for(let j=0;j<m.indices.length;j+=3){
+      const a=m.indices[j]*3,b=m.indices[j+1]*3,c=m.indices[j+2]*3
+      const x=(base[a]+base[b]+base[c])/3,z=(base[a+2]+base[b+2]+base[c+2])/3
+      const y=(base[a+1]+base[b+1]+base[c+1])/3+elevation(x,z)
+      assert.ok(Math.abs((m.p[a+1]+m.p[b+1]+m.p[c+1])/3-y)<.0001)
+      seen++
+    }
+  }},map)
+  assert.ok(seen>50000)
+})
+
+test('a ball rolls downhill, an upright pedestrian stays vertical and indoor props stay level',async()=>{
+  const {elevation}=await import('../src/terrain.js')
+  const {ph,p,world}=fixture()
+  world.height=elevation
+  const x=-750,z=18
+  p.go(x,z-3,0)
+  const item=ph.spawn('ball',x,z,.242)
+  for(let j=0;j<120;j++)ph.update(1/60,[])
+  assert.ok(item.x>x+.052)
+  assert.ok(Math.abs(item.mesh.position.y-item.b.position.y-elevation(item.x,item.z))<.001)
+  const later=new Instances(world,m=>m.box(new Frame(),0,0,0,.42,1.6,.41,0xffd1cb),1,world.materials.person,true,true)
+  later.place(x,z,.2,1,.05,1,1,[0,0,0,0])
+  assert.ok(Math.abs(later.sources[13]-.05-elevation(x,z))<.0001)
+  assert.equal(Math.abs(later.sources[1]),0)
+  assert.equal(Math.abs(later.sources[9]),0)
+  p.go(3,3,0)
+  ph.reset({kind:'arena',half:9,len:14,fixed:[]})
+  world.height=()=>0
+  const indoor=ph.spawn('ball',0,0,.242)
+  for(let j=0;j<60;j++)ph.update(1/60,[])
+  assert.ok(Math.abs(indoor.mesh.position.y-.242)<.02)
+})
+
+test('both arena entrances, raised type and curved banners share the footprint, parking clears the approach',async()=>{
+  const {chilboArena,arenaGates}=await import('../src/arena.js')
+  const {gameDayParking}=await import('../src/plaza.js')
+  const {directory}=await import('../src/directory.js')
+  const {createIndex}=await import('../src/finder.js')
+  const row=map.buildings.find(b=>b[1]==='arena'),plans=directory(map)
+  const m=new MeshData(),p=row[0]
+  chilboArena(m,row,plans.street,true)
+  assert.ok(m.p.every(Number.isFinite)&&m.n.every(Number.isFinite))
+  assert.ok(m.indices.every(i=>i<m.p.length/3))
+  assert.ok(m.c.some((v,i)=>i%4===3&&v===57))
+  assert.ok(Math.abs(Math.max(...m.p.filter((_,i)=>i%3===1))-29.4)<.001)
+  const index=createIndex(map,doors,plans)
+  assert.equal(index('소닉붐',{x:217,z:0})[0].d.kind,'arena')
+  for(const gate of arenaGates(p)){
+    const d=doors.find(q=>q.kind==='arena'&&Math.hypot(q.x-gate.x,q.z-gate.z)<2)
+    assert.ok(d)
+    for(let r=.25;r<17;r+=.2){
+      const [x,,z]=gate.point(0,0,r)
+      assert.ok(!barriers.check(x,z,.341))
+    }
+  }
+  for(const [i,{id,f}] of gameDayParking.entries()){
+    if(id<0)continue
+    for(const {f:b,id:j} of gameDayParking.slice(i+1)){
+      if(j<0)continue
+      const x=b.x-f.x,z=b.z-f.z
+      assert.ok(Math.abs(x*f.u+z*f.v)>2.22||Math.abs(-x*f.v+z*f.u)>4.91)
+    }
+  }
+})
+
+test('practice scoreboard, hoop cords, court seating and snack bar work at long frame times',()=>{
+  const {world,p,ph}=fixture()
+  const gym=room(world,doors.find(d=>d.kind==='arena'))
+  const {position,tint}=world.inside.children[0].geometry.attributes
+  assert.ok(gym.actions.some(q=>q.task==='snack'))
+  assert.equal(gym.actions.filter(q=>q.task==='sit').length,20)
+  const base=position.array.slice(),blank=tint.array.slice()
+  p.barriers=gym.collision
+  ph.reset(gym)
+  for(const s of [-1,1]){
+    p.go(0,s*7.2,s<0?0:180)
+    ph.ball();ph.release()
+    assert.notDeepEqual(tint.array.slice(-2000),blank.slice(-2000))
+    let flex=false
+    for(let j=0;j<21;j++){
+      ph.update(.151,[])
+      if(position.version&&position.array.some((q,k)=>Math.abs(q-base[k])>.004))flex=true
+    }
+    assert.ok(flex)
+  }
+  assert.equal(ph.score,2)
+  assert.equal(ph.shots,2)
+  assert.deepEqual(position.array,base)
+  ph.reset();gym.dispose()
+})
+

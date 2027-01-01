@@ -351,7 +351,7 @@ export function slidingDoors(world,doors){
     for(const y of [.68,1.507])m.beam([0,y,0],[0,y,.081],.026,0x807a6b,.026,6)
     line(m,origin,-.007,.689,.104,.009,.841,0xf2e0b4)
   },132,world.materials.base,false)
-  const list=doors.filter(d=>d.shop>=0).map(d=>({d,key:bayKey(d.x+Math.sin(d.angle)*(1.45-d.side),d.z+Math.cos(d.angle)*(1.45-d.side)),slide:0,dx:Math.sin(d.angle),dz:Math.cos(d.angle)}))
+  const list=doors.filter(d=>d.shop>=0||d.kind==='arena').map(d=>({d,key:bayKey(d.x+Math.sin(d.angle)*(1.45-d.side),d.z+Math.cos(d.angle)*(1.45-d.side)),slide:0,dx:Math.sin(d.angle),dz:Math.cos(d.angle)}))
   let keep=[],px=Infinity,pz=Infinity
   return function update(p,dt,local,life,figures){
     if(Math.abs(px-p.x)+Math.abs(pz-p.z)>7){

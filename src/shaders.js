@@ -3,6 +3,8 @@ import {bulbColour} from './signals.js'
 export const vertex=`
 attribute vec4 tint;
 attribute vec4 txRect;
+attribute float datum;
+varying float vHeight;
 varying vec4 vCol;
 varying vec2 vUV;
 varying vec4 vRect;
@@ -127,6 +129,7 @@ void main(){
     p.y+=bob+.003*sin(clockTime*2.);
     p.x+=.023*cos(phase)*stride;
   #endif
+  vHeight=p.y-datum*.01;
   #ifdef USE_INSTANCING
     p=(instanceMatrix*vec4(p,1.)).xyz;
     n=mat3(instanceMatrix)*n;
@@ -136,10 +139,10 @@ void main(){
   #endif
   vWorld=(modelMatrix*vec4(p,1.)).xyz;
   vNorm=normalize(mat3(modelMatrix)*n);
-  if(fx==3.)vWorld.xz+=vec2(.042,.024)*sin(clockTime*1.33+vWorld.x+vWorld.z*1.6+vWorld.y*.32);
+  if(fx==3.)vWorld.xz+=vec2(.042,.024)*sin(clockTime*1.33+vWorld.x+vWorld.z*1.6+vHeight*.32);
   if(fx==38.){
     float wind=sin(vWorld.x*.48+vWorld.z*.91+clockTime*1.78);
-    vWorld.xz+=vec2(.063,.027)*wind*max(0.,vWorld.y-.109)*vWorld.y;
+    vWorld.xz+=vec2(.063,.027)*wind*max(0.,vHeight-.109)*vHeight;
   }
   gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);
 }`
@@ -149,10 +152,16 @@ varying vec4 vRect;
 varying vec2 vUV;
 varying vec3 vWorld;
 varying vec3 vNorm;
+varying float vHeight;
 uniform sampler2D atlas,retail,localSigns;
 vec4 getTex(){
   if(vRect.z==0.)return vec4(1.);
-  if(vCol.w*255.>40.5||vCol.w*255.>33.5&&vCol.w*255.<35.5)return vec4(1.);
+  if(vCol.w*255.>56.5&&vCol.w*255.<57.5){
+    vec2 uv=vRect.xy+clamp(vUV,.001,.999)*vRect.zw;
+    float mask=textureGrad(localSigns,uv,dFdx(vUV)*vRect.zw,dFdy(vUV)*vRect.zw).r;
+    return vec4(1.,1.,1.,mask);
+  }
+  if((vCol.w*255.>40.5&&vCol.w*255.<57.5)||vCol.w*255.>33.5&&vCol.w*255.<35.5)return vec4(1.);
   vec2 coord=vRect.xy+fract(vUV)*vRect.zw;
   if(vCol.w*255.>39.5&&vCol.w*255.<40.5)return textureGrad(localSigns,coord,dFdx(vUV)*vRect.zw,dFdy(vUV)*vRect.zw);
   if(vCol.w*255.>15.5&&vCol.w*255.<27.5)return textureGrad(retail,coord,dFdx(vUV)*vRect.zw,dFdy(vUV)*vRect.zw);
@@ -211,6 +220,11 @@ void main(){
   vec3 view=cameraPosition-vWorld;
   float d=length(view);
   view/=max(.001,d);
+  if(fx==59.){
+    float sh=pow(1.-abs(view.z),2.);
+    gl_FragColor=vec4(.61,.772,.845,.254+sh*.523);
+    return;
+  }
   if(fx==37.){
     float z=1.-vUV.y;
     float beam=1.-smoothstep(.018+.09*z,.139+.362*z,abs(vUV.x-.5));
@@ -259,11 +273,11 @@ void main(){
   float sun=max(0.,dot(sunVector,n));
   if(fx==3.)sun=sun*.5+.35;
   float shade=shadowAt(vWorld,n,d);
-  float ao=mix(.72,1.,smoothstep(0.,2.5,vWorld.y));
+  float ao=mix(.72,1.,smoothstep(0.,2.5,vHeight));
   if(n.y>.65)ao=1.;
   float env=.82+.18*n.y+.045*n.x;
   vec3 field=indoors<.5?texture2D(pools,(vWorld.xz+poolUV.xy)*poolUV.zw).rgb:vec3(0.);
-  float band=1.-smoothstep(1.21,7.36,vWorld.y);
+  float band=1.-smoothstep(1.21,7.36,vHeight);
   float lamp=field.r*night*band,display=field.g*night*band;
   vec3 spill=vec3(1.,.531,.236)*lamp+vec3(.398,.54,.66)*display;
   vec3 light=ambient*env*ao+direct*(sun*shade);
@@ -389,16 +403,23 @@ void main(){
     lit=mix(lit*variation,lit*.79+ambient*vec3(.235,.258,.241),mortar);
     lit*=.977+.041*hash(floor(vWorld.xz*179.)+floor(vWorld.y*317.));
   }
-  if(fx==42.){
+  if(fx==42.||fx==56.){
     // Dry-jointed aluminium and precast wall panels.
-    vec2 uv=fract(vUV);
+    vec2 sheet=vUV;
+    if(fx==56.)sheet.x+=mod(floor(sheet.y),2.)*.5;
+    vec2 uv=fract(sheet);
     vec2 aa=clamp(fwidth(vUV),vec2(.001),vec2(.22));
     vec2 groove=smoothstep(vec2(.004)-aa,vec2(.009)+aa,min(uv,1.-uv));
-    float tone=hash(floor(vUV));
+    float tone=hash(floor(sheet));
     float fade=1.-smoothstep(23.,123.,d);
     float noise=hash(floor(vWorld.xz*128.)+floor(vWorld.y*139.));
     lit*=.935+.065*tone+fade*(.039*noise-.27*(1.-groove.x*groove.y));
     lit+=haze*(.036+.06*rim);
+    if(fx==56.){
+      vec3 ray=reflect(-view,n);
+      float sheen=pow(max(0.,dot(ray,sunVector)),16.);
+      lit=mix(lit,base*ambient,.29)+(.11+.16*rim)*mix(haze,zenith,smoothstep(.0,.6,ray.y))+.22*sheen*direct;
+    }
   }
   if(fx==3.){
     lit=base*(ambient*.88+direct*(.19+sun*shade));
@@ -488,7 +509,7 @@ ${bulbColour}
     }
     if(fx==10.)lit+=spill*rim*.147;
   }
-  if(snow>0. && up>.91 && vWorld.y>.26 && fx==0.)lit=mix(lit,vec3(.72,.78,.88),snow*.62);
+  if(snow>0. && up>.91 && vHeight>.26 && fx==0.)lit=mix(lit,vec3(.72,.78,.88),snow*.62);
   if(indoors>.5){
     vec2 p=vWorld.xz;
     float pool=.5+.5*cos(p.x*1.55)*cos(p.y*1.42);
@@ -504,6 +525,30 @@ ${bulbColour}
     if(fx==2.||fx==6.||fx==11.)lit=base*1.04;
     if(fx==1.)lit=base*lamp+.13*rim;
     if(fx==5.)lit=base*mix(1.1,.41,night);
+  }
+  if(fx==58.){
+    // FIBA-style court lines in metres, filtered even at grazing angles.
+    vec2 q=abs(vWorld.xz);
+    float aa=clamp(.5*length(fwidth(vWorld.xz)),.007,.146);
+    vec2 basket=vec2(q.x,q.y-11.74);
+    float key=max(q.x-2.489,7.61-q.y);
+    float block=1.-smoothstep(-aa,aa,key);
+    float foul=abs(length(vec2(q.x,q.y-7.61))-1.76);
+    float arc=abs(q.y<10.326?length(basket)-6.731:q.x-6.583);
+    float edge=min(7.463-q.x,13.49-q.y);
+    float paint=min(min(foul,arc),min(q.y,abs(length(q)-1.804)));
+    if(basket.y<=.0)paint=min(paint,abs(length(basket)-1.277));
+    if(abs(q.x-2.624)<.152&&q.y>8.53&&q.y<11.45)paint=min(paint,abs(fract((q.y-8.677)/.863+.5)-.5)*.863);
+    paint=min(paint,min(edge,abs(key)));
+    float mark=1.-smoothstep(.039-aa,.039+aa,paint);
+    vec3 court=mix(lit,vec3(.076,.193,.274),block);
+    court=mix(court,mix(vec3(.087,.112,.14),vec3(.979,.968,.91),step(key,.16)),mark);
+    vec3 ray=reflect(-view,n);
+    vec2 pos=vWorld.xz+ray.xz*15.86/max(.066,ray.y);
+    vec2 beams=abs(fract(pos/vec2(4.19,4.56)+.5)-.5);
+    float fixtures=exp(-dot(beams*vec2(3.,7.),beams*vec2(3.,7.)))*smoothstep(.1,.38,ray.y);
+    float sit=smoothstep(4.7,8.96,q.x)*.121+smoothstep(9.5,13.2,q.y)*.15;
+    lit=court*(1.-sit)+vec3(.128,.136,.154)*rim+vec3(.157,.14,.12)*fixtures;
   }
   if(fx==30.||fx==31.){
     float diffuse=dot(n,normalize(vec3(-.29,.898,.36)));
@@ -549,15 +594,15 @@ ${bulbColour}
   }
   if(fx==36.)lit=base*(.763+.461*night)+.045;
   if(fx==38.){
-    float root=smoothstep(.034,.33,vWorld.y);
+    float root=smoothstep(.034,.33,vHeight);
     float glow=max(dot(-n,sunVector),0.);
     lit=base*(ambient*(.69+.28*root)+direct*shade*(.14+.55*sun+.33*glow));
     lit*=.66+.34*root;
     lit=mix(lit,vec3(.66,.735,.81),snow*root*.47);
   }
   if(fx==39.){
-    float wet=smoothstep(.0,.187,vWorld.y-.007);
-    vec2 rock=vWorld.xz+vWorld.y*vec2(.32,.715);
+    float wet=smoothstep(.0,.187,vHeight-.007);
+    vec2 rock=vWorld.xz+vHeight*vec2(.32,.715);
     float grit=noise2(rock*18.15)+.76*noise2(rock*39.);
     lit*=mix(.576,.998,wet)*(.73+.27*grit);
     lit+=haze*.15*rim*(1.-wet);
@@ -570,7 +615,7 @@ ${bulbColour}
     lit=base*ao*vec3(1.,.99,.96)*(.93+.12*night);
     lit+=pow(base,vec3(4.))*vec3(.10,.093,.065);
   }
-  if(fx==17.||fx==40.){
+  if(fx==17.||fx==40.||fx==57.){
     float wash=.5+.5*sin(vUV.x*19.4);
     lit=base*(.82+.11*shade*sun+.14*night+.047*wash);
     lit+=pow(base,vec3(4.))*(.135+.205*night);
@@ -629,9 +674,7 @@ export const skyF=sample.slice(sample.indexOf('float hash'))+`
 varying vec3 dir;
 uniform vec3 zenith,haze,sunVector;
 uniform float clockTime,night,snow,dusk;
-float hills(float a){
-  return .6*noise2(vec2(a*5.,5.))+.25*noise2(vec2(a*19.,9.))+.1*noise2(vec2(a*81.,2.))+.05*noise2(vec2(a*299.,1.));
-}
+uniform sampler2D ridges;
 void main(){
   vec3 d=normalize(dir);
   float rise=max(0.,d.y);
@@ -646,12 +689,21 @@ void main(){
     float star=hash(floor(d.xz*425./(d.y+.15)));
     c+=vec3(.62,.78,1.)*night*step(.9992,star)*smoothstep(.14,.55,rise)*(1.-snow)*(1.-dusk);
   }
-  if(d.y<.24){
-    float a=atan(d.x,d.z),r=.054+.078*max(-d.x,0.);
-    float k=hills(a)*r+.03;
-    if(d.y<k)c=mix(c,vec3(.29,.46,.53)*(1.-night*.7),.38);
-    if(d.y<hills(a+4.)*r*.8+.014)c=mix(c,vec3(.28,.46,.39)*(1.-night*.8),.38);
-    if(d.y<.002)c=haze;
+  if(d.y<.395&&d.y>-.017){
+    float a=atan(d.x,d.z);
+    vec3 crest=texture2D(ridges,vec2(.5+a*.159154943,.5)).rgb;
+    float foliage=(noise2(vec2(a*347.,.81))-.47)*.0031;
+    float k=crest.r*.18214+.0028+foliage;
+    float j=crest.g*.39844+.0015+foliage*1.53;
+    float tangent=d.y/max(.01,length(d.xz));
+    float mist=(1.-snow*.62)*(1.-dusk*.76);
+    vec3 farTone=vec3(.31,.451,.527)*(1.-night*.78);
+    vec3 woods=mix(vec3(.29,.425,.446),vec3(.169,.312,.224),crest.b)*(1.-night*.8);
+    float woodland=noise2(vec2(a*75.,d.y*64.))-.47;
+    woods+=woodland*.058+.044*foliage;
+    if(tangent<k)c=mix(c,farTone,mist*.29);
+    if(tangent<j)c=mix(c,woods,mist*(.24+.369*crest.b));
+    c=mix(haze,c,smoothstep(-.006,.012,tangent));
   }
   gl_FragColor=vec4(c,1.);
 }`

@@ -143,7 +143,7 @@ export class Choices{
     else this.info()
   }
   shop(note){
-    const n=this.n,d=this.door
+    const n=this.n,d=this.door?.kind==='arena'?{kind:'grocery',name:'라온매점'}:this.door
     if(!d||!goods[d.kind])return
     this.menu(d.name,this.cash,note||'게임 속 상품과 가격이에요. 결제한 물건은 가방에 들어갑니다.',[
       ...forSale(d,goods).map(([item,cost,txt])=>[item,()=>this.menu(item,d.name+'  ·  '+this.cash,txt,[
@@ -266,7 +266,7 @@ export class Choices{
   }
   basket(){
     const c=this.c
-    this.menu('자유투 연습','서수원칠보체육관  ·  '+c.ph.score+'골','골대를 바라보고 멈춰 서서 E로 공을 던져 보세요. B를 누르면 멀리 굴러간 공도 다시 손에 쥡니다. 움직이거나 뛰면서 던지면 공의 궤적이 바뀌어요.',[
+    this.menu('자유투 연습','서수원칠보체육관  ·  '+c.ph.shots+'회 시도 중 '+c.ph.score+'골','골대를 바라보고 멈춰 서서 E로 공을 던져 보세요. B를 누르면 멀리 굴러간 공도 다시 손에 쥡니다. 움직이거나 뛰면서 던지면 공의 궤적이 바뀌어요.',[
       ['자유투 위치로',()=>{c.close();c.stand();c.player.go(0,-7.2,0);c.player.pitch=-.055;c.ph.ball()}],
       ['지금 위치에서 공 들기',()=>{c.close();c.stand();c.ph.ball()}],
       ['기록 보기',()=>this.journal()]

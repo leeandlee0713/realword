@@ -20,6 +20,7 @@ export function kickOff(speed,side){
 export class Physics{
   constructor(world,player,impact,notify){
     this.world=world;this.player=player;this.impact=impact;this.notify=notify
+    this.slope={x:0,z:0}
     this.sim=new C.World({gravity:v(0,-9.81,0),allowSleep:true})
     this.sim.broadphase=new C.SAPBroadphase(this.sim)
     this.sim.solver.iterations=13
@@ -32,7 +33,23 @@ export class Physics{
     ground.quaternion.setFromEuler(-Math.PI/2,0,0)
     this.sim.addBody(ground)
     this.parts=[];this.links=[];this.obstacles=[];this.loose=[];this.ragdoll=null;this.held=null;this.spare=0
-    this.anchor={x:-8000,z:0};this.cooldown=0;this.vy=0;this.score=0
+    this.anchor={x:-8000,z:0};this.cooldown=0;this.vy=0;this.score=0;this.shots=0
+    // Evaluate every fixed physics step even when drawing slowly. Interpolate
+    // the exact crossing instead of counting a basket from its end position.
+    this.sim.addEventListener('postStep',()=>{
+      if(!this.room?.ball)return
+      for(const q of this.loose){
+        if(q===this.held||q.kind!=='ball'||q.made)continue
+        const a=q.b.previousPosition,b=q.b.position
+        if(a.y<3.05||b.y>=3.05)continue
+        const t=(a.y-3.05)/(a.y-b.y),x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t
+        if(Math.hypot(x,Math.abs(z)-11.74)>.271)continue
+        q.made=true
+        this.score++
+        this.room.net?.(0,Math.sign(z));this.room.scoreboard?.(this.score,this.shots)
+        this.notify('골인!  ·  '+this.score+'골')
+      }
+    })
     this.neighbors=new Map();this.room=null;this.inAir=false
     player.lift=0;player.hat=0;player.pose=0
   }
@@ -52,7 +69,7 @@ export class Physics{
     this.anchor={x:p.x,z:p.z}
     if(this.room){
       for(const {x,z,w,d,h} of this.room.fixed)this.fixed(x,h/2,z,w,h,d)
-      this.fixed(0,this.room.ball?10.4:4.38,0,this.room.half*2.1,.24,this.room.len*2.1)
+      this.fixed(0,this.room.ball?18.72:4.38,0,this.room.half*2.1,.24,this.room.len*2.1)
       if(this.room.ball){
         for(let s of [-1,1]){
           this.fixed(0,3.6,s*12.22,2.29,1.54,.13)
@@ -90,12 +107,14 @@ export class Physics{
     this.clearWalls()
     this.anchor.x=Infinity
     this.vy=0;this.player.lift=0;this.inAir=false
-    this.player.pose=0;this.cooldown=1.35;this.score=0
+    this.player.pose=0;this.cooldown=1.35;this.score=0;this.shots=0
+    room?.scoreboard?.(0,0)
     if(room?.ball){this.spawn('ball',...room.ball);this.walls(true)}
   }
   jump(){
     if(this.ragdoll||this.inAir||this.player.pose===2)return
     this.inAir=true;this.vy=4.04
+    this.takeoff=this.world.height?.(this.player.x,this.player.z)||0
   }
   clearItems(){
     for(const q of this.loose){
@@ -149,6 +168,7 @@ export class Physics{
     if(!q)return
     const p=this.player,dir=power===0?p.face:Math.PI-p.yaw
     const dx=Math.sin(dir),dz=Math.cos(dir)
+    q.made=false
     q.b.position.set(p.x+dx*.64,1.26+p.lift,p.z+dz*.64)
     q.b.quaternion.setFromEuler(0,p.face,0)
     const v0=q.kind==='ball'?8.81:4.11
@@ -156,6 +176,7 @@ export class Physics{
     let vX=dx*v0*Math.cos(angle)*power,vY=v0*Math.sin(angle)*power,vZ=dz*v0*Math.cos(angle)*power
     // A stationary release toward the rim uses a gravity arc. The rim and board remain physical.
     if(power&&q.kind==='ball'&&this.room?.ball){
+      this.shots++;this.room.scoreboard?.(this.score,this.shots)
       const rx=-q.b.position.x,rz=(dz<0?-11.74:11.74)-q.b.position.z
       const l=Math.hypot(rx,rz)
       if(l<15&&l>1.18&&(dx*rx+dz*rz)/l>.912){
@@ -166,7 +187,7 @@ export class Physics{
     q.b.velocity.set(vX+p.vx*.71,vY,vZ+p.vz*.71)
     q.b.angularVelocity.set(-dz*6*power,power*2,dx*6*power)
     this.sim.addBody(q.b)
-    q.prevY=q.b.position.y;q.b.wakeUp()
+    q.b.wakeUp()
     q.shadow.visible=true;this.held=null;p.pose=0
   }
   hit(car,side){
@@ -276,7 +297,9 @@ export class Physics{
     if(!this.ragdoll){
       if(this.inAir){
         this.vy-=9.81*dt
-        p.lift=Math.max(0,p.lift+this.vy*dt)
+        const base=this.world.height?.(p.x,p.z)||0
+        p.lift=Math.max(0,p.lift+this.vy*dt+this.takeoff-base)
+        this.takeoff=base
         if(p.lift===0)this.inAir=false
       }
       for(const c of vehicles){
@@ -300,6 +323,19 @@ export class Physics{
     for(const q of this.loose){
       const {b}=q
       if(q===this.held)continue
+      // Cannon runs in metres above local grade. Resolve gravity down the
+      // tangent when a round prop is in contact and its world-space drop
+      // when airborne. The indoor basketball court stays exactly level.
+      if(this.world.height&&!this.room){
+        const {x,y,z}=b.position
+        q.base=this.world.height(x,z,this.slope)
+        q.airborne=y>(q.kind==='ball'?.258:.34)
+        if(!q.airborne&&q.kind==='ball'&&b.sleepState!==C.Body.SLEEPING){
+          const {x:a,z:c}=this.slope
+          const dv=9.81*dt/(1+a*a+c*c)
+          b.velocity.x-=dv*a;b.velocity.z-=dv*c
+        }
+      }
       const dx=b.position.x-p.x,dz=b.position.z-p.z,d=Math.hypot(dx,dz)
       if(d<.551&&d>.01&&b.position.y<1.6&&p.lift<.32&&!this.ragdoll){
         const contact=(p.vx*dx+p.vz*dz)/d
@@ -326,6 +362,7 @@ export class Physics{
       }
     }
     this.sim.step(1/90,Math.max(dt,.00001),16)
+    this.room?.net?.(dt)
     for(const q of this.loose){
       const {mesh,b,shadow}=q
       if(q===this.held){
@@ -333,25 +370,25 @@ export class Physics{
         const reach=p.first?.76*Math.cos(p.pitch)-.31*Math.sin(p.pitch):.437
         const aside=p.first?.26:0
         const y=p.first?1.69-.313*Math.cos(p.pitch)-.76*Math.sin(p.pitch):1.162
-        mesh.position.set(p.x+Math.sin(angle)*reach-Math.cos(angle)*aside,y+p.lift,p.z+Math.cos(angle)*reach+Math.sin(angle)*aside)
+        mesh.position.set(p.x+Math.sin(angle)*reach-Math.cos(angle)*aside,y+p.lift+(this.world.height?.(p.x,p.z)||0),p.z+Math.cos(angle)*reach+Math.sin(angle)*aside)
         mesh.rotation.set(0,angle,0)
         mesh.visible=true
         continue
       }
       mesh.visible=true
-      const {x,y,z}=b.position
+      const {x,z}=b.position
+      const lift=this.world.height?.(x,z)||0
+      if(q.airborne&&!this.room)b.position.y+=q.base-lift
+      const y=b.position.y
       q.x=x;q.z=z
-      if(this.room?.ball&&q.kind==='ball'&&q.prevY>=3.05&&y<3.05&&Math.hypot(x,Math.abs(z)-11.74)<.306){
-        this.score++
-        this.notify('골인!  ·  '+this.score+'골')
-      }
-      q.prevY=y;mesh.position.copy(b.position);mesh.quaternion.copy(b.quaternion)
-      shadow.position.set(x,.111,z);shadow.visible=y<3.1
+      mesh.position.set(x,y+lift,z);mesh.quaternion.copy(b.quaternion)
+      shadow.position.set(x,.111+lift,z);shadow.visible=y<3.1
     }
     if(this.ragdoll){
       this.ragdoll.time+=dt
       for(const {body,mesh} of this.parts){
         mesh.position.copy(body.position);mesh.quaternion.copy(body.quaternion)
+        mesh.position.y+=this.world.height?.(body.position.x,body.position.z)||0
       }
       const torso=this.parts[0].body.position
       p.x=torso.x;p.z=torso.z;this.ragdoll.y=clamp(torso.y,.88,4)

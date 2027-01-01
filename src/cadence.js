@@ -12,7 +12,7 @@ export class Cadence{
     if(paint&&gap<180)this.fallback=false
     if(!paint&&gap>86)this.fallback=true
     if(!paint&&!this.fallback)return false
-    if(t-this.lastFrame<(this.fallback?37:0))return false
+    if(t-this.lastFrame<(this.fallback?23:0))return false
     this.lastFrame=t
     return true
   }
@@ -40,8 +40,8 @@ export function drive(frame,paused){
   function monitor(){
     if(document.hidden)return
     pulse(false)
-    const recent=performance.now()-lastAction<4300
-    timer=setTimeout(monitor,clock.fallback&&document.hasFocus()&&recent?38:recent?68:230)
+    const recent=performance.now()-lastAction<10500
+    timer=setTimeout(monitor,clock.fallback&&document.hasFocus()&&recent?24:recent?68:186)
   }
   document.addEventListener('visibilitychange',()=>{
     wake()

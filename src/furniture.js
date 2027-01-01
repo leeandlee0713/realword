@@ -1,4 +1,5 @@
 import {blockFixtures} from './boulevard.js'
+import {plazaBarriers} from './plaza.js'
 // Shared transforms keep visible outdoor furniture and physics in agreement.
 export const directions=[
   [227.9,10.04,.922,-.388,0,-1],[215,67,.391,.92,1,1],[-684,-6.6,-.998,-.052,0,1],
@@ -22,6 +23,8 @@ export function outdoorFurniture(barriers,map){
     barriers.polygon(corners,h)
   }
   blockFixtures(rectangle)
+  const arena=map.buildings?.find(row=>row[1]==='arena')
+  if(arena)plazaBarriers(arena[0],rectangle)
   for(const [i,obj] of map.objects.entries()){
     const rail=railing(...obj,i)
     if(rail)rectangle(...rail,2.78,.075,1.006)

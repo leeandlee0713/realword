@@ -44,8 +44,10 @@ export const viewpoints={
   village:look('LG빌리지 종합상가',-1048.03,12.743,-1092.55,21.12,9.68),
   circle:look('금곡로 회전교차로',-1047.6,21.07,-1049.89,-7.85,4.832),
   church:look('상촌성당',-1043.41,83.34,-1082.33,77.87,9.013),
+  arena:look('수원 KT 소닉붐 아레나',-235.69,-277.61,-188.52,-268.87,10.63),
+  plaza:look('칠보체육관 남쪽 광장',-175.847,-197.56,-160.12,-229.26,6.28),
 }
-export const sceneKeys={'금곡로102번길 15':'shops','금곡로102번길 20':'shops','금곡로102번길 29':'shops','금곡로102번길 30':'shops','금곡로 100':'chilbo','금곡로 106':'bank','금곡로196번길 20':'hall','금곡로 201':'royal','금곡로 205':'happy','금곡로 204':'sejong','금곡로 194':'fire','금곡로 193':'hotel','금곡로 236':'home','금곡로 202':'boulevard'}
+export const sceneKeys={'서수원로577번길 171':'arena','금곡로102번길 15':'shops','금곡로102번길 20':'shops','금곡로102번길 29':'shops','금곡로102번길 30':'shops','금곡로 100':'chilbo','금곡로 106':'bank','금곡로196번길 20':'hall','금곡로 201':'royal','금곡로 205':'happy','금곡로 204':'sejong','금곡로 194':'fire','금곡로 193':'hotel','금곡로 236':'home','금곡로 202':'boulevard'}
 
 export function createIndex(data,doors,plans){
   const rows=[],byBuilding=new Map()
@@ -68,6 +70,7 @@ export function createIndex(data,doors,plans){
     if(building&&building!=='상가'&&building!=='어린이집'){
       add(main,building,[address!==building?address:'',levels+'층',isShop?'건물 앞':''].filter(Boolean).join(' · '),estate,scene?0:1,scene)
     }
+    if(type==='arena'&&list.length>1)add(list[1],'칠보체육관 남쪽 광장',address+' · 출입구','라온매점 체육관 남문',2,'plaza')
     if(isShop){
       const displayed=new Set([building])
       for(const d of list){
@@ -90,7 +93,7 @@ export function createIndex(data,doors,plans){
     const items=[]
     for(const item of rows){
       if(!item.search.includes(key))continue
-      const rank=(item.primary===key?0:item.address===key?1:item.primary.startsWith(key)?2:item.primary.includes(key)?3:4)*8+item.priority
+      const rank=(item.primary===key?0:item.address===key?1:item.primary.startsWith(key)?2:item.primary.includes(key)?3:4)*8+item.priority+(item.d.task==='bus'&&!key.includes('정류장')&&!/^[0-9]/.test(key)?11:0)
       const distance=Math.hypot(item.d.x-from.x,item.d.z-from.z)
       items.push({...item,distance,rank})
     }

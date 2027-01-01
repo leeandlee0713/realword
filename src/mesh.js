@@ -15,7 +15,7 @@ export const origin=new Frame()
 export const FX={plain:0,glass:1,sign:2,leaf:3,water:4,window:5,light:6,ground:7,tail:8,shade:9,road:10,store:11,signal:12,signal2:13,glow:14,bark:15,
   photo:16,brand:17,glaze:18,street:19,metal:20,finish:21,interior:22,plant:23,tiles:24,plaster:25,curtain:26,vent:27,paving:28,tactile:29,
   face:30,skin:31,hair:32,fabric:33,paint:34,carWindow:35,headlamp:36,beams:37,reed:38,rock:39,local:40,ribbon:41,panel:42,clock:43,amber:44,greenSide:45,redSide:46,amberSide:47,pedRed:48,pedGreen:49,
-  balcony:50,rearWindows:51,moaFront:52,moaBack:53,moaGable:54,brick:55}
+  balcony:50,rearWindows:51,moaFront:52,moaBack:53,moaGable:54,brick:55,zinc:56,letter:57,hardwood:58,acrylic:59}
 export const palette={}
 export function color(c){
   if(Array.isArray(c))return c
@@ -129,6 +129,7 @@ export class MeshData{
     g.setAttribute('tint',new T.Uint8BufferAttribute(this.c,4,true))
     g.setAttribute('txRect',new T.Uint16BufferAttribute(this.rect,4,true))
     g.setAttribute('uv',new T.Float32BufferAttribute(this.uv,2))
+    g.setAttribute('datum',new T.Int16BufferAttribute(this.datum||this.p.length/3,1))
     if(this.parts)g.setAttribute('part',new T.Uint8BufferAttribute(this.parts,1))
     g.setIndex(this.indices)
     g.computeBoundingSphere()

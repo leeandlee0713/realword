@@ -13,6 +13,7 @@
 | 건물 윤곽 178개 | [Overture Maps 2026-12-16.0](https://docs.overturemaps.org/attribution/)에서 원자료가 [Qian Shi 외, 2023](https://doi.org/10.5281/zenodo.8174931)인 건물만 골랐습니다. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)을 따르며 저자 명단과 제목은 [출처 표기](../docs/NOTICE.txt)에 있습니다. 원본을 평면 좌표로 변환한 뒤 다른 건물, 도로, 하천과 겹치는 모양을 제외하고 윤곽을 단순화했습니다. |
 | 건축물 높이, 층수, 용도 | [국토교통부 건축물대장 표제부](https://www.data.go.kr/data/15044720/fileData.do) 2026년 11월 자료. 법정동 코드 4111313400에 해당하는 행에서 주소와 동 번호를 대조했습니다. 개별 동이 불확실한 곳에는 단지 대표값이나 층수별 추정치를 썼습니다. |
 | 상점과 상가 | [소상공인시장진흥공단 상가(상권)정보](https://www.data.go.kr/data/15083033/fileData.do) 2026년 9월분에서 건물 단위 위치, 상호와 업종을 참고했습니다. 건축물대장 면적, 건물 기준점과 도로 배치를 이용해 비어 있던 33곳에 추정 윤곽을 그렸습니다. |
+| 경사와 능선 | [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)의 [N37E126](https://s3.amazonaws.com/elevation-tiles-prod/skadi/N37/N37E126.hgt.gz)에서 뽑은 1초 간격 SRTM 표고 자료를 가공했습니다. 건물과 나무의 영향을 줄이고 저수지와 도로 높이를 다듬어 64m 간격 표고 격자를 만들었습니다. 정밀 측량과 차이가 있습니다. SRTM data courtesy of the U.S. Geological Survey. |
 | 거리의 생김새 | [금곡로](https://map.kakao.com/link/roadview/37.273940,126.952395), [칠보프라자](https://map.kakao.com/link/roadview/37.273883,126.941693), [LG빌리지 앞 회전교차로](https://map.kakao.com/link/roadview/37.274000,126.938137)와 [행정복지센터](https://map.kakao.com/link/roadview/37.272865,126.952506) 등 카카오맵 로드뷰를 보며 외장 패널, 창틀, 현판, 차양과 노면을 3D로 만들었습니다. 2026년 7월과 9월 사진, 일부 이면도로의 2019년 8월 사진을 참고했습니다. 거리 사진과 지도 타일은 게임에 포함하지 않았습니다. 로드뷰는 지도의 링크를 사용자가 직접 누를 때 외부에서 열립니다. |
 
 건물 배열은 순서대로 윤곽, 용도, 지상층수, 표시명 또는 동 번호, 높이(m), 도로명주소, 단지명, 자료 구분입니다. 구분의 첫 문자는 OSM(M), Overture를 통해 받은 추가 건물(E), 위치를 추정한 건물(P)을 뜻합니다. 끝에 R이 붙으면 건축물대장 행과 연결한 건물입니다. 높이 0은 층수와 용도에 따른 추정치를 화면에 적용한다는 뜻입니다. 단독주택에는 개별 도로명주소와 건물 이름을 표시하지 않습니다.
@@ -27,10 +28,12 @@
 2. [건축HUB](https://www.hub.go.kr/portal/opn/lps/idx-lgcpt-pvsn-srvc-list.do?opnLgcptTaskSeCd=03)의 건축물대장 표제부에서 시군구코드 41113, 법정동코드 13400을 골라 원래 열 순서와 파이프 구분자를 유지한 UTF-8 텍스트로 준비합니다.
 3. 상가 정보의 경기도 CSV에서 원래 머리글을 유지하고 수원시 권선구를 추출합니다. 파일 인코딩은 UTF-8입니다.
 4. Overture의 building 레이어를 경위도 범위 126.920, 37.256, 126.968, 37.299로 추출해 GeoJSON FeatureCollection으로 저장합니다.
+5. 칠보산 능선과 지면을 만들 때는 위의 `N37E126.hgt.gz`도 준비합니다. `elevation.json`의 cm은 기준 높이 34m에 대한 상대 높이이며, 북쪽부터 동서 방향으로 한 행씩 저장합니다.
 
 ```sh
-python -m pip install "shapely>=2.1,<3"
+python -m pip install "shapely>=2.1,<3" numpy
 python tools/geo.py map.osm register.txt businesses.csv footprints.geojson
+python tools/terrain.py N37E126.hgt.gz
 pnpm test
 pnpm build
 ```
@@ -48,6 +51,20 @@ pnpm build
 `balconies.webp`와 `rear.webp`는 이미지 생성 도구로 프로젝트용 가상 아파트의 전면 발코니와 후면 창호를 제작해 변환한 파일입니다. `src/towers.js`와 `src/shaders.js`에서 창문을 평면도에 맞춰 배열하고 콘크리트, 실내 조명과 유리 반사를 합성합니다. 원근에 따른 구조물과 외장재는 코드로 생성합니다.
 
 건물 70곳은 1층마다 가게 너비, 간판, 문과 상호를 연결했습니다. 공개 자료에 없는 점포별 호수, 면적, 물품과 실내 배치는 게임용 설정입니다. 회전교차로는 차선별로 진입과 회전을 구분하고, 바깥 정류장에 정차하는 버스의 뒤쪽까지 지나간 뒤 차량이 합류하도록 만들었습니다.
+
+## 서수원칠보체육관
+
+[수원시의 체육관 소개](https://www.suwon.go.kr/webcontent/ckeditor/2021/11/22/5163b75b-79a4-4090-b0ed-7dfa7a3e4a59.pdf#page=62), 카카오맵의 2025년 8월 주차장 로드뷰와 [코네스트의 시설 사진](https://www.konest.com/contents/spot_mise_photo.html?id=36425)을 참고했습니다. 건축물대장의 높이 29.4m와 지도 외곽선을 반영했습니다. 정문 위치, 코트 크기와 좌석 배치, 주차 구획, 매점 위치와 가격은 게임에 맞춰 구성했습니다. `roster.webp`는 이 게임용으로 생성한 가상의 농구단입니다. 실제 선수의 사진과 원본 경기장 광고는 넣지 않았습니다.
+
+<details>
+<summary>roster.webp 생성 프롬프트</summary>
+
+A flat 2D print-ready texture sheet for an original Korean basketball hall in a realistic 3D city game. Landscape widescreen aspect ratio 2:1. FULL BLEED. There must be two different extra wide horizontal basketball banners, one exactly above the other, both identical height. Edge-to-edge, no gutters, absolutely no margins or frames, no mockup, no building. At the 50% line a hard horizontal cut separates the two banners. EACH BANNER IS AR 4:1. Photographic realism, high-end sports photography advertising, black, scarlet red, with white bright high contrast studio rim lights on athletes' faces. Rich detailed sports composite photography as used on giant mesh banners.
+TOP HALF: Shoulder portraits of 5 different completely fictional South Korean adult male basketball players in their mid and late twenties, each with a distinct face and hair, wearing stylish sleeveless black basketball jerseys with very thin white and crimson piping, all 5 standing in a powerful close team lineup; medium close up from chest to the top of their heads; heads intact, a little space above hair. Serious and calm game-ready expressions. One has an orange basketball at shoulder level by his head. Backdrop dark charcoal to deep scarlet stadium graphics, diagonal angular stripes, faint white paint speckles, soft lighting. No words anywhere.
+BOTTOM HALF: A DIFFERENT group of 5 fictional adult basketball players, three adult Korean men and two adult black men, all with different faces and different styles of hair, standing together in another team lineup, same black basketball jerseys and same studio lighting, one holding a basketball in the middle. Bold diagonal crimson stripes and abstract electric red speed graphics on black. No faces should cross the boundary between the two banners. Use rim light, bright skin highlights and believable anatomy. 
+Absolutely NO logos, no letters, no sponsorships, no text, no initials, no name tags, no numbers, no watermark, no typography, no spectators, no children. All people are invented original anonymous adult athletes, avoid any resemblance to public figures and existing players. The final image is exactly TWO horizontal strips, with 5 athletes per strip.
+
+</details>
 
 ## 매장 배경
 

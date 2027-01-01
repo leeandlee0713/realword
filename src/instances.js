@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {MeshData} from './mesh.js'
 const matrix=new T.Matrix4(),bounds=new T.Sphere()
+const plane={x:0,z:0}
 export class Instances{
   constructor(world,make,count,material=world.materials.base,shadow=true,rig=false){
     const m=new MeshData(rig)
@@ -11,6 +12,8 @@ export class Instances{
       this.anim.setUsage(T.DynamicDrawUsage)
       geo.setAttribute('gait',this.anim)
     }
+    this.height=world.height
+    this.upright=rig&&material===world.materials.person
     const obj=this.mesh=new T.InstancedMesh(geo,material,count)
     obj.instanceMatrix.setUsage(T.DynamicDrawUsage)
     obj.frustumCulled=false;obj.count=0
@@ -28,7 +31,11 @@ export class Instances{
     const i=this.total||0
     if(i>=this.cap)return
     const c=Math.cos(yaw)*size,s=Math.sin(yaw)*size
-    matrix.set(c*width,0,s*depth,x,0,size,0,y,-s*width,0,c*depth,z,0,0,0,1)
+    if(this.height){
+      y+=this.height(x,z,plane)
+      const dx=this.upright?0:plane.x,dz=this.upright?0:plane.z
+      matrix.set(c*width,0,s*depth,x,(c*dx-s*dz)*width,size,(s*dx+c*dz)*depth,y,-s*width,0,c*depth,z,0,0,0,1)
+    }else matrix.set(c*width,0,s*depth,x,0,size,0,y,-s*width,0,c*depth,z,0,0,0,1)
     matrix.toArray(this.sources,i*16)
     this.total=i+1
     if(this.poses)this.poses.set(gait,i*4)

@@ -15,6 +15,10 @@ await writeFile('docs/index.html',html)
 await writeFile('docs/.nojekyll','')
 const licenses=await Promise.all(['three','cannon-es'].map(async name=>name+'\n\n'+await readFile('node_modules/'+name+'/LICENSE','utf8')))
 const notice=`Realword | 금곡동 산책
+Ground heights and distant ridges, approximated for gameplay
+SRTM data courtesy of the U.S. Geological Survey, via Mapzen Terrain Tiles.
+https://registry.opendata.aws/terrain-tiles/
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
 
 공간 데이터 및 가공 내역
 https://github.com/leeandlee0713/realword/tree/main/data
@@ -45,6 +49,9 @@ https://www.data.go.kr/data/15083033/fileData.do
 
 건물 외관 참고
 카카오맵 로드뷰에서 확인한 거리 일부를 직접 모델링했습니다.
+서수원칠보체육관은 수원시 자료와 코네스트의 시설 사진도 참고했습니다.
+https://www.konest.com/contents/spot_mise_photo.html?id=36425
+현수막 인물은 게임을 위해 새로 만든 가상의 선수입니다.
 원본 거리 사진이나 지도 타일은 이 게임에 들어 있지 않습니다.
 기준 시점에 따라 외관과 입점 현황이 다를 수 있습니다.
 건물 내부, 가상의 인물과 대화, 품목, 가격과 이동 경로는 게임 설정입니다.

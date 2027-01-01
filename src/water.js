@@ -1,13 +1,14 @@
 import * as T from 'three'
+import {elevation} from './terrain.js'
 
 export const waterLevel=.031
 
 // The mirror sees buildings, vegetation, vehicles and sky, but never its
 // own surface. Hold the matching view matrix with the last reflection so
 // the ripples stay anchored as the player turns between updates.
-export function alignMirror(view,mirror){
+export function alignMirror(view,mirror,level=waterLevel){
   mirror.position.copy(view.position)
-  mirror.position.y=waterLevel*2-view.position.y
+  mirror.position.y=level*2-view.position.y
   const {x,y,z,w}=view.quaternion
   mirror.quaternion.set(-x,y,-z,w)
   mirror.fov=view.fov*1.153
@@ -25,7 +26,8 @@ export function shoreCells(water){
     const n=Math.max(1,Math.ceil(Math.hypot(x-a,z-b)/20))
     for(let j=0;j<n;j++){
       const f=(j+.5)/n
-      cells.push(new T.Sphere(new T.Vector3(x+(a-x)*f,waterLevel,z+(b-z)*f),14))
+      const u=x+(a-x)*f,v=z+(b-z)*f
+      cells.push(new T.Sphere(new T.Vector3(u,waterLevel+elevation(u,v),v),14))
     }
   }
   return cells
@@ -56,7 +58,7 @@ export function waterView(water,uniforms,small){
     if(!nearby.some(s=>clip.intersectsSphere(s))){mix.value=0;valid=false;return}
     const interval=quality===2?.089:small?.28:.185
     if(valid&&age<interval&&Math.abs(mirror.aspect-view.aspect)<.03&&Math.abs(mirror.fov-view.fov*1.153)<3.6)return
-    alignMirror(view,mirror)
+    alignMirror(view,mirror,waterLevel+elevation(view.position.x,view.position.z))
     matrix.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
     image.value=null;mix.value=0
     submit(mirror,0)

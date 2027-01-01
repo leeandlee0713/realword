@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {elevation} from './terrain.js'
 
 // Keep a single draw per building, including all near shop fittings.
 // Index ranges are regrouped only as the set of visible bays changes.
@@ -6,7 +7,8 @@ export function beginBay(m,f,w,low,high,reach){
   const start=m.indices.length
   const x=Math.abs(f.u)*w*.5+Math.abs(f.v)*reach+.52
   const z=Math.abs(f.v)*w*.5+Math.abs(f.u)*reach+.52
-  const box=new T.Box3(new T.Vector3(f.x-x,low-.36,f.z-z),new T.Vector3(f.x+x,high+.55,f.z+z))
+  const y=elevation(f.x,f.z),extra=.5+w*.021
+  const box=new T.Box3(new T.Vector3(f.x-x,y+low-extra,f.z-z),new T.Vector3(f.x+x,y+high+extra,f.z+z))
   return ()=>{
     if(m.indices.length===start)return
     const segments=m.segments??=[]

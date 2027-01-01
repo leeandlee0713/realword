@@ -1,3 +1,4 @@
+import {plazaItems} from './plaza.js'
 import {isBranch,scramble} from './signals.js'
 import {origin as o,MeshData,FX,Frame,shade} from './mesh.js'
 import {directory} from './directory.js'
@@ -143,6 +144,8 @@ export function streets(world,map){
   for(const a of directions)routeSign(m,...a)
   const signs=directory(map).street
   boulevardStreet(m,signs)
+  const arena=map.buildings.find(row=>row[1]==='arena')
+  if(arena)plazaItems(m,arena[0],signs)
   map.bus.forEach((b,i)=>busStop(m,b,i,signs))
   // Korean horizontal traffic lights, signal arms and corner guide signs.
   for(const [x,z,u,v,w] of map.cross){

@@ -1,4 +1,5 @@
 import {diagonals} from './signals.js'
+import {plazaFloor} from './plaza.js'
 import {MeshData,FX,Frame,origin} from './mesh.js'
 import {Track} from './space.js'
 import {waterLevel} from './water.js'
@@ -43,6 +44,8 @@ export function ground(world,map){
       }
     }
   }
+  const arena=map.buildings.find(row=>row[1]==='arena')
+  if(arena)plazaFloor(m,arena[0])
   for(const [n,w,s,p] of map.roads){
     m.ribbon(p,0,w+2*s,.05,0xf9fafa,'pave',FX.paving,5.6)
     m.ribbon(p,0,w,.072,0xd0d0d7,'asphalt',FX.road,7)
@@ -135,6 +138,7 @@ export function ground(world,map){
       decor.box(f,0,5.52,0,2.36,.62,9.78,0xbcbab1)
     }
   }
+  decor.isViaduct=true
   world.tiles(decor)
 }
 

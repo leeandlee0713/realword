@@ -1,4 +1,5 @@
-import {edges,Frame} from './mesh.js'
+import {edges} from './mesh.js'
+import {arenaGates} from './arena.js'
 import {directory} from './directory.js'
 import {shops} from './art.js'
 import {random} from './space.js'
@@ -13,6 +14,7 @@ export const uniform=d=>({flower:12,cafe:15,bakery:13,books:14,wear:15,diner:13,
 export const labels={apt:'아파트 로비',house:'주택 현관',public:'동네 안내소',school:'학교 도서실',mart:'식품관',arena:'서수원칠보체육관',center:'금곡동 행정복지센터'}
 export function doorsFor(map,barriers){
   const result=[],plans=directory(map)
+  const extra=[]
   function door(i,frame,x,name,kind,num,face,side=1.45,sign=null){
     const [a,,b]=frame.point(x,0,side)
     const f=frame
@@ -21,6 +23,7 @@ export function doorsFor(map,barriers){
     const d={id:'d'+i+'_'+result.length,building:i,kind,shop:num,face,name,x:a,z:b,side,angle:Math.atan2(-f.v,f.u),task:'enter',radius:kind==='arena'||kind==='center'?7.9:5.65}
     d.address=map.buildings[i][5]||''
     d.sign=sign
+    if(kind==='arena')d.arena=plans.street
     d.district=map.buildings[i][6]||''
     result.push(d)
     return true
@@ -58,7 +61,10 @@ export function doorsFor(map,barriers){
         door(i,f,w*fraction,n,type,-1,k,side,plan.identity)
       }
     }else if(type==='arena'){
-      door(i,new Frame(-147.3,-256.2,.901,.434),0,n,'arena',-1,0,39.8)
+      const [main,plaza]=arenaGates(p)
+      door(i,main,0,n,'arena',-1,0,1.87,plans.street.sonic)
+      // Keep the existing door IDs stable for journal entries.
+      extra.push(()=>door(i,plaza,0,n,'arena',-1,1,1.89,plans.street.sonic))
     }else{
       const estate=map.buildings[i][6]
       const name=type==='apt'?[estate,/^\d+$/.test(n)?n+'동':n,'로비'].filter(Boolean).join(' '):n||labels[type]||'안내 데스크'
@@ -71,6 +77,7 @@ export function doorsFor(map,barriers){
       for(const {f,w,k} of facades)if(door(i,f,0,n||'공동 현관',type==='shop'?'public':type,-1,k,1.35,plan.identity))break
     }
   }
+  for(const add of extra)add()
   return result
 }
 

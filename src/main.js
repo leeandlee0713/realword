@@ -117,6 +117,7 @@ async function start(){
     if(cat.active)catMode(false)
     close();c.beforeTravel()
     if(!player.go(...place.slice(1,4))){toast('이동할 공간을 찾지 못했어요.');return}
+    if(place.length>5&&Number.isFinite(place[5]))player.pitch=place[5]
     c.boxes()
     lastUpdate=lastMap=lastLabel=-1
     player.camDist=undefined;world.setTime(time,true)
@@ -333,6 +334,11 @@ async function start(){
     const first=cat.active||player.camera(world.camera,dt,limited)
     if(cat.active)cat.camera(world.camera,barriers)
     else c.ph.camera(world.camera)
+    world.camera.position.y+=world.height(focus.x,focus.z)
+    if(!cat.active&&!c.room&&!first){
+      const pos=world.camera.position
+      pos.y=Math.max(pos.y,world.height(pos.x,pos.z)+.235)
+    }
     if(!c.room&&(elapsed-lastUpdate>.41 || lastUpdate<0)){
       world.group(world.outside)
       blocks(focus.x,focus.z,world.lite);street(focus.x,focus.z,world.lite);lastUpdate=elapsed

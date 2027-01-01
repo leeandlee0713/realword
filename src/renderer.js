@@ -10,6 +10,7 @@ import {makeDirectoryAtlas} from './localArt.js'
 import {vertex,fragment,depth,skyV,skyF} from './shaders.js'
 import {random,clamp} from './space.js'
 import {waterView} from './water.js'
+import {elevation,drape,subdivide,profile} from './terrain.js'
 const vec=(...a)=>new T.Vector3(...a)
 export const times=[
   {name:'낮',hour:'14:20',sunVector:[.29,.84,.52],ambient:[.67,.735,.82],direct:[.56,.485,.37],zenith:[.21,.57,.90],haze:[.84,.91,.97],night:0,snow:0},
@@ -29,7 +30,7 @@ export async function createRenderer(canvas,map){
   let targetGroup=outside
   camera.rotation.order='YXZ'
   const loader=new T.TextureLoader()
-  const textures=Promise.all([makeAtlas(map),makeRetailAtlas(),loader.loadAsync(portraits),loader.loadAsync(balconyArt),loader.loadAsync(rearArt)])
+  const textures=Promise.all([makeAtlas(map),makeRetailAtlas(),loader.loadAsync(portraits),loader.loadAsync(balconyArt),loader.loadAsync(rearArt),makeDirectoryAtlas(map)])
   const shadowCamera=new T.OrthographicCamera(-49,49,49,-49,.15,260)
   shadowCamera.layers.set(1)
   const small=matchMedia('(pointer:coarse)').matches
@@ -46,13 +47,23 @@ export async function createRenderer(canvas,map){
   const uniforms={atlas:{value:null},shadows:{value:target.depthTexture},movingShadows:{value:mobile.depthTexture},lightMatrix:{value:new T.Matrix4()},movingMatrix:{value:new T.Matrix4()},clockTime:{value:0},quality:{value:1},indoors:{value:0}}
   uniforms.retail={value:null}
   uniforms.clockHands={value:new T.Vector2()}
-  uniforms.localSigns={value:makeDirectoryAtlas(map)}
+  uniforms.localSigns={value:null}
   uniforms.faces={value:null}
   uniforms.balconies={value:null};uniforms.rearWindows={value:null}
   const lighting=lightField(map)
   uniforms.pools={value:lighting.tex}
   uniforms.poolUV={value:lighting.uv}
   uniforms.dusk={value:0}
+  const ridges=new T.DataTexture(new Uint8Array(512*4),512,1)
+  ridges.magFilter=ridges.minFilter=T.LinearFilter
+  ridges.wrapS=T.RepeatWrapping
+  uniforms.ridges={value:ridges}
+  let lastX=Infinity,lastZ=Infinity
+  function height(x,z,slope){
+    if(outside.visible)return elevation(x,z,slope)
+    if(slope){slope.x=0;slope.z=0}
+    return 0
+  }
   for(const k of ['sunVector','ambient','direct','zenith','haze'])uniforms[k]={value:vec()}
   for(const k of ['night','snow'])uniforms[k]={value:0}
   const angles=times.map(t=>{
@@ -130,7 +141,8 @@ export async function createRenderer(canvas,map){
     preview.dispose()
   })
   warmup.removeFromParent()
-  const [atlas,retail,faces,balconies,rearWindows]=await textures
+  const [atlas,retail,faces,balconies,rearWindows,lettering]=await textures
+  uniforms.localSigns.value=lettering
   for(const tex of [balconies,rearWindows]){
     tex.flipY=false;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=2
     tex.needsUpdate=true
@@ -169,11 +181,16 @@ export async function createRenderer(canvas,map){
   }
   function mesh(data,shadow=true,material=materials.base){
     if(!data.indices.length)return
+    if(targetGroup===outside&&!data.datum)drape(data)
     return add(new T.Mesh(data.geometry(),material),shadow)
   }
   // Share vertex buffers and bind one small index buffer per spatial cell.
   // Distant streets no longer have to be transformed on every camera pass.
   function tiles(data,shadow=true,size=224){
+    if(targetGroup===outside&&!data.datum){
+      if(!shadow||size===224&&data.isViaduct)subdivide(data)
+      drape(data)
+    }
     const shared=data.geometry(),buckets=new Map(),v=new T.Vector3()
     const pos=shared.attributes.position,tri=data.indices
     for(let i=0;i<tri.length;i+=3){
@@ -218,6 +235,11 @@ export async function createRenderer(canvas,map){
   const lastView=vec()
   let previousYaw=0,previousPitch=0,lite=false
   function render(player,dt,elapsed,wallDt){
+    if(outside.visible&&Math.hypot(player.x-lastX,player.z-lastZ)>24){
+      lastX=player.x;lastZ=player.z
+      profile(lastX,lastZ,ridges.image.data)
+      ridges.needsUpdate=true
+    }
     const moving=lastView.distanceToSquared(camera.position)>.00019||
       Math.abs(previousYaw-camera.rotation.y)+Math.abs(previousPitch-camera.rotation.x)>.0014
     lastView.copy(camera.position)
@@ -248,11 +270,11 @@ export async function createRenderer(canvas,map){
     outside.visible=!enabled
     inside.visible=enabled
     sky.visible=!enabled
-    uniforms.indoors.value=!enabled?0:['grocery','mart','health','center','public'].includes(kind)?2:
+    uniforms.indoors.value=!enabled?0:['arena','grocery','mart','health','center','public'].includes(kind)?2:
       ['flower','wear','school'].includes(kind)?3:kind==='cafe'?4:1
     shadowAge=99
   }
-  return {renderer,camera,ready,scene,uniforms,materials,mesh,add,setTime,setQuality,photographic,get lite(){return uniforms.quality.value<.85},render,resize,
+  return {renderer,camera,ready,height,scene,uniforms,materials,mesh,add,setTime,setQuality,photographic,get lite(){return uniforms.quality.value<.85},render,resize,
     interior,inside,outside,queues,tiles,group:g=>{targetGroup=g||scene}}
 }
 

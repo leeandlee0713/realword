@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {atlas} from './mesh.js'
 import {directory} from './directory.js'
+import rosterArt from '../data/roster.webp'
 
 const regular='"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",Arial,sans-serif'
 const serif='"Batang","AppleMyungjo","Noto Serif KR",serif'
@@ -10,7 +11,7 @@ const sans='Arial,"Malgun Gothic","Apple SD Gothic Neo",sans-serif'
 // edge so even mipmapped, oblique signage doesn't bleed into adjacent signs.
 export function signLayout(panels,limit=4096){
   const styles=[[126,54],[172,48],[224,58],[448,96],[174,264]]
-  const size=s=>s.style==='flag'?[144,96]:styles[s.size+1]
+  const size=s=>s.style==='flag'?[144,96]:s.style.startsWith('roster')?[1024,260]:styles[s.size+1]
   const entries=panels.slice().sort((a,b)=>size(b)[1]-size(a)[1]||size(b)[0]-size(a)[0])
   // First fit into descending rows, even across different aspect ratios.
   // Keep all large labels intact on a device that can fit them.
@@ -30,7 +31,10 @@ export function signLayout(panels,limit=4096){
   }
   throw Error('Sign bank overflow')
 }
-export function makeDirectoryAtlas(map){
+export async function makeDirectoryAtlas(map){
+  const roster=new Image()
+  roster.src=rosterArt
+  await roster.decode()
   const canvas=document.createElement('canvas')
   const {entries,rects,width,height}=signLayout(directory(map).panels)
   canvas.width=width;canvas.height=height
@@ -69,6 +73,19 @@ export function makeDirectoryAtlas(map){
         }
         ctx.restore()
       }
+    }else if(style.startsWith('roster')){
+      const half=roster.naturalHeight*.5
+      ctx.drawImage(roster,0,style==='rosterA'?0:half+1,roster.naturalWidth,half-2,0,0,512,100)
+    }else if(style==='cut'){
+      text(title,256,48,82,'#fff',492,regular,900)
+    }else if(style==='support'||style==='ticket'){
+      ctx.fillStyle=style==='support'?'#991729':'#701527'
+      ctx.beginPath();ctx.moveTo(0,6);ctx.lineTo(462,0);ctx.lineTo(66,100);ctx.lineTo(0,100);ctx.fill()
+      ctx.beginPath();ctx.moveTo(340,100);ctx.lineTo(503,0);ctx.lineTo(513,0);ctx.lineTo(512,100);ctx.fill()
+      ctx.save();ctx.transform(1,0,-.17,1,12,0)
+      text(title,256,39,66,'#fff',463,sans,900)
+      text(second,256,82,22,'#faf6df',425,sans,800)
+      ctx.restore()
     }else if(style==='lg'){
       ctx.save();ctx.scale(6.8,1)
       text('LG',37.65,17,20,fg,39,sans)

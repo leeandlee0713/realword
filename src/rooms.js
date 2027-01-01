@@ -1,4 +1,5 @@
 import {MeshData,FX,Frame,origin as f} from './mesh.js'
+import {court} from './court.js'
 import {workStation,glasses,gear} from './fittings.js'
 import {serviceType} from './specialties.js'
 import {Barriers,TAU,random} from './space.js'
@@ -20,7 +21,7 @@ export function room(world,door){
   const cafe=kind==='cafe',noodles=kind==='diner'
   const menu=door.sign?.menu,grill=menu?.name==='menu-grill',optical=menu?.name==='menu-optics'
   const office=kind==='public'&&shop>=0?serviceType(name):null
-  const half=arena?9.9:6.8,len=arena?15:8.7,h=arena?10.3:4.26
+  const half=arena?9.9:6.8,len=arena?15:8.7,h=arena?18.73:4.26
   const p=paints[Math.floor(rng()*paints.length)],accent=door.sign?.tint??(shop>=0?Number.parseInt(shops[shop][2].slice(1),16):community?0x295674:apt?0x6e5642:p)
   const m=new MeshData(),sm=new MeshData(),actions=[],fixed=[]
   const collision=new Barriers({extent:[-half+.26,-len+.28,half-.26,len-.28],buildings:[],banks:[],objects:[],forest:[],bus:[]})
@@ -167,114 +168,94 @@ export function room(world,door){
     obstacle(x,z,w+.058,.736,H)
     scatter(x,z,w+1.3,1.69)
   }
-  // Shell, wainscoting, cladding and glazed entrance.
-  if(cooler||green||noodles)m.floor(f,0,.067,0,2*half,2*len,green?0xe3ded6:cooler?0xe9edeb:0xd5c8ba,null,FX.tiles)
-  else m.floor(f,0,.067,0,2*half,2*len,arena?0xd4ad72:cafe?0xbf9777:apt?0xf7f8fb:0xf5d9b5,apt?'pave':'parquet',0,2*half/4,2*len/4)
-  m.floor(f,0,h,0,2*half,2*len,arena?0x60737b:0xfff2d8)
-  for(let j=0;j<4;j++){
-    const rot=j*Math.PI/2,w=j%2?len:half,z=j%2?half:len
-    const side=f.move(0,0,rot)
-    m.wall(side,0,0,-z,2*w,h,j===0?accent:0xf7edda)
-    m.wall(side,0,0,-z+.022,2*w,arena?2.3:1.03,arena?0x164359:wood)
-    if(store||book){
-      const panel=[0,1,6,7].includes(design)
-      m.wall(side,0,.086,-z+.03,2*w,1.02,white,panel?'oak':'stone',FX.finish,4,.54)
-      m.box(side,0,1.06,-z+.047,2*w,.048,.079,walnut)
-      if(j===1||j===3){
-        const hue=panel?walnut:iron
-        m.box(side,0,.098,-z+.053,6.06,3.78,.109,hue)
-        if(cafe||noodles){
-          // Only the back wall contains the kitchen or coffee machine.
-          // Keep the seating walls distinct from the counter.
-          m.wall(side,0,.215,-z+.119,5.83,3.538,white,'oak',FX.finish,3.7,1.29)
-          const frame=side.move(0,-z+.147)
-          for(let k=-1;k<2;k++){
-            const W=k===0?1.96:1.61,H=k===0?2.01:1.64
-            m.box(frame,k*1.83,1.954-H*.5,0,W,.072+H,.088,0x302a25)
-            m.wall(frame,k*1.83,2.028-H*.5,.048,W-.144,H-.072,porcelain)
-            if(k===0)m.wall(frame,0,1.211,.051,1.288,1.575,white,menu?.key||'poster'+design,menu?FX.local:FX.brand)
-            else m.wall(frame,k*1.83,1.351,.051,1.289,1.257,white,'ad'+(j+(k===1?1:0))%6,FX.sign)
+  if(!arena){
+    // Shell, wainscoting, cladding and glazed entrance.
+    if(cooler||green||noodles)m.floor(f,0,.067,0,2*half,2*len,green?0xe3ded6:cooler?0xe9edeb:0xd5c8ba,null,FX.tiles)
+    else m.floor(f,0,.067,0,2*half,2*len,cafe?0xbf9777:apt?0xf7f8fb:0xf5d9b5,apt?'pave':'parquet',0,2*half/4,2*len/4)
+    m.floor(f,0,h,0,2*half,2*len,0xfff2d8)
+    for(let j=0;j<4;j++){
+      const rot=j*Math.PI/2,w=j%2?len:half,z=j%2?half:len
+      const side=f.move(0,0,rot)
+      m.wall(side,0,0,-z,2*w,h,j===0?accent:0xf7edda)
+      m.wall(side,0,0,-z+.022,2*w,1.03,wood)
+      if(store||book){
+        const panel=[0,1,6,7].includes(design)
+        m.wall(side,0,.086,-z+.03,2*w,1.02,white,panel?'oak':'stone',FX.finish,4,.54)
+        m.box(side,0,1.06,-z+.047,2*w,.048,.079,walnut)
+        if(j===1||j===3){
+          const hue=panel?walnut:iron
+          m.box(side,0,.098,-z+.053,6.06,3.78,.109,hue)
+          if(cafe||noodles){
+            // Only the back wall contains the kitchen or coffee machine.
+            // Keep the seating walls distinct from the counter.
+            m.wall(side,0,.215,-z+.119,5.83,3.538,white,'oak',FX.finish,3.7,1.29)
+            const frame=side.move(0,-z+.147)
+            for(let k=-1;k<2;k++){
+              const W=k===0?1.96:1.61,H=k===0?2.01:1.64
+              m.box(frame,k*1.83,1.954-H*.5,0,W,.072+H,.088,0x302a25)
+              m.wall(frame,k*1.83,2.028-H*.5,.048,W-.144,H-.072,porcelain)
+              if(k===0)m.wall(frame,0,1.211,.051,1.288,1.575,white,menu?.key||'poster'+design,menu?FX.local:FX.brand)
+              else m.wall(frame,k*1.83,1.351,.051,1.289,1.257,white,'ad'+(j+(k===1?1:0))%6,FX.sign)
+            }
+            m.box(frame,0,.72,.024,5.9,.39,.226,accent)
+            m.box(frame,0,1.108,.09,5.94,.085,.42,walnut)
+          }else{
+            m.wall(side,0,.215,-z+.115,5.83,3.538,white,'wall'+design,FX.photo)
+            if(design===2)for(let k=-3;k<=3;k++){
+              m.box(side,.814*k+.272,1.043,-z+.167,.031,.735,.057,iron)
+              m.box(side,.814*k+.284,1.059,-z+.198,.014,.71,.007,0x9fa7a6)
+            }
           }
-          m.box(frame,0,.72,.024,5.9,.39,.226,accent)
-          m.box(frame,0,1.108,.09,5.94,.085,.42,walnut)
-        }else{
-          m.wall(side,0,.215,-z+.115,5.83,3.538,white,'wall'+design,FX.photo)
-          if(design===2)for(let k=-3;k<=3;k++){
-            m.box(side,.814*k+.272,1.043,-z+.167,.031,.735,.057,iron)
-            m.box(side,.814*k+.284,1.059,-z+.198,.014,.71,.007,0x9fa7a6)
-          }
+          m.box(side,0,3.81,-z+.188,6.23,.124,.39,hue)
+          m.box(side,0,3.782,-z+.205,5.91,.034,.163,0xffe7aa)
+          for(const s of [-1,1])m.box(side,2.982*s,.171,-z+.153,.11,3.68,.158,hue)
         }
-        m.box(side,0,3.81,-z+.188,6.23,.124,.39,hue)
-        m.box(side,0,3.782,-z+.205,5.91,.034,.163,0xffe7aa)
-        for(const s of [-1,1])m.box(side,2.982*s,.171,-z+.153,.11,3.68,.158,hue)
+      }
+      m.box(side,0,.069,-z+.07,2*w,.16,.106,walnut)
+      m.box(side,0,h-.28,-z+.135,2*w,.18,.265,accent)
+      const [x,,q]=side.point(0,0,-z-.085)
+      obstacle(x,q,j%2?.22:2*w,j%2?2*w:.22,h)
+      if(j>0){
+        for(let i=-1;i<=1;i++){
+          const a=i*w*.64
+          if(j!==2&&i===0)continue
+          const isDoor=j===2&&i===0,W=isDoor?2.61:w*.54
+          m.box(side,a,isDoor?.061:1.23,-z+.065,W,isDoor?2.65:1.74,.12,iron)
+          m.wall(side,a,isDoor?.086:1.31,-z+.131,W-.13,isDoor?2.51:1.58,white,'street',FX.street)
+          m.box(side,a,isDoor?.06:1.24,-z+.135,.075,isDoor?2.65:1.72,.065,iron)
+          if(isDoor){
+            for(const s of [-1,1]){
+              m.box(side,a+.152*s,.701,-z+.24,.036,.784,.034,0xbca474)
+              m.wall(side,a+.641*s,1.502,-z+.162,.341,.223,white,'notice2',FX.brand)
+            }
+            m.wall(side,a,.842,-z+.141,2.61,.046,0xecebdd)
+          }else m.box(side,a,1.2,-z+.18,W+.16,.085,.39,walnut)
+          if(isDoor)m.wall(side,0,2.79,-z+.17,1.37,.342,white,'exit',FX.sign)
+        }
       }
     }
-    m.box(side,0,.069,-z+.07,2*w,.16,.106,walnut)
-    m.box(side,0,h-.28,-z+.135,2*w,.18,.265,accent)
-    const [x,,q]=side.point(0,0,-z-.085)
-    obstacle(x,q,j%2?.22:2*w,j%2?2*w:.22,h)
-    if(j>0){
-      for(let i=-1;i<=1;i++){
-        const a=i*w*.64
-        if(j!==2&&i===0)continue
-        const isDoor=j===2&&i===0,W=isDoor?2.61:w*.54
-        m.box(side,a,isDoor?.061:1.23,-z+.065,W,isDoor?2.65:1.74,.12,iron)
-        m.wall(side,a,isDoor?.086:1.31,-z+.131,W-.13,isDoor?2.51:1.58,white,'street',FX.street)
-        m.box(side,a,isDoor?.06:1.24,-z+.135,.075,isDoor?2.65:1.72,.065,iron)
-        if(isDoor){
-          for(const s of [-1,1]){
-            m.box(side,a+.152*s,.701,-z+.24,.036,.784,.034,0xbca474)
-            m.wall(side,a+.641*s,1.502,-z+.162,.341,.223,white,'notice2',FX.brand)
-          }
-          m.wall(side,a,.842,-z+.141,2.61,.046,0xecebdd)
-        }else m.box(side,a,1.2,-z+.18,W+.16,.085,.39,walnut)
-        if(isDoor)m.wall(side,0,2.79,-z+.17,1.37,.342,white,'exit',FX.sign)
+    for(const x of [-4,0,4])for(const z of [-6,-2,2,6]){
+      if(cooler){
+        box(x,h-.197,z,2.126,.122,.363,0xb9c2c4)
+        box(x,h-.198,z,2.012,.048,.328,0xfffffc)
+        m.floor(f,x,h-.203,z,2.012,.316,0xffffff,null,FX.light)
+        continue
       }
+      const y=h-(food&&x!==0?.785:.26)
+      line([x,h,z],[x,y,z],.012,iron)
+      const R=food?.306:.19
+      m.lathe(f,[[y-.17,R,R,x,z],[y+.03,.112,.112,x,z],[y+.092,.058,.058,x,z]],food?0x24423f:walnut)
+      m.oval(f,x,y-.18,z,2*R,.086,2*R,0xffecb6,10,5,FX.light)
+      if(!food&&!green)m.box(f,x,y-.24,z,1.65,.084,.17,0xfdf4e3)
     }
-  }
-  for(const x of [-4,0,4])for(const z of (arena?[-10,-5,0,5,10]:[-6,-2,2,6])){
-    if(cooler){
-      box(x,h-.197,z,2.126,.122,.363,0xb9c2c4)
-      box(x,h-.198,z,2.012,.048,.328,0xfffffc)
-      m.floor(f,x,h-.203,z,2.012,.316,0xffffff,null,FX.light)
-      continue
-    }
-    const y=h-(food&&x!==0?.785:.26)
-    line([x,h,z],[x,y,z],.012,iron)
-    const R=food?.306:.19
-    m.lathe(f,[[y-.17,R,R,x,z],[y+.03,.112,.112,x,z],[y+.092,.058,.058,x,z]],food?0x24423f:walnut)
-    m.oval(f,x,y-.18,z,2*R,.086,2*R,0xffecb6,10,5,FX.light)
-    if(!food&&!green)m.box(f,x,y-.24,z,1.65,.084,.17,0xfdf4e3)
   }
   act(0,len-.4,'거리로 나가기','exit',2.17)
   const staff=[]
-  let ball
+  let ball,display
   if(arena){
-    for(const s of [-1,1]){
-      box(0,.073,s*13.31,17,.006,.1,white)
-      box(s*8.46,.073,0,.1,.006,26.71,white)
-      box(0,.074,s*10.71,5,.008,5.2,0x297483)
-      box(0,.07,s*13.12,.28,3.59,.28,iron)
-      box(0,2.83,s*12.22,2.29,1.54,.12,white)
-      box(0,3.06,s*12.11,.84,.64,.13,0xe76638)
-      box(0,3.11,s*12,.73,.54,.08,white)
-      const rim=s*11.74
-      for(let k=0;k<22;k++){
-        const a=k*TAU/22,b=(k+1)*TAU/22
-        line([.341*Math.cos(a),3.05,rim+.341*Math.sin(a)],[.341*Math.cos(b),3.05,rim+.341*Math.sin(b)],.027,0xf46c32)
-        if(!(k%2))line([.34*Math.cos(a),3.05,rim+.34*Math.sin(a)],[.2*Math.cos(b),2.63,rim+.2*Math.sin(b)],.013,white)
-      }
-      obstacle(0,s*13.12,.3,.3,3.59)
-      for(let j=-4;j<5;j++)seat(s*9.12,j*2.1,-Math.PI*s/2)
-    }
-    box(0,.075,0,17,.007,.13,white)
-    for(let j=0;j<60;j++){
-      const a=j*TAU/60,b=(j+1)*TAU/60
-      line([2*Math.cos(a),.085,2*Math.sin(a)],[2*Math.cos(b),.085,2*Math.sin(b)],.049,white)
-    }
-    m.wall(f,0,5.012,-14.85,11,1.85,white,'pub1',FX.sign)
-    ball=[0,1.5];act(-2.29,2.23,'자유투 연습','hoops',3.29)
-    staff.push([3.37,2.69,6,'체육관 코치'])
+    display=court({m,sm,signs:door.arena,obstacle,act,scatter})
+    ball=[0,1.5]
+    staff.push([3.37,2.69,6,'체육관 코치'],[-7.84,-3.67,3,'방문객'],[6.42,6.82,5,'방문객'])
   }else{
     const tag=shop>=0?'s'+shop:publicNames.includes(name)?'pub'+publicNames.indexOf(name):apt?'lobby':book?'s7':'info'
     if(store||book){
@@ -424,10 +405,13 @@ export function room(world,door){
     staff.push([1.43,-.47,1+Math.floor(rng()*10),store?'손님':'방문객'])
   }
   world.group(world.inside)
-  world.mesh(m,false)
+  const body=world.mesh(m,false)
+  const scoreboard=display?(made,tries)=>display.board(body,made,tries):null
+  const net=display?(dt,hit)=>display.net(body,dt,hit):null
+  if(scoreboard)scoreboard(0,0)
   world.mesh(sm,false,world.materials.shade)
   world.group()
-  return {door,collision,actions,staff,half,len,fixed,ball,spawn:[0,arena?4.9:2.9],
+  return {door,collision,actions,staff,half,len,fixed,ball,scoreboard,net,spawn:[0,arena?4.9:2.9],
     dispose(){
       for(const child of world.inside.children.slice()){
         child.removeFromParent()
