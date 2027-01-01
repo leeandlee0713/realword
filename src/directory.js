@@ -152,6 +152,8 @@ export function directory(map){
   add('creek','금곡천','155450','ffffff','Geumgokcheon')
   add('lake','금곡저수지','5d4028','fff2da','Geumgok Reservoir')
   add('park','어울림공원','4a513f','eff3e9','Eoullim Park')
+  add('space','우주선공원','325f57','fffaed','수원특례시  ·  권선구','우주선공원','title',2)
+  add('camera','CCTV 작동중','ffbe2c','302f2d','불법주정차 단속','CCTV 작동중')
   add('nurim','누림공원','435d46','fafaea','Nurim Park')
   add('walking','금곡천 산책로','704831','ffeddf','보행자 우선    •    천천히')
   add('chilbo','칠보산','325e3b','eef4de','Chilbosan')

@@ -1,3 +1,4 @@
+import {parkHedges} from './playground.js'
 import {campusArt,campusTrees} from './campus.js'
 import {plazaItems} from './plaza.js'
 import {isBranch,scramble,jungchon,yellowZebra} from './signals.js'
@@ -224,7 +225,7 @@ export function streets(world,map){
     nearTrees.push(make(m=>tree(m,i,true),110))
     farTrees.push(make(m=>tree(m,i,false),490))
   }
-  const light=make(lamp,197),seats=make(bench,100),hedge=make(m=>bush(m,false),390),flowers=make(m=>bush(m,true),130)
+  const light=make(lamp,197),seats=make(bench,100),hedge=make(m=>bush(m,false),675),flowers=make(m=>bush(m,true),130)
   const fence=make(guards,164),shadow=make(m=>m.floor(o,0,0,0,2.58,2.85,white,'shadow',FX.shade),760,world.materials.shade,false)
   const bed=make(m=>{
     m.floor(o,0,.016,0,1.69,1.52,0x726960,'bark')
@@ -242,12 +243,13 @@ export function streets(world,map){
   const items=[...map.objects,...map.forest.map(([x,z])=>[4,x,z,1,0 ]),...campusTrees].map(([t,x,z,dx,dz,growth],i)=>({
     t,x,z,dx,dz,i,yaw:-Math.atan2(dz,dx),a:rand()*TAU,
     rail:railing(t,x,z,dx,dz,i),
-    type:t===2?2:t===4&&x>334&&x<475&&z<-205&&z> -280?5:t===4&&i%5===0?5:[0,1,3,4,0,3][Math.floor(rand()*6)],
+    type:t===2?2:t===4&&x>334&&x<475&&z<-205&&z> -280&&i%5<2?5:t===4&&i%5===0?5:[0,1,3,4,0,3][Math.floor(rand()*6)],
     scale:growth||(t===4?.75+rand()*.84:.86+rand()*.29)
   }))
   return (px,pz,low=false)=>{
     shore(px,pz,low)
     for(const p of pools)p.reset()
+    parkHedges(hedge,px,pz)
     for(const {t,x,z,dx,dz,yaw,type,scale,a,i,rail} of items){
       const d2=(x-px)**2+(z-pz)**2
       if(d2>(low?240:390)**2)continue

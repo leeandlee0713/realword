@@ -1,3 +1,4 @@
+import {playground,parkFloor} from './playground.js'
 import {campusFloor} from './campus.js'
 import {directory} from './directory.js'
 import {footbridges} from './overpassArt.js'
@@ -71,7 +72,7 @@ export function ground(world,map){
         }
       }
     }else{
-      m.ribbon(p,0,.108,.081,0xeebb58,'asphalt',FX.marking)
+      if(w!==9.52)m.ribbon(p,0,.108,.081,0xeebb58,'asphalt',FX.marking)
     }
   }
   for(const [s,p] of map.curbs){
@@ -120,6 +121,8 @@ export function ground(world,map){
       for(const v of [-1,1])m.floor(f,.232*d*s,marked?.118:.094,1.677*v,d*.323,.104,marked?0xffca25:0xe8e5d8,'asphalt',FX.marking)
     }
   }
+  parkFloor(m)
+  playground(decor,directory(map).street)
   campusFloor(m,directory(map).street,map)
   world.tiles(m,false,288)
   // The real north-south viaduct crosses Geumgok-ro and the creek at separate grades.

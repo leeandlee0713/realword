@@ -1,3 +1,4 @@
+import {swings} from './swing.js'
 import {edges} from './mesh.js'
 import {arenaGates} from './arena.js'
 import {directory} from './directory.js'
@@ -97,6 +98,7 @@ export const goods={
 goods.mart=goods.grocery
 export function vicinity(doors,map){
   const items=[...doors]
+  if(map.elevated?.length)items.push(...swings)
   map.objects.forEach(([t,x,z,u,v],i)=>{
     if(t===3)items.push({id:'bench'+i,x,z,kind:'bench',angle:Math.atan2(v,-u),task:'sit',name:'벤치',radius:2.35})
     if(t===2 || t===0)items.push({id:'tree'+i,x,z,kind:'tree',task:'tree',name:t===2?'벚나무':'가로수',radius:1.88})

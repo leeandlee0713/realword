@@ -1,3 +1,4 @@
+import {animateSwings} from './swing.js'
 import {mark} from './startup.js'
 import {landOnSpan} from './overpass.js'
 import map from '../data/geumgok.json'
@@ -58,6 +59,7 @@ async function start(){
   mark('street')
   world.group()
   const crowd=people(world)
+  const swingStep=animateSwings(world)
   mark('crowd')
   await progress('동네 사람들을 만나러 가는 중이에요',86)
   const keys=new Set(),stick=[0,0]
@@ -85,6 +87,7 @@ async function start(){
       return
     }
     unlock();close()
+    if(enabled)c.stand()
     player.vx=player.vz=0
     cat.set(enabled)
     world.camera.near=enabled?.032:.14
@@ -313,7 +316,8 @@ async function start(){
     const fast=key('ShiftLeft','ShiftRight')||$('sprint').getAttribute('aria-pressed')==='true'
     const fwd=key('KeyW','ArrowUp')-key('KeyS','ArrowDown')+stick[1]
     const strafe=key('KeyD','ArrowRight')-key('KeyA','ArrowLeft')+stick[0]
-    if(c.stool&&Math.hypot(strafe,fwd)>.1)c.stand()
+    if(c.stool&&(c.stool.swing?Math.abs(strafe)>.49:Math.hypot(strafe,fwd)>.1))c.stand()
+    swingStep(dt,fwd,c)
     const turn=key('KeyR')-key('KeyQ')
     const center=cat.step(dt,player)
     const focus=cat.active?center:player

@@ -12,6 +12,7 @@ from shapely.geometry.polygon import orient
 from shapely.affinity import rotate
 from shapely.ops import substring
 from survey import combine
+from parkplan import widen, near_park
 
 rng=random.Random(313)
 root=ET.parse(sys.argv[1]).getroot()
@@ -121,6 +122,7 @@ for (name,w,s),lines in streets.items():
                 road=LineString([(-1036,-5),(-1025.63,-10.58),(-1016.79,-12.03),(-1006,-12.63),(-1008.6,-18.7),(-1006,-24.8),(-1023.18,-24.42),(-1045.6,-19.1)])
         roads.append((road.simplify(.22),name,w,s))
 roads.sort(key=lambda r:-r[2])
+widen(roads)
 for n in root.findall("node"):
     t=tags(n)
     if t.get("highway")=="bus_stop" and zone.contains(Point(coord(n))):
@@ -321,6 +323,7 @@ def clear_gate(x,z):
 keep=[v for v in keep if math.hypot(v[1]+398.1,v[2]-155.7)>12.05 and not in_span(v[1],v[2]) and not clear_gate(v[1],v[2])]
 forest=[[x,z] for x,z in forest if not (in_span(x,z) or -499<x<-399 and 40<z<233 or -447<x<-386 and -160<z< -42 or 275<x<336 and -688<z< -622 or 345<x<411 and -584<z< -547)]
 data.update(forest=forest,curbs=curbs,walks=walks,marks=marks,objects=keep,cross=crossings,bus=bus)
+near_park(data)
 for key,value in data.items():
     if isinstance(value,list):print(key,len(value))
 out=Path(__file__).resolve().parents[1]/"data"/"geumgok.json"

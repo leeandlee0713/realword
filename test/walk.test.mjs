@@ -1235,3 +1235,45 @@ test('pre-rendered atlases preserve UV bounds and include the current fonts, win
   for(const {key} of directory(map).panels)assert.ok(manifest.rects[key],key)
 })
 
+test('Ujuseon park paths and benches remain walkable, with two independent, damped swings',async()=>{
+  const {swings,animateSwings,pump}=await import('../src/swing.js')
+  const {createIndex}=await import('../src/finder.js')
+  const {directory}=await import('../src/directory.js')
+  const search=createIndex(map,doors,directory(map))
+  const {world,p,ph}=fixture()
+  p.barriers=barriers
+  const c=Object.assign(Object.create(Interaction.prototype),{world,player:p,life:{active:[]},ph,near,toast(){}})
+  const {d,code}=search('그네',p)[0]
+  assert.equal(code,'swing')
+  assert.ok(p.go(d.x,d.z,d.yaw))
+  assert.equal(c.pick()[0],swings[0])
+  const benches=near(398,-247,48).filter(o=>o.kind==='bench')
+  assert.ok(benches.length>=6)
+  const step=animateSwings(world)
+  const back=[p.x,p.z]
+  c.sit(swings[0])
+  let high=0
+  for(let j=0;j<460;j++){
+    step(1/53,Math.cos(j/53*1.99),c)
+    high=Math.max(high,p.rise)
+    const {x,z}=swings[0]
+    assert.ok(Math.abs(Math.hypot(x-p.x,z-p.z,2.369-p.rise)-2.369)<1e-5)
+    assert.ok(p.rise<1.04&&!barriers.check(p.x,p.z,.28))
+  }
+  assert.ok(high>.39)
+  const seats=world.scene.children.slice(-2)
+  assert.equal(seats[1].rotation.x,0)
+  c.stand()
+  assert.equal(p.swing,undefined)
+  assert.equal(p.rise,0)
+  assert.deepEqual([p.x,p.z],back)
+  step(.036,0,c)
+  assert.ok(Math.abs(seats[0].rotation.x)>.001)
+  for(let i=0;i<400;i++)step(.11,0,c)
+  assert.equal(Math.abs(seats[0].rotation.x),0)
+  const a={angle:.5,speed:.21},b={...a}
+  for(let i=0;i<120;i++)pump(a,1/60,0,true)
+  for(let i=0;i<20;i++)pump(b,.1,0,true)
+  assert.ok(Math.abs(a.speed-b.speed)<.000001)
+})
+

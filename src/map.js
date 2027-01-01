@@ -78,6 +78,7 @@ export function makeMap(data,walker,travel,controls){
   for(const p of data.green)path(p,'#b3ddad')
   for(const p of data.water)path(p,'#79c5e2')
   for(const p of data.paths)path(p,'#f9f9e4',2.7)
+  path([[370,-238],[375,-246],[398,-256],[405,-254],[408,-247],[403,-242],[383,-230],[376,-229]],'#ebce91')
   for(const [n,w,,p] of data.roads)path(p,'#cfcfc4',w+2)
   for(const [n,w,,p] of data.roads)path(p,w>=14?'#ffdb8a':'#fffef8',w)
   for(const p of data.elevated)path(p,'#c8c0b5',10)
@@ -328,6 +329,7 @@ export function makeMap(data,walker,travel,controls){
   return {open,land,render:()=>render(false)}
 }
 export function nearest(data,{x,z}){
+  if(x>337&&x<471&&z< -208&&z> -278&&pointIn(x,z,[[469.7,-249.9],[462,-270],[403,-277.5],[342.6,-268.1],[339,-262.4],[362.4,-209.5]]))return '우주선공원'
   let closest=Infinity,name='금곡동'
   for(const [n,w,s,p] of data.roads){
     if(!n)continue

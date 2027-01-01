@@ -83,12 +83,25 @@ void main(){
       if(joint==8.)rotateLimb(p,n,vec2(1.065,-.008),1.78*amount);
       rotateLimb(p,n,vec2(1.395,0.),amount*(1.06+sin(clockTime*7.)*.21));
     }
-    if(pose==2.){
+    if(pose==2.||pose==7.){
       if(joint>.5 && joint<4.5){
-        if(joint>2.5)rotateLimb(p,n,vec2(.485,.015),-1.55);
+        if(joint>2.5)rotateLimb(p,n,vec2(.485,.015),-1.55+(pose==7.?.28+.34*phase:0.));
         rotateLimb(p,n,vec2(.89,0.),1.55);
       }
-      if(joint>6.5 && joint<8.5)rotateLimb(p,n,vec2(1.065,-.008),1.19+.046*sin(clockTime*2.1+phase));
+      if(pose==7.){
+        if(joint>4.5&&joint<8.5){
+          // Solve shoulder and elbow against a fixed spot on the moving
+          // chain. A small wrist-to-chain gap keeps the knuckles outside.
+          p=position;n=normal;
+          vec2 grip=turn(turn(vec2(.849,.0),phase)-vec2(.117,0.),-.54*phase)-vec2(.505,0.);
+          float elbow=acos(clamp((dot(grip,grip)-.33*.33-.352*.352)/(.66*.352),-.99,.99));
+          float upper=atan(grip.y,-grip.x)-atan(.352*sin(elbow),.33+.352*cos(elbow));
+          if(joint>6.5)rotateLimb(p,n,vec2(1.065,0.),elbow-.014);
+          rotateLimb(p,n,vec2(1.395,0.),upper);
+          p.x-=side*.019;
+        }
+        rotateLimb(p,n,vec2(.89,0.),phase*.54);
+      }else if(joint>6.5&&joint<8.5)rotateLimb(p,n,vec2(1.065,-.008),1.19+.046*sin(clockTime*2.1+phase));
       p.y-=.35;
     }
     if(pose==3.){

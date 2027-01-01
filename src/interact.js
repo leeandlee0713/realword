@@ -1,3 +1,4 @@
+import {swingExit} from './swing.js'
 import * as T from 'three'
 import {angleDiff,rad,clamp} from './space.js'
 import {doorsFor,vicinity} from './places.js'
@@ -175,7 +176,7 @@ export class Interaction{
   pick(){
     const p=this.player,ph=this.ph
     if(ph.ragdoll)return []
-    if(this.stool)return [standing]
+    if(this.stool)return [this.stool.swing?swingExit:standing]
     if(ph.held)return [{id:'throw',task:'throw',name:ph.held.name},floor]
     const outer=this.room?this.room.actions:this.near(p.x,p.z,8)
     const candidates=[...outer,...ph.loose]
@@ -252,7 +253,7 @@ export class Interaction{
     switch(o.task){
       case 'enter': this.enter(o);break
       case 'exit': this.leave();break
-      case 'sit': this.sit(o);break
+      case 'swing': case 'sit': this.sit(o);break
       case 'stand': this.stand();break
       case 'carry': ph.hand(o);break
       case 'throw': ph.release(1);break
@@ -288,16 +289,18 @@ export class Interaction{
     const p=this.player
     if(this.ph.inAir)return
     this.stool={x:p.x,z:p.z}
+    if(o.task==='swing'){this.stool.swing=o;p.swing=0}
     p.x=o.x;p.z=o.z;p.vx=p.vz=p.run=p.step=0
     p.pose=2;p.face=o.angle;p.yaw=Math.PI-o.angle
     p.pitch=p.first?.02:.15;p.camDist=undefined
     this.life.seat=o
-    this.toast('앉아서 잠깐 쉬어요. 움직이면 일어납니다.')
+    if(this.stool.swing)this.toast('앞뒤로 밀어 보세요. W와 S로 힘을 주고 E로 내려요.',3500)
+    else this.toast('앉아서 잠깐 쉬어요. 움직이면 일어납니다.')
   }
   stand(){
     if(!this.stool)return
     const p=this.player
-    p.go(this.stool.x,this.stool.z);p.pose=0
+    p.go(this.stool.x,this.stool.z);p.pose=0;delete p.swing
     this.stool=null;this.life.seat=null
   }
   shake(o){

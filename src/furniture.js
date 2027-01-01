@@ -1,3 +1,4 @@
+import {parkWalls} from './playground.js'
 import {scramble,jungchon} from './signals.js'
 import {spanWalls} from './overpass.js'
 import {blockFixtures} from './boulevard.js'
@@ -25,7 +26,7 @@ export function outdoorFurniture(barriers,map){
     barriers.polygon(corners,h)
   }
   blockFixtures(rectangle)
-  if(map.elevated?.length){barriers.spans=true;spanWalls(rectangle)}
+  if(map.elevated?.length){barriers.spans=true;spanWalls(rectangle);parkWalls(rectangle,barriers)}
   const arena=map.buildings?.find(row=>row[1]==='arena')
   if(arena)plazaBarriers(arena[0],rectangle)
   for(const [i,obj] of map.objects.entries()){

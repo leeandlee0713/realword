@@ -55,6 +55,8 @@ export const viewpoints={
   geumgok:look('수원금곡초등학교',204.283,-577.68,199.706,-593.272,4.144),
   arcade:look('강남아파트 상가',403.211,-559.354,365.47,-565.77,9.634),
   gangnam:look('강남아파트 정문',431.281,-558.347,378.243,-562.892,9.611),
+  space:look('우주선공원',374.13,-226.24,380.21,-238.06,.73),
+  swing:look('우주선공원 그네',402.22,-241.02,398.75,-247.95,.071),
 }
 export const sceneKeys={'서수원로617번길 30':'geumgok','서수원로 607':'gangnam','금곡로 126':'middle','금곡로140번길 30':'school','금곡로140번길 29':'gate','서수원로577번길 171':'arena','금곡로102번길 15':'shops','금곡로102번길 20':'shops','금곡로102번길 29':'shops','금곡로102번길 30':'shops','금곡로 100':'chilbo','금곡로 106':'bank','금곡로196번길 20':'hall','금곡로 201':'royal','금곡로 205':'happy','금곡로 204':'sejong','금곡로 194':'fire','금곡로 193':'hotel','금곡로 236':'home','금곡로 202':'boulevard'}
 
@@ -65,6 +67,8 @@ export function createIndex(data,doors,plans){
     list.push(door)
     byBuilding.set(door.building,list)
   }
+  add({x:365.79,z:-209.8,yaw:25.1,name:'우주선공원',task:'path',id:'space'},'우주선공원','금곡로197번길 · 남서쪽 입구','우주선어린이공원 놀이터 정자 미끄럼틀 시소',1,'space')
+  add({x:398.16,z:-246.36,yaw:-13.1,name:'그네',task:'path',id:'swing'},'그네','우주선공원 · 모래 놀이터','우주선공원 그네 놀이기구',1,'swing')
   function add(d,title,sub,keywords='',priority=2,code=''){
     const primary=shortName(title),address=shortName(d.address),aka=shortName(keywords+' '+(aliases[title]||''))
     rows.push({d,title,sub,primary,address,aka,search:primary+address+aka,priority,code})
