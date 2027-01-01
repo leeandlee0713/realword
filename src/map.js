@@ -309,6 +309,15 @@ export function makeMap(data,walker,travel,controls){
   })
   function land(query){
     if(visit(query.get('view')))return true
+    // ?at=x,z,yaw,pitch stands at a surveyed coordinate for side-by-side
+    // checks against a road view. Add &first for eye level.
+    const at=(query.get('at')||'').split(',').map(Number)
+    if(at.length>=2&&at.every(Number.isFinite)){
+      travel(['좌표 '+at[0]+', '+at[1],at[0],at[1],at[2]||0])
+      if(query.has('first')&&!walker.first)controls.viewMode()
+      if(at.length>3)walker.pitch=at[3]
+      return true
+    }
     const name=query.get('place'),result=name&&find(name,player,1)[0]
     if(result){enter(result);return true}
     return false

@@ -10,13 +10,36 @@ const line=(m,f,x,y,z,w,h,c)=>m.wall(f,x,y,z,w,h,c,null,FX.metal)
 const windows=new Map()
 const bayKey=(x,z)=>Math.round(x*100)+','+Math.round(z*100)
 
+// Lettering is drawn for a board about five times as long as it is tall.
+// On a longer fascia the print keeps its natural width and the board
+// continues in its own background instead of stretching the letters.
+export const signWidth=(w,h)=>Math.min(w,h*6.5)
+export function signBand(m,f,x,y,z,w,h,key){
+  const print=signWidth(w,h),side=(w-print)/2
+  m.wall(f,x,y,z,print,h,white,key,FX.local)
+  if(side<.01)return
+  for(const s of [-1,1]){
+    const a=x+s*print/2,b=x+s*w/2,l=Math.min(a,b),r=Math.max(a,b)
+    m.quad(f.point(l,y,z),f.point(r,y,z),f.point(r,y+h,z),f.point(l,y+h,z),f.normal(0,0,1),white,key,FX.local,.003,1,.006)
+  }
+}
+// Low planters either side of a centred door, in bay coordinates.
+// The same spans place the collision boxes in furniture.js.
+export function planterSpans(w,x){
+  const spans=[]
+  for(const [a,b] of [[-w/2+.45,x-1.55],[x+1.55,w/2-.45]])if(b-a>1.4)spans.push([(a+b)/2,b-a])
+  return spans
+}
+export const PLANTER={z:.86,depth:.52,height:.44}
+
 // A recessed shop bay. Near corners we taper the returns so an adjoining
 // frontage on the next wall still fits into the actual building footprint.
 export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
   const [name,en,hex,ink,t]=shops[id],x=entrance(w,id),span=w/2
   const tint=label?.tint??Number.parseInt(hex.slice(1),16)
   const office=!!label&&id===7,board=label?.menu
-  const frame=t===0||t===6?0x44312b:t===4?0x3d5348:t===2||t===3?0x59636b:black
+  const galbi=label?.style==='galbi'
+  const frame=galbi?0x1b1f20:t===0||t===6?0x44312b:t===4?0x3d5348:t===2||t===3?0x59636b:black
   const wall=t===3||t===2?0xe3e9ec:t===1?0x514b3d:0xead9ba
   const rng=random(8113+id*413+Math.floor(f.x*13))
   const inside=(a,b)=>{const [u,,v]=f.point(a,0,b);return pointIn(u,v,polygon)}
@@ -110,7 +133,14 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
       const center=a+(j+.5)*width/k
       glass.wall(f,center,.182,.094,width/k,3.1,white,'street',FX.glaze)
       if(j)post(a+j*width/k,.062)
-      if(t===2||t===3||t===6){
+      if(galbi){
+        // Dark louvred dado under the clear glass and a top-hung vent above.
+        m.wall(f,center,.19,.15,width/k,.5,0x23282a)
+        for(let i=0;i<5;i++)m.box(f,center,.215+i*.094,.175,width/k-.05,.034,.05,0x3d4447)
+        m.box(f,center,2.62,.125,width/k-.13,.028,.09,frame)
+        m.box(f,center,3.18,.125,width/k-.13,.028,.09,frame)
+        for(const s of [-1,1])m.box(f,center+s*(width/k*.5-.08),2.62,.125,.028,.588,.09,frame)
+      }else if(t===2||t===3||t===6){
         m.wall(f,center,.762,.157,width/k,.102,t===2?0xf5d37a:tint)
         m.wall(f,center,.878,.158,width/k,.042,0xf1ead9)
       }
@@ -127,8 +157,19 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
   const far=(x>0?-1:1)*(span-.711)
   if(id%3!==0&&(!label||id!==7))m.wall(f,far,1.129,.219,.407,.76,white,board?.key||'poster'+t,board?FX.local:FX.brand)
   // The top and side of the fascia are solid, and the face has a lit relief print.
-  m.box(f,0,3.286,.147,w-.023,1.272,.385,shade(tint,.61),chrome)
-  m.wall(f,0,3.317,.402,w-.114,1.201,white,label?.key||'brand'+id,label?FX.local:FX.brand)
+  if(galbi){
+    // A russet sign box stands proud of pale cladding panels on either side.
+    const plate=Math.min(w*.5,7.2),n=Math.max(2,Math.round(w/1.88))
+    m.box(f,0,3.286,.147,w-.023,1.272,.385,0xe5e3dd,chrome)
+    for(let j=1;j<n;j++)m.wall(f,w*(j/n-.5),3.3,.3415,.022,1.246,0x9b9e9c)
+    m.wall(f,0,3.905,.3415,w-.06,.018,0xa7aaa8)
+    m.box(f,0,3.33,.345,plate+.14,1.184,.19,shade(tint,.58),shade(tint,.8))
+    signBand(m,f,0,3.352,.442,plate,1.14,label.key)
+  }else{
+    m.box(f,0,3.286,.147,w-.023,1.272,.385,shade(tint,.61),chrome)
+    if(label)signBand(m,f,0,3.317,.402,w-.114,1.201,label.key)
+    else m.wall(f,0,3.317,.402,w-.114,1.201,white,'brand'+id,FX.brand)
+  }
   if(plate){
     const a=x+1.157
     m.box(f,a,2.275,.179,.621,.33,.067,0xd6dadd)
@@ -144,6 +185,19 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
   }
   if(label?.style==='wood'){
     timberTerrace(m,f,w,x)
+  }else if(galbi){
+    const {z,depth,height}=PLANTER
+    for(const [c,len] of planterSpans(w,x)){
+      m.box(f,c,.05,z,len,height,depth,0x8d8b86,0x77756f)
+      m.floor(f,c,.05+height+.004,z,len-.1,depth-.1,0x3a2c22)
+      const k=Math.max(2,Math.round(len/.42))
+      for(let j=0;j<k;j++){
+        const a=c+(len-.36)*((j+.5)/k-.5),r=.3+rng()*.13
+        m.oval(f,a,.05+height+r*.42,z+(rng()-.5)*.08,r*1.45,r,depth*.93,rng()<.3?0x4c6b38:0x3c5a31,7,4)
+      }
+    }
+    // Warning blocks across the doorway, as on the surveyed pavement.
+    m.floor(f,x,.074,1.32,1.86,.62,0xffd95f,'tactile',FX.tactile,6,2)
   }else if(label?.style==='optic'){
     for(const dir of [-1,1])m.box(f,dir*(span-.164),.066,.154,.317,4.49,.454,0x1544a6)
     m.box(f,0,3.192,.433,w,.127,.769,0x1649b9)
@@ -226,7 +280,7 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
     for(const s of [-1,1])m.beam(loc.point(.219*s,.058,-.36),loc.point(.219*s,1.137,.009),.026,wood)
     m.box(loc,0,.082,.02,.614,.134,.248,0x423829)
   }
-  if(t===4||rng()<.634){
+  if(!galbi&&(t===4||rng()<.634)){
     const l=x>0?-1:1
     for(let j=0;j<(t===4?4:1);j++)bouquet(m,f,l*(span-.34-.386*j),.086,.465+(.056*j),id+j,.8+rng()*.33)
   }

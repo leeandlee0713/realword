@@ -1,5 +1,11 @@
 // Original game inventory. Prices, menus, rewards and staff are fictional.
 export const counters=[
+  // Dish names follow the shop's public listing; portions, wording and the
+  // in-game prices are simplified for play.
+  ['galbi',/화춘연가/,'diner','화춘연가',[
+    ['왕갈비탕',8500,'큼직한 갈빗대를 오래 끓인 맑은 국물에 밥을 말아 드세요.'],
+    ['제육정식',6500,'매콤하게 볶은 제육에 쌈 채소와 반찬을 곁들였어요.'],
+    ['돼지양념구이',8900,'달큰한 양념에 재운 고기를 숯불에 구워 내요.']]],
   ['grill',/태백|정육식당|고기|삼겹|막창|갈비|차돌|양꼬치|한우|족발|맛소|남영동양문|주먹구이|숯불|육짝|돼지|곱창|닭발/,'diner','직화구이',[
     ['숯불구이 정식',9500,'숯불 향을 입힌 고기와 쌈 채소, 따뜻한 밥을 한 상에 담았어요.'],
     ['직화 덮밥',7300,'얇게 저민 고기와 채 썬 파를 얹었어요.'],

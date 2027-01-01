@@ -8,6 +8,7 @@ import {CatWalk} from './catWalk.js'
 import {drive} from './cadence.js'
 import {bikeObstacles} from './bikes.js'
 import {outdoorFurniture} from './furniture.js'
+import {shopFixtures} from './shopFixtures.js'
 import {createRenderer,times} from './renderer.js'
 import {ground} from './ground.js'
 import {buildings} from './buildings.js'
@@ -48,6 +49,7 @@ async function start(){
   const barriers=new Barriers(map),player=new Walker(barriers)
   bikeObstacles(barriers)
   outdoorFurniture(barriers,map)
+  shopFixtures(barriers,map)
   mark('collision')
   await progress('건물과 산책로를 그리는 중이에요',38)
   ground(world,map)

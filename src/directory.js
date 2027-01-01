@@ -33,13 +33,16 @@ export function directory(map){
     const main=info?.main??(type==='mart'?0:type==='center'?0:undefined)
     let longest=0
     edges(p,(f,w,k)=>{
-      const bays=[],list=info?.sides[k]||[]
+      const bays=[],gaps=[],list=info?.sides[k]||[]
       longest=Math.max(w,longest)
       const weight=list.reduce((s,a)=>s+(a[4]||7),0)
       let x=-w*.5
       for(const [name,id,bg,fg,width=7,second,title,style] of list){
         const n=w*width/weight
-        const ground=main===k&&['palace','sejong','happy','medical','blue','cinema','hotel','chilbo','woosung','biz','lg'].includes(info.form)
+        // A nameless entry is a closed stretch of wall with no door or sign.
+        if(!name){gaps.push({x:x+n*.5,w:n});x+=n;continue}
+        // A long fascia shows its print at full size, so it needs the larger tile.
+        const ground=style==='galbi'||n>11||main===k&&['palace','sejong','happy','medical','blue','cinema','hotel','chilbo','woosung','biz','lg'].includes(info.form)
         const fill=bg||(id<0?servicePalette[code(name)%5]:shops[id][2].slice(1))
         const ink=fg||(id<0||bg?'fff9ed':shops[id][3].slice(1))
         const sign=panel(name,fill,ink,second,title,style,ground?2:1)
@@ -48,7 +51,7 @@ export function directory(map){
         bays.push({id:id<0?7:id,service:id<0,sign,x:x+n*.5,w:n})
         x+=n
       }
-      faces[k]={bays,f,w,k}
+      faces[k]={bays,gaps,f,w,k}
     })
     const bands=(info?.bands||[]).map(([floor,left,width,name,bg,ink,second,scale=.373,face=main,rise])=>({
       floor,left:left*.01,width:width*.01,scale,face,rise,

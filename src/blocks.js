@@ -1,7 +1,7 @@
 import {FX,shade,Frame} from './mesh.js'
 import {mainArcade} from './village.js'
 import {beginBay} from './facadeVisibility.js'
-import {recess} from './storefront.js'
+import {recess,signBand} from './storefront.js'
 import {shops} from './art.js'
 import {heightOf} from './directory.js'
 
@@ -287,6 +287,40 @@ function service(m,f,w,id,detail,street,garage){
   }
 }
 
+// Closed podium frontage with no shop: pale cladding over a dark plinth,
+// slim black-framed fixed lights with a row of top-hung vents, and every
+// third module a grey panel with a louvred plant-room grille.
+function podiumWall(m,f,w,detail){
+  const pale=0xe6e5e0,grey=0xa4a8a8,ink=0x1b1f20,louvre=0x24292b
+  skin(m,f,0,.01,0,w,4.6,pale,1.21,.575)
+  m.wall(f,0,.02,.03,w,.36,0x4a4c4d)
+  const n=Math.max(1,Math.round(w/3.25)),bay=w/n
+  for(let i=0;i<n;i++){
+    const x=bay*(i-(n-1)*.5),a=bay-.56
+    if(i%3===1){
+      skin(m,f,x,.38,.018,bay-.04,4.16,grey,(bay-.04)/2,1.04)
+      m.wall(f,x,.46,.05,a,1.62,louvre)
+      const slats=detail?12:4
+      for(let j=0;j<slats;j++){
+        const y=.5+j*1.54/slats
+        if(detail)m.box(f,x,y,.075,a,.046,.06,0x3d4447)
+        else m.wall(f,x,y,.056,a,.046,0x3d4447)
+      }
+      continue
+    }
+    m.wall(f,x,.46,.05,a,.56,louvre)
+    if(detail)for(let j=0;j<5;j++)m.box(f,x,.49+j*.103,.075,a,.038,.055,0x3d4447)
+    ribbon(m,f,x,1.1,.04,a,1.8,0x4f6d75,2)
+    ribbon(m,f,x,2.97,.04,a,.52,0x587980,3)
+    if(!detail)continue
+    for(const y of [1.07,2.9,2.96,3.49])m.box(f,x,y,.07,a+.06,.032,.08,ink)
+    for(const s of [-1,0,1])m.box(f,x+s*a*.5,1.07,.07,.032,s?2.45:1.83,.08,ink)
+    for(const s of [-1,1])m.box(f,x+s*a/6,2.96,.07,.024,.53,.07,ink)
+    m.box(f,x,1.04,.09,a+.1,.03,.14,0xc9cac6)
+  }
+  m.wall(f,0,3.86,.02,w,.02,0x9a9d9b)
+}
+
 // North corner of 102beon-gil. Storefront glass returns around the bevel
 // even on the short faces that do not have their own doorway.
 function cornerShop(m,f,w,detail,sign,side){
@@ -469,7 +503,7 @@ export function addressBlock(m,glass,row,index,plan,detail,street){
       m.wall(u,0,top+.103,.741,1.241,.841,white,'extractor',FX.vent)
     }
   }
-  for(const {f,w,k,bays} of plan.faces){
+  for(const {f,w,k,bays,gaps} of plan.faces){
     const primary=k===main
     const bevel=form==='chilbo'&&k===2||form==='woosung'&&k===6||form==='centa'&&row[5]==='금곡로102번길 20'&&k===3
     if(bevel)cornerShop(m,f,w,detail,plan.faces[main].bays.at(form==='centa'?0:-1).sign,form==='chilbo')
@@ -483,8 +517,17 @@ export function addressBlock(m,glass,row,index,plan,detail,street){
         done()
       }else{
         m.wall(loc,0,.038,.02,span,3.312,white,'shop'+shops[id][4],FX.store,Math.max(1,Math.round(span/7)),1)
-        m.wall(loc,0,3.324,.284,span,1.265,white,sign.key,FX.local)
+        if(sign.style==='galbi'){
+          m.wall(loc,0,3.324,.28,span,1.265,0xe5e3dd)
+          signBand(m,loc,0,3.36,.3,Math.min(span*.5,7.2),1.14,sign.key)
+        }else signBand(m,loc,0,3.324,.284,span,1.265,sign.key)
       }
+    }
+    for(const gap of gaps||[]){
+      const loc=f.move(gap.x,0)
+      const done=detail&&beginBay(m,loc,gap.w,0,4.7,1.2)
+      podiumWall(m,loc,gap.w,detail)
+      if(done)done()
     }
     if(w<.72){m.wall(f,0,4.48,0,w,top-4.48,0xbebdb6);continue}
     const done=detail&&beginBay(m,f,w,4.426,form==='lg'?roof+5:roof,2.77)

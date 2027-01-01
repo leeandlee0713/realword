@@ -206,6 +206,14 @@ export async function makeDirectoryAtlas(map){
       ctx.shadowColor='#1b0c02';ctx.shadowBlur=3;ctx.shadowOffsetY=3
       text(title,246,52,82,fg,304,serif)
       fill('#a3351b',415,33,30,34);text('火',430,50,21,'#fce7d4',27,serif)
+    }else if(style==='galbi'){
+      // Cream serif lettering on a russet board, with the branch beneath.
+      fill('#00000030',0,0,512,3);fill('#f1d7a63d',0,95,512,2)
+      ctx.shadowColor='#2b0e08';ctx.shadowBlur=2;ctx.shadowOffsetY=2
+      text(title,256,40,62,fg,430,serif,900)
+      ctx.shadowColor='transparent'
+      fill('#efd3a2',176,72,160,1.4)
+      text(second,256,85,15,'#efd3a2',300,regular,700)
     }else if(style==='optic'){
       fill('#173998',0,81,512,19)
       text(title,252,50,80,'#ffffff',404,sans)

@@ -14,7 +14,7 @@
 
 [수원금곡초](https://leeandlee0713.github.io/realword/?view=geumgok) · [강남아파트 정문](https://leeandlee0713.github.io/realword/?view=gangnam) · [강남아파트 상가](https://leeandlee0713.github.io/realword/?view=arcade)
 
-[우주선공원 놀이터](https://leeandlee0713.github.io/realword/?view=space) · [그네 앞](https://leeandlee0713.github.io/realword/?place=그네)
+[우주선공원 놀이터](https://leeandlee0713.github.io/realword/?view=space) · [그네 앞](https://leeandlee0713.github.io/realword/?place=그네) · [공원 건너편 화춘연가](https://leeandlee0713.github.io/realword/?place=화춘연가)
 
 [칠보인조잔디구장](https://leeandlee0713.github.io/realword/?place=칠보인조잔디구장) · [야외농구장](https://leeandlee0713.github.io/realword/?view=streetball) · [배드민턴장](https://leeandlee0713.github.io/realword/?view=shuttle) · [게이트볼장](https://leeandlee0713.github.io/realword/?view=gateball)
 
@@ -74,7 +74,7 @@
 
 - 약 2.75 × 1.69km의 산책 구역과 주변에 건물 660개를 배치했습니다. 건축물대장과 연결한 322개 건물에는 등록 층수를 반영하고, 높이는 유효한 값이 있을 때 사용합니다. 일부 경계와 산책로는 추정했습니다.
 - [미국 지질조사국의 SRTM 표고 자료](https://registry.opendata.aws/terrain-tiles/)로 칠보산 능선과 동네 경사를 표현했습니다. 아파트 주변과 저수지는 높이를 보정했으며 길가의 단차와 계단은 실제와 다를 수 있습니다.
-- 들어갈 수 있는 건물은 619개입니다. 상가 73곳은 입점 자료를 참고해 1층 간판과 문 475개를 따로 배치했습니다. 같은 상호가 여러 면에 보이는 경우가 있습니다. 상층부 간판을 검색하면 해당 건물 앞으로 안내합니다.
+- 들어갈 수 있는 건물은 619개입니다. 상가 73곳은 입점 자료를 참고해 1층 간판과 문 476개를 따로 배치했습니다. 같은 상호가 여러 면에 보이는 경우가 있습니다. 상층부 간판을 검색하면 해당 건물 앞으로 안내합니다.
 - 이름을 확인한 26개 아파트 단지의 217개 동에 외벽 색과 창호, 옥탑을 단지별로 적용했습니다. 공동현관의 정확한 위치와 외벽 무늬는 추정한 부분이 있습니다.
 - 주택은 현관, 아파트는 로비까지만 들어갈 수 있습니다. 실내, 상품과 가격은 가상입니다. 건물 안에서 위치가 이어지는 손님은 같은 인물로 표시됩니다. 직접 말을 걸거나 길에서 부딪히는 등 계기가 있을 때 주민이 반응합니다.
 - 금곡동행정복지센터 등 정류장 31곳을 표시했습니다. 금곡로와 서수원로에서는 양방향으로 다니는 버스를 볼 수 있습니다. 버스 색상과 행선지, 도로 교통은 산책용 연출이며 운행 시간표와 실제 이동 경로는 반영하지 않습니다.
@@ -93,7 +93,7 @@ pnpm build
 python -m http.server 8080 --bind 127.0.0.1 --directory docs
 ```
 
-[로컬 산책 화면](http://localhost:8080/)에서 확인합니다. `?stats`를 붙이면 초당 프레임 수, 그리기 호출 수, 좌표와 근처 주민 수를 볼 수 있습니다. 정적 파일은 GitHub Pages의 `main` 브랜치 `/docs` 폴더에서 제공합니다. 코드를 바꾼 뒤 빌드 결과도 함께 커밋하세요.
+[로컬 산책 화면](http://localhost:8080/)에서 확인합니다. `?stats`를 붙이면 초당 프레임 수, 그리기 호출 수, 좌표와 근처 주민 수를 볼 수 있습니다. 로드뷰와 같은 자리에서 비교하려면 `?first&at=449,-231,165,0.05`처럼 `at=x,z,방향,고개` 순서로 좌표를 지정하세요. 방향은 북쪽이 0, 동쪽이 90인 각도이고 `first`를 붙이면 눈높이에서 봅니다. 정적 파일은 GitHub Pages의 `main` 브랜치 `/docs` 폴더에서 제공합니다. 코드를 바꾼 뒤 빌드 결과도 함께 커밋하세요.
 
 가게나 건물 이름을 바꾸면 빌드 도구가 변경을 감지해 실행할 때 간판을 새로 그립니다. 첫 접속 시간을 줄이려면 `node tools/bake.mjs`를 실행한 뒤 터미널에 표시되는 로컬 주소를 한글 글꼴이 설치된 Chrome으로 여세요. ‘텍스처 만들기’를 누르고 완료 메시지가 뜨면 `pnpm test`와 `pnpm build`를 실행하세요. `data/atlas.json`과 재질 파일 세 개, `docs`의 빌드 결과를 같이 반영하면 됩니다.
 
@@ -104,7 +104,7 @@ python -m http.server 8080 --bind 127.0.0.1 --directory docs
 - `src/tabby.js`, `src/coat.js`, `src/catWalk.js`에서 고양이의 몸과 털, 보행 동작과 낮은 시점의 카메라를 만듭니다.
 - `src/water.js`, `src/shore.js`는 물에 비치는 풍경과 물가의 갈대, 돌을 처리합니다. `src/facadeVisibility.js`에서는 가게 장식 중 카메라에 보이는 범위를 골라 그립니다.
 - `src/head.js`와 `src/people.js`에서 주민마다 다른 얼굴과 복장을 만듭니다. `src/carArt.js`에서는 가까운 차의 차체와 유리, 브레이크등과 움직이는 바퀴를 그립니다. `src/furniture.js`에서 난간과 정류장 모형에 맞춰 충돌 범위를 설정합니다.
-- `src/frontages.js`의 층별 간판과 점포 정보를 `src/directory.js`에서 건물, 실내 진열, 입장 위치, 검색에 연결합니다. `src/finder.js`에서 1인칭 관찰 지점을 설정합니다.
+- `src/frontages.js`의 층별 간판과 점포 정보를 `src/directory.js`에서 건물, 실내 진열, 입장 위치, 검색에 연결합니다. `src/finder.js`에서 1인칭 관찰 지점을 설정합니다. `frontages.js`에서 이름을 비워 둔 칸은 조사하지 못한 닫힌 벽으로 그립니다. 가게 앞 화단처럼 점포에 딸린 물체의 충돌 범위는 `src/shopFixtures.js`에서 정합니다.
 - 일반 빌드는 저장된 지도를 사용합니다. 공간 자료를 다시 변환하려면 Python과 Shapely 2.1, [공간 자료 설명](data/README.md)에 적힌 원본 파일 네 개가 필요합니다.
 
 ## 참고 및 출처

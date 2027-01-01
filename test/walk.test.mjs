@@ -1350,3 +1350,65 @@ test('a free kick waits at the placement spot, and the touch prompt retrieves or
   ph.reset()
 })
 
+test('LOFT 153 faces the park with one surveyed restaurant between closed podium walls',async()=>{
+  const {directory}=await import('../src/directory.js')
+  const {addressBlock}=await import('../src/blocks.js')
+  const {shopFixtures}=await import('../src/shopFixtures.js')
+  const {forSale}=await import('../src/specialties.js')
+  const index=map.buildings.findIndex(row=>row[5]==='금곡로197번길 18-73')
+  const plans=directory(map),plan=plans.buildings[index],park=plan.faces[3]
+  // The park side is the long wall whose outward normal points at the playground.
+  const [ox,,oz]=park.f.point(0,0,30)
+  assert.ok(Math.hypot(ox-398.16,oz+246.36)<Math.hypot(park.f.x-398.16,park.f.z+246.36))
+  assert.deepEqual(park.bays.map(b=>b.sign.name),['화춘연가'])
+  assert.equal(park.gaps.length,2)
+  const covered=park.bays[0].w+park.gaps.reduce((s,g)=>s+g.w,0)
+  assert.ok(Math.abs(covered-park.w)<1e-6)
+  assert.ok(park.bays[0].w>=12&&park.bays[0].w<=18)
+  assert.ok(Math.abs(park.bays[0].x)<.01)
+  assert.deepEqual(plan.faces[1].bays.map(b=>b.sign.name),['밀가든','LOFT 153'])
+  const entries=doors.filter(d=>d.building===index&&d.face===3)
+  assert.equal(entries.length,1)
+  const d=entries[0]
+  assert.equal(d.name,'화춘연가')
+  assert.equal(d.kind,'diner')
+  assert.deepEqual(forSale(d,goods).map(item=>item[0]),['왕갈비탕','제육정식','돼지양념구이'])
+  // Planters stand clear of the door, on the pavement, and stop a walker.
+  const local=new Barriers(map)
+  const placed=shopFixtures(local,map).filter(p=>p.building===index)
+  assert.equal(placed.length,2)
+  for(const {corners} of placed){
+    const cx=corners.reduce((s,c)=>s+c[0],0)/4,cz=corners.reduce((s,c)=>s+c[1],0)/4
+    assert.ok(local.check(cx,cz,.1))
+    assert.ok(!barriers.check(cx,cz,.1))
+    assert.ok(Math.hypot(cx-d.x,cz-d.z)>2)
+  }
+  assert.ok(!local.check(d.x,d.z,.42))
+  for(const detail of [true,false]){
+    const m=new MeshData(),glass=new MeshData()
+    addressBlock(m,glass,map.buildings[index],index,plan,detail,plans.street)
+    assert.ok(m.indices.length>(detail?9000:1500))
+    assert.ok(m.p.every(Number.isFinite))
+    assert.equal(glass.indices.length>0,detail)
+  }
+})
+
+test('a long fascia keeps its lettering at the drawn proportions',async()=>{
+  const {signBand,signWidth}=await import('../src/storefront.js')
+  assert.equal(signWidth(6,1.2),6)
+  assert.ok(Math.abs(signWidth(27,1.2)-7.8)<1e-9)
+  const f=new Frame(0,0,1,0)
+  const short=new MeshData(),long=new MeshData()
+  signBand(short,f,0,3,0,6,1.2,'none')
+  signBand(long,f,0,3,0,27,1.2,'none')
+  assert.equal(short.indices.length,6)
+  assert.equal(long.indices.length,18)
+  const xs=[]
+  for(let i=0;i<long.p.length;i+=3)xs.push(long.p[i])
+  assert.ok(Math.abs(Math.min(...xs)+13.5)<1e-9&&Math.abs(Math.max(...xs)-13.5)<1e-9)
+  // The print spans its natural width. The extensions sample a thin strip
+  // of background, so no letter is stretched across them.
+  assert.deepEqual(xs.slice(0,4).map(x=>+x.toFixed(3)),[-3.9,3.9,3.9,-3.9])
+  for(let i=8;i<long.uv.length;i+=2)assert.ok(long.uv[i]>=.006&&long.uv[i]<=.0091)
+})
+
