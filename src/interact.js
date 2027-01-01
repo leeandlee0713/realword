@@ -22,10 +22,12 @@ const here=(x,z,name)=>({x,z,name})
 // Only nearby things with a clear line of sight can be selected. Looking
 // toward a candidate raises its priority without requiring precise aiming.
 function clear(p,q){
+  const high=q.b?.position.y??q.rise??0
+  if(Math.abs((p.rise||0)-high)>2.25)return false
   const len=dist(p,q),n=Math.ceil(len/.4)
   for(let j=1;j<n;j++){
     const u=j/n
-    if(p.barriers.check(p.x+(q.x-p.x)*u,p.z+(q.z-p.z)*u,.014,1.54,true))return false
+    if(p.barriers.check(p.x+(q.x-p.x)*u,p.z+(q.z-p.z)*u,.014,1.54+(p.rise||0),true))return false
   }
   return true
 }
@@ -180,7 +182,7 @@ export class Interaction{
     if(!this.room&&this.cat&&this.cat.t>=this.cat.dashUntil&&this.cat.t-this.cat.called>=2.25)candidates.push(this.cat.center)
     const possible=[]
     for(const o of candidates){
-      if(o.cellar||o.b?.position.y>2.35)continue
+      if(o.cellar||Math.abs(o.b?.position.y-(p.rise||0))>2.35)continue
       const d=dist(p,o)
       if(d>o.radius||!clear(p,o))continue
       if(o.task==='sit'&&this.life.active.some(a=>a.pose===2&&dist(a,o)<.6))continue
@@ -208,7 +210,7 @@ export class Interaction{
       }else{
         const h=(a.pose===2?1.4:1.82)*a.scale
         const project=y=>{
-          v.set(a.x,y+(this.world.height?.(a.x,a.z)||0),a.z).project(this.world.camera)
+          v.set(a.x,y+(a.rise||0)+(this.world.height?.(a.x,a.z)||0),a.z).project(this.world.camera)
           return [(v.x+1)*innerWidth/2,(1-v.y)*innerHeight/2,v.z]
         }
         const [u,y,depth]=project(h),[,bottom]=project(.08)
@@ -347,7 +349,7 @@ export class Interaction{
     for(const a of this.life.active){
       if(i>=this.bubbles.length)break
       if(!a.said||a.speakUntil<now||a.cellar||dist(this.player,a)>10||!clear(this.player,a))continue
-      v.set(a.x,(a.pose===2?1.66:2.09)*a.scale+(this.world.height?.(a.x,a.z)||0),a.z).project(this.world.camera)
+      v.set(a.x,(a.pose===2?1.66:2.09)*a.scale+(a.rise||0)+(this.world.height?.(a.x,a.z)||0),a.z).project(this.world.camera)
       if(v.z>1||v.z<0||Math.abs(v.x)>.79||v.y>.67||v.y<-.52)continue
       const x=clamp((1+v.x)*innerWidth/2,106,innerWidth-106),y=(1-v.y)*innerHeight/2
       if(other&&Math.abs(other.x-x)<210&&Math.abs(other.y-y)<58)continue

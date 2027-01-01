@@ -72,10 +72,19 @@ export function directory(map){
       return x>=west&&x<=east&&z>=north&&z<=south
     }
     const candidates=faces.filter(face=>face&&face.w>=5).sort((a,b)=>b.w-a.w)
-    const entrances=candidates.filter(inside).slice(0,2)
+    const schoolFaces={'칠보중학교':[11,7],'칠보중학교 체육관':[1,2],'수원칠보고등학교':[0,17],
+      '수원중촌초등학교':[10,5],'수원금곡초등학교':[2,0],'수원가온초등학교':[9,0],
+      '상촌초등학교':[2,8],'상촌중학교':[1,11],'상촌중학교 신관':[1,4]}[name]
+    const entrances=schoolFaces?schoolFaces.map(i=>faces[i]):candidates.filter(inside).slice(0,2)
     if(!entrances.length)entrances.push(...candidates.slice(0,2))
+    const schoolTitle=type==='school'&&name?panel(name,'000000','ffffff','',[...name].join(' '),'cut',2):null
+    const schoolBadge=type==='school'&&name?panel(name,'f3efe8','234571','',name,'school',2):null
     const star=label?.includes('서희')&&name==='521'?panel('STARHILLS','424a4f','e8dec3','','STARHILLS','star',3):null
-    return {faces,entrances,info,main,form:info?.form,bands,identity,plate,longest,civic,star}
+    const gangnam=estate==='강남아파트'?{
+      badge:panel('강남','000000','ffffff','','강  남','cut',1),
+      name:panel('GANGNAM','000000','ffffff','','GANGNAM','cut',2)
+    }:null
+    return {faces,entrances,info,main,form:info?.form,bands,identity,plate,longest,civic,star,gangnam,schoolTitle,schoolBadge}
   })
   const street={}
   function add(key,...data){street[key]=panel(...data)}
@@ -95,6 +104,18 @@ export function directory(map){
   add('coachLogo','R BUS','1c252c','fffcfa','','R BUS','stop')
   add('coachBack','호매실동 방면','18191a','ffb144','','7800    호매실동','stop')
   add('greenBack','능실마을 방면','18191a','ffcf68','','13-4   능실마을','stop')
+  add('route13','13-1','131a19','ffcf65','','13-1    남부차고지','stop')
+  add('routeEnd','13-1','131a19','ffcf65','','13-1    강남아파트','stop')
+  add('routeSide','13-1','f4f4e7','05655b','','13-1   수원남부  ↔  금곡동강남아파트','stop')
+  add('northStop','금곡동강남아파트','297675','fffef5','02377   종점 방면','금곡동강남아파트','stop',2)
+  add('southStop','금곡동강남아파트','297675','fffef5','02836   삼익3차아파트 방면','금곡동강남아파트','stop',2)
+  add('northBus','금곡동강남아파트','eff1ea','1d4449','13    13-1    62-1    9    99',undefined,'routes',2)
+  add('samikNorth','삼익3차아파트','297675','fffef5','02376   금곡동강남아파트 방면','삼익3차아파트','stop',2)
+  add('samikSouth','삼익3차아파트','297675','fffef5','02036   홈플러스서수원점 방면','삼익3차아파트','stop',2)
+  add('gangnam','강남아파트','565a55','faf1db','','강  남  아  파  트','title',2)
+  add('guard','강남아파트 경비실','274680','fff9eb','','강남아파트 경비실','title')
+  add('access','서수원로','165599','f5f7fa','Seosuwon-ro','603   서수원로   609','title')
+  add('shopGangnam','강남분식','972526','fff5e9','김밥  ·  떡볶이','강남분식','title',2)
   add('eastbound','02913','20323a','f9f8eb','홈플러스서수원점 방면','02913','stop')
   add('westbound','02914','20323a','f9f8eb','가온마을4단지 방면','02914','stop')
   add('police','호매실지구대','163e72','fffbdd','경 기 남 부 경 찰','호매실지구대','title',2)
@@ -103,7 +124,7 @@ export function directory(map){
   add('welcome','민원실','184455','fffbec','','민원실     ｜     종합안내','title')
   add('citizens','휴먼시티 수원','e3e5e4','315a94','','휴먼시티 수원','city',1)
   add('visitors','민원인 전용 주차장','eaeae2','294274','외부 차량 주차 금지','민원인 전용 주차장')
-  add('parkChild','어린이보호구역','47484b','f6f6f6','','어린이 보호구역','slow')
+  add('parkChild','어린이보호구역','000000','f6f6f6','','어린이 보호구역','slow')
   add('flag','태극기','f8f9f8','233039','','태극기','flag',2)
   add('youth','칠보청소년문화의집','f0e7d5','355464')
   add('home','홈플러스 서수원점','f3eeec','d31b2e','','Homeplus','home',2)
@@ -139,7 +160,18 @@ export function directory(map){
   add('woori','우리은행','102b5d','fcffff','금곡동지점','우리은행','woori',2)
   add('church','천주교 상촌성당','7b473b','fff7e3','SANGCHON','천주교 상촌성당','title',2)
   add('round','회전교차로','156cad','fefefe','','회전교차로','round')
-  add('school30','30','44454a','fcfff7','','30','slow30')
+  add('school30','30','000000','fcfff7','','30','slow30')
+  add('limit30','제한속도 30','f2f3ee','251f1f','','30','speed',2)
+  add('schoolSign','어린이보호구역','ffc52a','292627','SCHOOL  ZONE','어린이보호구역','child',2)
+  add('safeSchool','어린이보호구역','fcd355','382d1c','','어린이 보호구역')
+  add('safeEnglish','SCHOOL ZONE','ffe77d','322b24','','SCHOOL  ZONE')
+  add('caution','천천히','ffe147','332f29','어린이가 걷고 있어요','천 천 히')
+  add('gateLane','학생 통학로','fbf9e7','354447','학교 앞 서행해 주세요','안전한 통학로')
+  add('kids','병설유치원','f1d056','3c453b','','병설유치원','title')
+  add('junction','금곡로140번길','13588a','f6ffff','Geumgok-ro 140beon-gil','금곡로140번길')
+  add('chilbo8','칠보마을 8단지','d6d2bd','4e4740','CHILBO  VILLAGE','칠보마을  8단지')
+  add('busSchool','칠보고교 · 칠보중 · 중촌초교','25313c','fcfbf2','Geumgok-ro','칠보고교 · 칠보중 · 중촌초교','stop',2)
+  add('mural','칠보길 벽화','8cc7cd','e7eeca','','','mural',2)
   const result={buildings,panels:[...panels.values()],street}
   cache.set(map,result)
   return result

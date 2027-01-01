@@ -251,15 +251,15 @@ export function people(world){
   return function draw(player,agents,first,low,interior){
     for(const p of all)p.reset()
     if(!first){
-      hats[player.hat||0].place(player.x,player.z,player.face,1,(interior?.065:.048)+(player.lift||0),1,1,[player.phase,player.step,player.run,player.pose])
-      soft.place(player.x,player.z,player.face,1,interior?.092:.079)
+      hats[player.hat||0].place(player.x,player.z,player.face,1,(interior?.065:.048)+(player.lift||0)+(player.rise||0),1,1,[player.phase,player.step,player.run,player.pose])
+      soft.place(player.x,player.z,player.face,1,interior?.092:.079+(player.rise||0))
     }
     for(const a of agents){
-      const d=Math.hypot(a.x-player.x,a.z-player.z)
+      const d=Math.hypot(a.x-player.x,a.z-player.z,(a.rise||0)-(player.rise||0))
       if(a.cellar||d>(low?54:88)||(first&&d<.46))continue
       const pool=interior||d<(low?5:12)?pools[a.k]:(distant[a.k]||pools[0])
-      pool.place(a.x,a.z,a.yaw,a.scale,a.base??(interior?.065:.048),1,1,[a.phase,a.move,a.effort,a.renderPose??a.pose])
-      soft.place(a.x,a.z,a.yaw,a.scale,a.base?a.base+.009:interior?.092:.079)
+      pool.place(a.x,a.z,a.yaw,a.scale,a.base??(interior?.065:.048+(a.rise||0)),1,1,[a.phase,a.move,a.effort,a.renderPose??a.pose])
+      soft.place(a.x,a.z,a.yaw,a.scale,a.base?a.base+.009:interior?.092:.079+(a.rise||0))
     }
     for(const p of all)p.update()
   }

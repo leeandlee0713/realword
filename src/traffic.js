@@ -7,7 +7,7 @@ import {carParks} from './boulevard.js'
 import {Instances} from './instances.js'
 import {carDetails,farBody} from './carArt.js'
 import {Track,random,wrap,clamp} from './space.js'
-const colors=[0xebeae8,0x293744,0x7f9caf,0xabaeae,0xeef4f5,0xc94a31,0xe6e6dd,0xeeeeed,0xf2f1ed,0xf2f1ed,0xeeeeed]
+const colors=[0xebeae8,0x293744,0x7f9caf,0xabaeae,0xeef4f5,0xc94a31,0xe6e6dd,0xeeeeed,0xf2f1ed,0xf2f1ed,0xeeeeed,0xebebe5,0xebebe5]
 const trim=0x222836,tyre=0x25272b,mirror=0xaeb6b9
 function vehicle(m,id,detail=false,signs){
   const body=colors[id],bus=id>=7,suv=id===1||id===4
@@ -20,11 +20,11 @@ function vehicle(m,id,detail=false,signs){
     box(0,.345,0,w*2+.043,.775,l*2+.05,red?0xc6233c:0x168a7e)
     box(0,1.392,0,w*2+.05,1.583,l*2+.042,0x222f3b)
     box(0,3.061,0,1.83,.289,4.83,0x9dacaf)
-    const board=id===8?signs.coach:id===9?signs.coachBack:id===10?signs.greenBack:null
+    const board=id===11?signs.route13:id===12?signs.routeEnd:id===8?signs.coach:id===9?signs.coachBack:id===10?signs.greenBack:null
     const back=f.move(0,0,Math.PI)
     m.wall(back,0,2.604,l+.051,1.917,.359,0xffffff,board?.key||'busLine',board?FX.local:FX.sign)
     m.wall(back,0,1.381,l+.034,2.324,1.192,0x314656,'street',FX.carWindow)
-    m.wall(back,0,1.138,l+.044,1.084,.194,0xffffff,red?signs.coachLogo.key:'busLabel',red?FX.local:FX.sign)
+    m.wall(back,0,1.138,l+.044,1.084,.194,0xffffff,id>10?signs.routeSide.key:red?signs.coachLogo.key:'busLabel',red||id>10?FX.local:FX.sign)
     if(detail){
       m.box(back,0,.331,l+.017,2.405,.127,.105,0x373940)
       m.wall(back,0,.744,l+.047,1.579,.306,0x919896,'extractor',FX.vent)
@@ -50,7 +50,7 @@ function vehicle(m,id,detail=false,signs){
         m.wall(side,1.88*s,1.641,w+.049,1.641,.335,0xffffff,signs.coachLogo.key,FX.local)
         for(let k=-4;k<=4;k++)m.wall(side,k*1.138,.363,w+.048,.011,.947,0x693037)
         m.wall(side,-2.8*s,1.734,w+.051,1.135,.341,0xffffff,board.key,FX.local)
-      }else m.wall(side,0,.486,w+.032,3.996,.669,0xffffff,'busLabel',FX.sign)
+      }else m.wall(side,0,.486,w+.032,3.996,.669,0xffffff,id>10?signs.routeSide.key:'busLabel',id>10?FX.local:FX.sign)
       for(let x of [-3.786,1.85])if(s<0){
         m.wall(side,x,.464,w+.042,1.27,2.41,0x1f3340)
         for(let t of [-1,1])m.wall(side,x+t*.301,.582,w+.046,.552,2.17,0x445a61,null,FX.glass)
@@ -106,7 +106,7 @@ export function traffic(world,map){
       const cars=[],n=Math.max(1,Math.floor(track.length/spacing))
       for(let k=0;k<n;k++){
         const red=k%12===7&&name==='금곡로'
-        const line=red?s>0?8:9:s>0?7:10
+        const line=name==='서수원로'?s>0?11:12:red?s>0?8:9:s>0?7:10
         const pace=.92+rng()*.138
         cars.push({pace,d:(k+.736*rng())/n*track.length,speed:8,id:(lane===2&&k%6===1||localBus&&k%13===5)?line:Math.floor(rng()*7)})
       }
@@ -182,7 +182,7 @@ export function traffic(world,map){
           const clearance=ahead-(car.id>=7?5.44:2.35)-3
           if(clearance>=-.24&&stopForLight(time,side,clearance,car.speed,walk))gap=Math.min(gap,ahead-3)
         }
-        if(Math.abs(rx*dz-rz*dx)<1.59){
+        if(!(player.rise>1)&&Math.abs(rx*dz-rz*dx)<1.59){
           const advance=(rx*dx+rz*dz)*s
           if(advance>0)gap=Math.min(gap,advance-(player.vulnerable===false?3.2:1.14))
         }
@@ -199,7 +199,7 @@ export function traffic(world,map){
         }
         if(rx*rx+rz*rz<90*90)for(const q of persons){
           const ax=q.x-x,az=q.z-z
-          if(q.cellar||Math.abs(ax)>25||Math.abs(az)>25)continue
+          if(q.cellar||q.rise>1||Math.abs(ax)>25||Math.abs(az)>25)continue
           const ahead=(ax*dx+az*dz)*s
           if(ahead>0&&Math.abs(ax*dz-az*dx)<1.28)gap=Math.min(gap,ahead-.85)
         }

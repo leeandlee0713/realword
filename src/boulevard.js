@@ -1,3 +1,4 @@
+import {campusCars,campusSolids} from './campus.js'
 import {gameDayParking} from './plaza.js'
 import {westFixtures,westItem,westPaint} from './westProps.js'
 import {lgFurniture,lgPaint,lgItem} from './lgRoad.js'
@@ -83,8 +84,9 @@ export function curbside(){
   return elements
 }
 const list=curbside()
-carParks.push(...districtCars,...gameDayParking)
+carParks.push(...campusCars,...districtCars,...gameDayParking)
 export function blockFixtures(rectangle){
+  campusSolids(rectangle)
   for(const {f,id} of carParks)if(id>=0)rectangle(f.x,f.z,f.u,f.v,1.906,4.517,id===1||id===4?1.812:1.539)
   for(const {kind,f,w,d,h} of list){
     if(w*d>0&&h>0){

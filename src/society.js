@@ -1,3 +1,4 @@
+import {spans,landOnSpan,walkSpan,spanTrip} from './overpass.js'
 import {pedestrianSignal} from './signals.js'
 import {Navigation} from './navigation.js'
 import {random,Track,TAU,angleDiff,clamp,distance,lerp} from './space.js'
@@ -17,7 +18,7 @@ const hobbies=[
 const choose=(list,r)=>list[Math.floor(r()*list.length)]
 const goals={walk:'산책 중',jog:'달리는 중',shop:'가게로 가는 중',seat:'쉬러 가는 중',rest:'잠시 쉬는 중',bus:'버스를 기다리는 중',chat:'이야기 중',wait:'길을 살피는 중',browse:'구경하는 중',pal:'함께 걷는 중',meet:'인사하는 중',staff:'근무 중',worry:'주변을 살피는 중',visit:'둘러보는 중'}
 export const intentLabel=a=>a.role||goals[a.mode]||'산책 중'
-const dist=(a,b)=>distance(a.x,a.z,b.x,b.z)
+const dist=(a,b)=>a.rise||b.rise?Math.hypot(a.x-b.x,a.z-b.z,(a.rise||0)-(b.rise||0)):distance(a.x,a.z,b.x,b.z)
 const point=(x,z,name='')=>({x,z,name})
 const nearestPlace=a=>places.reduce((best,p)=>Math.hypot(a.x-p[1],a.z-p[2])<Math.hypot(a.x-best[1],a.z-best[2])?p:best,places[0])
 export function citizen(id,x,z,skin,r=Math.random,role=''){
@@ -126,6 +127,14 @@ export class Society{
         this.residents.push(a)
       }
     }
+    if(barriers.spans)for(const s of spans)for(const side of [-1,1]){
+      const z=(s.last*.18+this.rng()*24)*side
+      const [x,b]=s.at(s.mid(z)+.62*side,z)
+      const a=citizen(++i,x,b,1+Math.floor(this.rng()*15),this.rng)
+      landOnSpan(a)
+      a.toward=-side;a.mode='walk';a.decide=0
+      this.residents.push(a)
+    }
     for(const [x,z,k] of [[216.8,6.38,3],[225.7,1.94,5],[204.6,13.59,8],[-183,-202,9],[-532,-80,11],[181.6,112.9,6]]){
       const a=citizen(++i,x,z,k,this.rng)
       a.decide=3+this.rng()*6;a.mode='browse';a.yaw=-1
@@ -217,7 +226,7 @@ export class Society{
       this.active.push({...q,x,z,fromStreet:q,origin:point(x,z),cellar:0,enterAt:0,
         role:'손님',mode:'visit',decide:this.now+.74,yaw:Math.PI,lookAt:null,pose:0,path:[],said:''})
     }
-    if(this.pal){this.pal.home={x:this.pal.x,z:this.pal.z};this.pal.x=-1.35;this.pal.z=3.36;this.active=[...this.active,this.pal]}
+    if(this.pal){this.pal.home={x:this.pal.x,z:this.pal.z,span:this.pal.span,rise:this.pal.rise};this.pal.rise=0;this.pal.span=null;this.pal.x=-1.35;this.pal.z=3.36;this.active=[...this.active,this.pal]}
   }
   leave(){
     for(const q of this.active)if(q.fromStreet){
@@ -253,6 +262,20 @@ export class Society{
       a.mode='pal';a.pose=0;a.decide=now+.76
       a.lookAt=player
       const d=dist(a,player)
+      if(player.span){
+        if(a.span!==player.span&&d>4.2){
+          const s=player.span,[u,v]=s.local(player.x,player.z)
+          ;[a.x,a.z]=s.at(s.mid(v)+.57,clamp(v-(Math.sign(player.vz)||1)*1.77,1-s.last,s.last-1))
+          landOnSpan(a)
+        }
+        if(d>1.95)a.path=[[player.x,player.z]]
+        else a.path=[]
+        return
+      }
+      if(a.span){
+        if(!a.path.length){a.toward=Math.sign(a.span.local(player.x,player.z)[1])||1;spanTrip(a,r)}
+        return
+      }
       if(d>35){
         const target=this.barriers.safe(player.x-Math.cos(player.yaw)*1.8,player.z-Math.sin(player.yaw)*1.8)
         if(target){[a.x,a.z]=target}
@@ -262,6 +285,11 @@ export class Society{
       return
     }
     a.pose=0;a.lookAt=null
+    if(this.barriers.spans&&(a.span||now>(a.lastSpan||0)+12)&&spanTrip(a,r,!a.span)){
+      a.mode=a.energy>.5&&r()<.22?'jog':'walk'
+      a.decide=now+113;a.lastSpan=now
+      return
+    }
     const close=this.near(a.x,a.z,47)
     const choice=[]
     const add=(score,mode,dest)=>choice.push({score:score+r()*.46,mode,dest})
@@ -439,12 +467,17 @@ export class Society{
             if(sep>0&&sep<1.03){vx+=(a.x-b.x)*(1.03-sep)*1.7/sep;vz+=(a.z-b.z)*(1.03-sep)*1.7/sep}
           }
           dir=Math.atan2(vx,vz)
-          const waiting=!this.room&&this.waitSignal(a.x,a.z,vx,vz,now)
+          const waiting=!a.span&&!this.room&&this.waitSignal(a.x,a.z,vx,vz,now)
           if(waiting)dir+=Math.sin(now*2.17+a.id)*.422
-          const halt=waiting||!this.room&&vehicles.some(car=>Math.hypot(car.x-a.x,car.z-a.z)<8 && (a.x-car.x)*car.dx+(a.z-car.z)*car.dz>0 && Math.abs((a.x-car.x)*car.dz-(a.z-car.z)*car.dx)<2.48)
+          const halt=waiting||!a.span&&!this.room&&vehicles.some(car=>Math.hypot(car.x-a.x,car.z-a.z)<8 && (a.x-car.x)*car.dx+(a.z-car.z)*car.dz>0 && Math.abs((a.x-car.x)*car.dz-(a.z-car.z)*car.dx)<2.48)
           const step=halt?0:Math.min(speed*dt,len)
           const tx=Math.sin(dir)*step,tz=Math.cos(dir)*step
-          if(d<33||this.room)[a.x,a.z]=walls.slide(a.x,a.z,tx,tz,.248)
+          const onLink=!this.room&&this.barriers.spans&&(a.span||a.toward||a===this.pal&&player.span)&&walkSpan(a,tx,tz,.274)
+          if(onLink){
+            ;[a.x,a.z]=onLink
+            if(!a.span){a.lastSpan=now;a.toward=0}
+          }
+          else if(d<33||this.room)[a.x,a.z]=walls.slide(a.x,a.z,tx,tz,.248)
           else{a.x+=tx;a.z+=tz}
           if(!halt&&dist(a,point(oldX,oldZ))<dt*.23)a.wrong+=dt
           else a.wrong=0
@@ -467,8 +500,8 @@ export class Society{
           const nx=dx/range,nz=dz/range
           const speed=((a.x-oldX)*nx+(a.z-oldZ)*nz)/Math.max(.005,dt)-(player.vx||0)*nx-(player.vz||0)*nz
           const overlap=min-range+.003
-          ;[player.x,player.z]=walls.slide(player.x,player.z,nx*overlap,nz*overlap)
-          if(a.pose!==2&&!a.role&&speed>.2)[a.x,a.z]=walls.slide(a.x,a.z,-nx*.094,-nz*.094,.248)
+          ;[player.x,player.z]=(player.span&&walkSpan(player,nx*overlap,nz*overlap))||walls.slide(player.x,player.z,nx*overlap,nz*overlap)
+          if(a.pose!==2&&!a.role&&speed>.2)[a.x,a.z]=(a.span&&walkSpan(a,-nx*.094,-nz*.094,.274))||walls.slide(a.x,a.z,-nx*.094,-nz*.094,.248)
           const fresh=!a.contact
           a.contact=true
           if(fresh&&speed>.6&&now>(a.bumpUntil||0)&&now>(this.bumpUntil||0)){

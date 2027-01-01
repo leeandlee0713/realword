@@ -1,5 +1,6 @@
+import {campusArt,campusTrees} from './campus.js'
 import {plazaItems} from './plaza.js'
-import {isBranch,scramble} from './signals.js'
+import {isBranch,scramble,jungchon,yellowZebra} from './signals.js'
 import {origin as o,MeshData,FX,Frame,shade} from './mesh.js'
 import {directory} from './directory.js'
 import {boulevardStreet} from './boulevard.js'
@@ -94,6 +95,7 @@ function routeSign(m,x,z,u,v,id,dir=1){
   m.box(f,c,4.14,.086,3.28,1.45,.112,0x334f67)
   m.wall(f,c,4.15,.151,3.25,1.43,white,'road'+id,FX.sign)
   m.wall(f.move(0,0,Math.PI),-c,4.15,.023,3.25,1.43,white,'road'+id,FX.sign)
+  m.box(f,0,2.821,.069,.934,.934,.063,steel)
   m.wall(f,0,2.825,.103,.93,.93,white,'road30')
 }
 function busStop(m,b,index,signs){
@@ -115,8 +117,12 @@ function busStop(m,b,index,signs){
       m.wall(face,-2.22,2.57,1.193,1.144,.435,white,stopId.key,FX.local)
       m.wall(face,0,2.19,1.19,2.311,.316,white,signs.busList.key,FX.local)
       m.box(face,0,2.501,1.181,6.11,.045,.054,0x98b6ae)
-    }else m.wall(face,0,2.23,1.19,2.21,.31,white,'busLine',FX.sign)
-    m.wall(face,0,2.54,1.19,3.19,.51,white,'stop'+index,FX.sign)
+    }else if(name==='금곡동강남아파트'||name==='삼익3차아파트')m.wall(face,0,2.143,1.19,2.843,.398,white,signs.northBus.key,FX.local)
+    else m.wall(face,0,2.23,1.19,2.21,.31,white,'busLine',FX.sign)
+    if(name==='금곡동강남아파트')m.wall(face,0,2.478,1.191,5.34,.658,white,(v>0?signs.southStop:signs.northStop).key,FX.local)
+    else if(name==='삼익3차아파트')m.wall(face,0,2.478,1.191,5.34,.658,white,(v>0?signs.samikSouth:signs.samikNorth).key,FX.local)
+    else if(name.startsWith('칠보고교'))m.wall(face,0,2.52,1.191,4.92,.492,white,signs.busSchool.key,FX.local)
+    else m.wall(face,0,2.54,1.19,3.19,.51,white,'stop'+index,FX.sign)
     m.wall(face,2.2*sign,.4,-.75*sign,1.02,1.77,white,'ad'+index%6,FX.sign)
   }
   m.box(f,0,.43,-.42,3.21,.113,.51,0xbd8757)
@@ -144,21 +150,23 @@ export function streets(world,map){
   for(const a of directions)routeSign(m,...a)
   const signs=directory(map).street
   boulevardStreet(m,signs)
+  campusArt(m,signs,map,directory(map))
   const arena=map.buildings.find(row=>row[1]==='arena')
   if(arena)plazaItems(m,arena[0],signs)
   map.bus.forEach((b,i)=>busStop(m,b,i,signs))
   // Korean horizontal traffic lights, signal arms and corner guide signs.
   for(const [x,z,u,v,w] of map.cross){
-    if(w<11)continue
-    const west=x<-550&&x>-1010&&z>-55&&z<190
+    if(w<11&&!jungchon(x,z))continue
+    const school=yellowZebra(x,z),post=school?0xf7ae15:steel
+    const west=x<-550&&x>-1010&&z>-55&&z<190||school
     const toSide=west?.771:.493
     const f=new Frame(x,z,u,v).move(2.21,-w*.5-1.14)
-    m.beam(f.point(0,0,0),f.point(0,6.15,0),.132,steel,.108,7)
-    m.box(f,0,5.96,w*.5*(toSide-.055),.16,.16,w*toSide,steel)
-    m.beam(f.point(0,5.16,0),f.point(0,6,2.6),.068,steel)
+    m.beam(f.point(0,0,0),f.point(0,6.15,0),.132,post,.108,7)
+    m.box(f,0,5.96,w*.5*(toSide-.055),.16,.16,w*toSide,post)
+    m.beam(f.point(0,5.16,0),f.point(0,6,2.6),.068,post)
     const lamps=isBranch(u,v)?[FX.redSide,FX.amberSide,0,FX.greenSide]:[FX.signal2,FX.amber,0,FX.signal]
     const head=t=>{
-      m.box(t,0,5.305,0,1.76,.53,.466,0x242928)
+      m.box(t,0,5.305,0,1.76,.53,.466,school?0xebaa2e:0x242928)
       for(let i=0;i<4;i++){
         m.oval(t,.645-.43*i,5.566,.249,.316,.317,.063,0x292b2b,west?8:6,west?4:3,lamps[i])
         if(west)m.box(t,.645-.43*i,5.738,.297,.358,.056,.335,0x191e1c)
@@ -167,15 +175,20 @@ export function streets(world,map){
     const face=f.move(0,w*.369,-Math.PI/2)
     head(face)
     if(west){
-      head(f.move(0,w*.703,-Math.PI/2))
+      if(w>=11)head(f.move(0,w*.703,-Math.PI/2))
       const g=f.move(0,w*.542,-Math.PI/2)
-      m.wall(g,0,5.219,.176,1.143,1.143,white,'road50')
+      if(w>=11){
+        m.box(g,0,5.215,.12,1.151,1.151,.097,steel)
+        for(let side of [-1,1])m.box(g,0,5.75+side*.319,.065,1.042,.05,.038,iron)
+        if(school)m.wall(g,0,5.219,.176,1.143,1.143,white,signs.limit30.key,FX.local)
+        else m.wall(g,0,5.219,.176,1.143,1.143,white,'road50')
+      }
       m.box(f,0,5.938,w*.58,.093,.107,w*.543,0x262c2b)
       if(scramble(x,z)){
         for(const s of [1,-1]){
           const pole=f.move(0,s===1?0:w+2.28,s===1?0:Math.PI)
-          m.beam(pole.point(0,0,0),pole.point(0,3.178,0),.079,iron,.078,7)
-          m.box(pole,0,2.05,.122,.493,1.043,.269,0x20272a)
+          m.beam(pole.point(0,0,0),pole.point(0,3.178,0),.079,school?0xe7991e:iron,.078,7)
+          m.box(pole,0,2.05,.122,.493,1.043,.269,school?0xe6920c:0x20272a)
           for(const [ix,bulb] of [FX.pedRed,FX.pedGreen].entries()){
             const y=2.686-ix*.472
             m.oval(pole,0,y+.204,.278,.116,.112,.053,white,6,3,bulb)
@@ -218,11 +231,11 @@ export function streets(world,map){
   },291)
   const glow=make(m=>{for(let i=0;i<2;i++)m.wall(o.move(0,0,i*Math.PI/2),0,-1.79,0,3.58,3.58,white,'glow',FX.glow)},365,world.materials.halo,false)
   const rand=random(93448)
-  const items=[...map.objects,...map.forest.map(([x,z])=>[4,x,z,1,0])].map(([t,x,z,dx,dz],i)=>({
+  const items=[...map.objects,...map.forest.map(([x,z])=>[4,x,z,1,0 ]),...campusTrees].map(([t,x,z,dx,dz,growth],i)=>({
     t,x,z,dx,dz,i,yaw:-Math.atan2(dz,dx),a:rand()*TAU,
     rail:railing(t,x,z,dx,dz,i),
     type:t===2?2:[0,1,3,4,0,4][Math.floor(rand()*6)],
-    scale:(t===4?.75+rand()*.84:.86+rand()*.29)
+    scale:growth||(t===4?.75+rand()*.84:.86+rand()*.29)
   }))
   return (px,pz,low=false)=>{
     shore(px,pz,low)

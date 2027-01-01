@@ -15,12 +15,13 @@ export const labels={apt:'아파트 로비',house:'주택 현관',public:'동네
 export function doorsFor(map,barriers){
   const result=[],plans=directory(map)
   const extra=[]
+  let serial=0
   function door(i,frame,x,name,kind,num,face,side=1.45,sign=null){
     const [a,,b]=frame.point(x,0,side)
     const f=frame
     if(a<map.extent[0]||b<map.extent[1]||a>map.extent[2]||b>map.extent[3])return false
     if(barriers.check(a,b,.42))return false
-    const d={id:'d'+i+'_'+result.length,building:i,kind,shop:num,face,name,x:a,z:b,side,angle:Math.atan2(-f.v,f.u),task:'enter',radius:kind==='arena'||kind==='center'?7.9:5.65}
+    const d={id:'d'+i+'_'+(serial++),building:i,kind,shop:num,face,name,x:a,z:b,side,angle:Math.atan2(-f.v,f.u),task:'enter',radius:kind==='arena'||kind==='center'?7.9:5.65}
     d.address=map.buildings[i][5]||''
     d.sign=sign
     if(kind==='arena')d.arena=plans.street
@@ -31,7 +32,7 @@ export function doorsFor(map,barriers){
   for(const [i,[p,type,l,n]] of map.buildings.entries()){
     const plan=plans.buildings[i]
     const facades=plan.faces.filter(Boolean)
-    const prev=result.length
+    const prev=result.length,base=serial
     if(type==='shop'&&plan.info){
       for(const {f,k,bays} of facades){
         for(const bay of bays){
@@ -76,6 +77,8 @@ export function doorsFor(map,barriers){
     if(prev===result.length){
       for(const {f,w,k} of facades)if(door(i,f,0,n||'공동 현관',type==='shop'?'public':type,-1,k,1.35,plan.identity))break
     }
+    // Reserve previous procedural door slots for existing diary saves.
+    if(plan.info?.previousCount)serial=Math.max(serial,base+plan.info.previousCount)
   }
   for(const add of extra)add()
   return result

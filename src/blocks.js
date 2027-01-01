@@ -398,11 +398,63 @@ function moa(m,f,w,k,top,main,detail){
   }
 }
 
+// Brown masonry and the open semicircular landings of the four-storey
+// arcade. The landing faces the drive, the restaurant sign faces the bus stop.
+function gangnamMall(m,f,w,k,top,step,detail,street){
+  const wall=0x865e59,stone=0xe6e3dd
+  const c=w*.5-2.087
+  m.wall(f,0,4.554,.019,w,top-4.53,wall,null,FX.brick,w/.221,(top-4.53)/.078)
+  const count=k%2?4:6
+  const units=w/count
+  for(let fl=0;fl<3;fl++){
+    const y=4.61+step*fl
+    for(let i=0;i<count;i++){
+      const x=(i+.5-count*.5)*units
+      if(k===0&&i===count-1||k===1&&i===0){
+        m.wall(f,x,y,.043,units*.925,step,0x2d3031)
+        if(k===1)m.box(f,x,y,.131,units*.969,fl===2?.632:1.22,.249,stone)
+        continue
+      }
+      const ww=units*(k%2?.532:.918)
+      ribbon(m,f,x,y+step*.293,.066,ww,step*.565,0x575e58,k%2?2:3)
+      if(detail){
+        m.box(f,x,y+step*.28,.154,ww+.16,.092,.312,0xaeaa9c)
+        for(const a of [-.5,.5])m.wall(f,x+ww*a,y+step*.293,.146,.051,step*.574,0xd8d3c3)
+        if((i+fl)%3===1&&k!==1){
+          m.box(f,x+.391,y+.109,.342,1.181,.623,.432,0xcdc8bd)
+          m.wall(f,x+.391,y+.162,.566,1.035,.479,white,'extractor',FX.vent)
+        }
+      }
+    }
+    if(k===0){
+      const side=detail?20:8,r=1.882
+      for(let j=0;j<side;j++){
+        const a=(j+.5)*Math.PI/side-Math.PI*.5
+        const h=f.move(c+r*Math.sin(a),.171+r*Math.cos(a),-a)
+        const span=2*r*Math.tan(.5*Math.PI/side)+.009
+        m.wall(h,0,y-.297,0,span,1.161,stone)
+        m.wall(h,0,y+.859,.016,span,.054,0xbcbeb5)
+        m.floor(h,0,y+.856,-.157,span,.321,0x9e9d91)
+        m.box(h,0,y-.308,-r/2,span,.248,r+.077,0xb9b9b6)
+      }
+      m.box(f,c,y-.071,.331,.296,step+.011,.348,0xdbd9d4)
+    }
+  }
+  if(k===0||k===1){
+    const x=k===0?w*.5-.101:-w*.5+.154
+    m.box(f,x,3.27,.286,.543,top-3.122,.71,wall)
+    if(k===1){
+      const t=top-.186,b=5.796,a=w*.5-1.1
+      m.box(f,-a,b,.361,1.124,t-b,.247,0x70352d)
+      m.quad(f.point(-a-.551,t,.502),f.point(-a-.551,b,.502),f.point(-a+.551,b,.502),f.point(-a+.551,t,.502),f.normal(0,0,1),white,street.shopGangnam.key,FX.local)
+    }
+  }
+}
 export function addressBlock(m,glass,row,index,plan,detail,street){
   const [p,,levels]=row
   const {form,main,bands}=plan
   const roof=heightOf(row)
-  const reserve=form==='sejong'?3.61:form==='palace'?4.23:form==='hotel'?2.33:levels>=7?2.09:levels>3?1.18:.114
+  const reserve=form==='gangnam'?.409:form==='sejong'?3.61:form==='palace'?4.23:form==='hotel'?2.33:levels>=7?2.09:levels>3?1.18:.114
   const top=Math.max(4.642,roof-reserve)
   const step=form==='sejong'?3.438:form==='palace'?4.98:(top-4.6)/Math.max(1,levels-1)
   m.poly(p,top,0x808b86)
@@ -437,11 +489,24 @@ export function addressBlock(m,glass,row,index,plan,detail,street){
     if(w<.72){m.wall(f,0,4.48,0,w,top-4.48,0xbebdb6);continue}
     const done=detail&&beginBay(m,f,w,4.426,form==='lg'?roof+5:roof,2.77)
     lip(m,f,4.551,.41,w,.122,black,detail)
-    if(form==='palace')palace(m,f,w,top,levels-2,primary,detail,street,k===3)
+    if(form==='one')m.wall(f,0,4.558,0,w,.17,0x353f46)
+    else if(form==='campus'){
+      m.wall(f,0,4.58,0,w,top-4.58,0x8d5347,null,FX.brick,w*4.3,(top-4.58)*11)
+      if(bays.length){
+        ribbon(m,f,0,4.763,.032,w-.773,top-5.106,0x739190)
+        for(let j=0;j<=4;j++)skin(m,f,(w-.42)*(j/4-.5),4.54,.059,.422,top-4.513,0xd1c9bc,.421,.5)
+        if(!k){
+          const placards=[plan.faces[5].bays[1].sign,plan.bands[0].sign,plan.bands[1].sign,plan.faces[0].bays[0].sign]
+          for(const [i,sign] of placards.entries())fascia(m,f,-w*.5+2.85,6.389-i*.523,.709,4.25,.479,sign,detail)
+        }
+      }
+    }
+    else if(form==='palace')palace(m,f,w,top,levels-2,primary,detail,street,k===3)
     else if(form==='sejong')sejong(m,f,w,top,primary,detail,street)
     else if(['chilbo','woosung','biz','centa'].includes(form))clinic(m,f,w,form,k,top,step,levels,detail,plan)
     else if(form==='moa')moa(m,f,w,k,top,primary,detail)
     else if(form==='lg')mainArcade(m,f,w,k,top,step,street,detail)
+    else if(form==='gangnam')gangnamMall(m,f,w,k,top,step,detail,street)
     else if(form==='brick'){
       skin(m,f,0,4.56,0,w,top-4.54,0x98644b,.55,.178)
       for(let j=0;j<levels-1;j++){

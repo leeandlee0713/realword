@@ -127,6 +127,20 @@ for n in root.findall("node"):
         stops.append((Point(coord(n)),t.get("name","정류장")))
 asphalt=unary_union([g.buffer(w/2,quad_segs=4) for g,_,w,s in roads])
 buildings,metadata=combine(buildings,keys,titles,*sys.argv[2:5],asphalt,zone,water+[p.buffer(w+1) for p,w in stream],pitches,greens)
+# Detached gym / dining annex east of Chilbo Middle School. The November
+# register gives 911.48 m², 3 storeys, 21.40 m. Its outline is estimated.
+annex=Polygon([(-433.8,19.6),(-405.45,21.27),(-407.34,53.31),(-435.69,51.64)])
+buildings.append((annex,'school',3,'칠보중학교 체육관'))
+metadata.append([21.4,'금곡로 126','','PR'])
+# OSM groups the Gaon 4 community rooms and shops. The split follows
+# their separately registered ground areas and heights.
+wing=Polygon([(-359.9,-105.4),(-365.33,-60.31),(-355.11,-59.24),(-349.5,-104.5)])
+buildings.append((wing,'public',2,'가온마을 4단지 주민복지관'))
+metadata.append([8.3,'금곡로 137','','PR'])
+# Street-end retail wing on the north side of the Gangnam access lane.
+mall=Polygon([(362.82,-569.43),(387.35,-569.89),(387.02,-586.85),(362.49,-586.39)])
+buildings.append((mall,'shop',4,'강남아파트 상가'))
+metadata.append([13.2,'서수원로 607','','PR'])
 data["surveyed"]=sum(row[3][0]!='P' for row in metadata)
 # Prefer a recognisable named use to the area-only fallback for large buildings.
 def use_for(t,n):
@@ -244,6 +258,12 @@ for j,(g,n,w,s) in enumerate(roads):
 for pt,title in stops:
     if title.startswith('LG빌리지3차') and not any(math.hypot(x-pt.x,y-pt.y)<11 for x,y,*_ in bus):
         bus.append([round(pt.x,2),round(pt.y,2),.602,.7986,title])
+# Geumgok-dong Gangnam stops. Project the two separately onto the curb
+# according to each direction of travel, including the terminal on the east.
+bus.extend([[394.4,-580.54,.356,.9345,'금곡동강남아파트'],[410.29,-614.73,-.356,-.9345,'금곡동강남아파트']])
+# Corresponding pair by Samik 3, south of Seosuwon-ro 591beon-gil.
+bus.extend([[483.88,-339.81,.3339,.9426,'삼익3차아파트'],[507.92,-353.34,-.3339,-.9426,'삼익3차아파트']])
+crossings.extend([[417.89,-556.88,.356,.9345,23.2],[209.72,-587.79,.8672,-.4977,6.8]])
 for p in paths:
     if p.length>28:
         walks.append(points(p,.4))
@@ -287,6 +307,19 @@ for _ in range(7900):
     if cell in taken or (x>-5 and z<157 and x<580 and z>-295):continue
     taken.add(cell)
     forest.append([round(x,1),round(z,1)])
+# Leave the overhead walkways and the playfields free of roadside trees.
+def in_span(x,z):
+    return (-551<x<-521 and -63<z<36 and (x< -537 or z< -28 or z>2)) or (-78<x< -49 and 3<z<114 and abs(x+64.83+.0896*(z-59.49))<10)
+# The crossing at Jungchon Elementary School connects two short access
+# roads omitted by the major-junction filter. Axis points south.
+for sign in (-1,1):
+    u,v=-.1188*sign,.99292*sign
+    crossings.append([round(-398.1+u*6.84,2),round(155.7+v*6.84,2),u,v,12.4])
+    crossings.append([round(-398.1+v*8.48,2),round(155.7-u*8.48,2),v,-u,9.46])
+def clear_gate(x,z):
+    return math.hypot(x-198.5,z+588.53)<8.34 or 389<x<409 and -571<z< -551 or 423<x<439 and -567<z< -551
+keep=[v for v in keep if math.hypot(v[1]+398.1,v[2]-155.7)>12.05 and not in_span(v[1],v[2]) and not clear_gate(v[1],v[2])]
+forest=[[x,z] for x,z in forest if not (in_span(x,z) or -499<x<-399 and 40<z<233 or -447<x<-386 and -160<z< -42 or 275<x<336 and -688<z< -622 or 345<x<411 and -584<z< -547)]
 data.update(forest=forest,curbs=curbs,walks=walks,marks=marks,objects=keep,cross=crossings,bus=bus)
 for key,value in data.items():
     if isinstance(value,list):print(key,len(value))

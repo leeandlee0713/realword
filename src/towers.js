@@ -13,7 +13,7 @@ const fields=[
   [/호반써밋/,'summit',0xebe9e4,0x80533e,0x676f70,0x423e3b],
   [/호반베르디움/,'hoban',0xe9e2d9,0xa2724c,0x545c62,0x5a4c45],
   [/스타클래스/,'star',0xe3ded5,0xbb8256,0x786354,0x43494c],
-  [/강남아파트/,'older',0xeae5d8,0x907662,0xbdaca1,0x605659],
+  [/강남아파트/,'gangnam',0xf1f2ef,0x626b73,0xbbc3ca,0x555c63],
   [/GS아파트/,'older',0xe9e5dd,0x61766c,0xc89572,0x505860],
   [/삼익/,'older',0xe5dfd1,0x697f97,0xb6a188,0x676668],
   [/동성|쌍용/,'older',0xe8e4dd,0x7f8481,0x989295,0x636662],
@@ -70,7 +70,26 @@ function closeEnd(m,f,w,top,base,num,plan,s,detail){
   const h=top-base
   let accent=s.accent,tint=0x373c42
   const width=w*.722
-  if(s.kind==='moa'){
+  if(s.kind==='gangnam'&&plan.gangnam){
+    // Vertical ribbing and lettering on the three-tone ends beside Seosuwon-ro.
+    const a=w*.765
+    m.wall(f,0,base,.014,w,h,s.base)
+    m.wall(f,0,base,.066,a,h,0x474e59,null,FX.panel,48,Math.round(h/2.802))
+    m.wall(f,0,base,.082,a,h*.24,0x858b90,null,FX.panel,48,5)
+    m.wall(f,0,top-h*.212,.088,a,h*.212,0x555c65,null,FX.panel,48,4)
+    for(const i of [-1,1]){
+      m.wall(f,i*a*.504,base,.089,.094,h,0x626873)
+      if(detail)for(let y=base+1.392;y<top-.88;y+=2.813){
+        m.wall(f,i*w*.455,y,.069,.794,1.178,0x768f94,'street',FX.ribbon)
+        m.box(f,i*w*.455,y-.06,.091,.923,.074,.146,0xbfbfb7)
+      }
+    }
+    m.wall(f,0,top-h*.11,.102,width*.46,1.849,white,plan.gangnam.badge.key,FX.letter)
+    number(m,f,0,top-h*.161,.117,width*.376,num,0xf1f1e9)
+    number(m,f,0,base+h*.169,.121,width*.41,num,0xf4f1e9)
+    const t=top-h*.313,b=t-h*.212,x=.926
+    m.quad(f.point(-x,t,.121),f.point(-x,b,.121),f.point(x,b,.121),f.point(x,t,.121),f.normal(0,0,1),0xfaf9ef,plan.gangnam.name.key,FX.letter)
+  }else if(s.kind==='moa'){
     m.wall(f,0,base,.03,w,h,s.accent,null,FX.moaGable,1.142,h/16.76)
     m.wall(f,w*.482,base,.061,w*.036,h,0x94999b)
     m.wall(f,-w*.482,base,.061,w*.036,h,0xebe4db)
@@ -263,7 +282,7 @@ export function towerBlock(m,row,index,plan,detail){
     const {f,w,k}=face
     const stair=plan.entrances.includes(face)
     const perpendicular=main?Math.abs(f.u*main.f.u+f.v*main.f.v)<.35:false
-    const gable=perpendicular&&w>=6.286&&w<16.501
+    const gable=plan.gangnam&&num==='102'?(k===3||k===0):perpendicular&&w>=6.286&&w<16.501
     const rear=Math.abs(f.u)>.46?f.u<0:f.v>0
     m.wall(f,0,0,.003,w,base+.013,scheme.sock,null,FX.panel,Math.max(1,Math.round(w/.951)),4)
     m.wall(f,0,base,0,w,top-base,scheme.base)

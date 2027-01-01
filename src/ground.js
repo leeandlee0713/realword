@@ -1,4 +1,7 @@
-import {diagonals} from './signals.js'
+import {campusFloor} from './campus.js'
+import {directory} from './directory.js'
+import {footbridges} from './overpassArt.js'
+import {diagonals,jungchon,yellowZebra} from './signals.js'
 import {plazaFloor} from './plaza.js'
 import {MeshData,FX,Frame,origin} from './mesh.js'
 import {Track} from './space.js'
@@ -97,9 +100,10 @@ export function ground(world,map){
   }
   for(const [x,z,dx,dz,w] of map.cross){
     const f=new Frame(x,z,dx,dz),n=Math.floor((w-.4)/.89)
-    for(let j=0;j<n;j++)m.floor(f,0,.087,(j-(n-1)*.5)*.89,3.9,.46,0xf4f1e9)
-    m.floor(f,2.95,.088,-w*.25,.38,w*.48,0xf2eee3)
-    if(w>11){
+    const color=yellowZebra(x,z)?0xffc229:0xf4f1e9
+    for(let j=0;j<n;j++)m.floor(f,0,yellowZebra(x,z)?.116:.087,(j-(n-1)*.5)*.89,jungchon(x,z)?3.02:3.9,.46,color)
+    m.floor(f,2.95,yellowZebra(x,z)?.114:.088,-w*.25,.38,w*.48,0xf2eee3)
+    if(w>11&&!jungchon(x,z)){
       // Direction arrow on approach to crosswalk.
       m.floor(f,9.2,.089,-w*.25,3.1,.23,0xf2eee3)
       for(const sign of [-1,1])m.floor(f.move(7.94,-w*.25+.259*sign,.57*sign),0,.089,0,1.14,.21,0xf2eee3)
@@ -110,11 +114,13 @@ export function ground(world,map){
   for(const [[x,z],[a,b]] of diagonals){
     const d=Math.hypot(a-x,b-z)
     const f=new Frame((x+a)/2,(z+b)/2,(a-x)/d,(b-z)/d)
+    const marked=jungchon(x,z),paint=marked?0xffca25:0xebeae4
     for(const s of [-1,1]){
-      for(let u=2.43;u<d/2-2.33;u+=.867)m.floor(f,u*s,.092,0,.444,3.189,0xebeae4)
-      for(const v of [-1,1])m.floor(f,.232*d*s,.094,1.677*v,d*.323,.104,0xe8e5d8)
+      for(let u=2.43;u<d/2-(marked?1.71:2.33);u+=.867)m.floor(f,u*s,marked?.117:.092,0,.444,3.189,paint)
+      for(const v of [-1,1])m.floor(f,.232*d*s,marked?.118:.094,1.677*v,d*.323,.104,marked?0xffca25:0xe8e5d8)
     }
   }
+  campusFloor(m,directory(map).street,map)
   world.tiles(m,false,288)
   // The real north-south viaduct crosses Geumgok-ro and the creek at separate grades.
   for(const p of map.elevated){
@@ -139,6 +145,9 @@ export function ground(world,map){
     }
   }
   decor.isViaduct=true
+  const overhead=new MeshData()
+  footbridges(overhead)
+  world.tiles(overhead,true,124)
   world.tiles(decor)
 }
 

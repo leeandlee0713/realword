@@ -1,3 +1,4 @@
+import {schoolBuilding} from './school.js'
 import {drape} from './terrain.js'
 import {chilboArena} from './arena.js'
 import {towerBlock} from './towers.js'
@@ -38,6 +39,7 @@ function front(m,f,w,id){
 }
 function facade(m,p,type,l,name,index,detail,glass,row,plan,street){
   if(type==='apt'){towerBlock(m,row,index,plan,detail);return}
+  if(type==='school'){schoolBuilding(m,row,plan,street,detail);return}
   if(row[5]==='금곡로 63'){sangchon(m,row,plan,street,detail);return}
   if(type==='mart'&&plan.civic){hypermarket(m,row,plan,street);return}
   if(plan.civic){districtBuilding(m,row,plan,street);return}
@@ -111,8 +113,8 @@ export function buildings(world,map){
   const tiles=new Map()
   for(const [i,[p,type,l,name]] of map.buildings.entries()){
     const [x,z]=p[0],shop=type==='shop',apt=type==='apt'
-    const id=shop||type==='arena'?'s'+i:apt?'a'+Math.floor(x/73)+','+Math.floor(z/73):[Math.floor(x/104),Math.floor(z/104)].join(',')
-    if(!tiles.has(id))tiles.set(id,{x,z,shop,apt,list:[],radius:0})
+    const id=shop||type==='school'||type==='arena'?'s'+i:apt?'a'+Math.floor(x/73)+','+Math.floor(z/73):[Math.floor(x/104),Math.floor(z/104)].join(',')
+    if(!tiles.has(id))tiles.set(id,{x,z,shop,apt,school:type==='school',list:[],radius:0})
     const tile=tiles.get(id)
     tile.list.push([p,type,l,name,i])
   }
@@ -148,7 +150,7 @@ export function buildings(world,map){
   return (x,z,low=false)=>{
     for(const t of tiles.values()){
       const dist=Math.hypot(Math.max(0,t.left-x,x-t.right),Math.max(0,t.front-z,z-t.back))
-      const close=t.list[0][1]==='arena'?dist<(low?66:107):t.shop?dist<(low?43:67):t.apt&&dist<(low?27:57)
+      const close=t.school||t.list[0][1]==='arena'?dist<(low?66:107):t.shop?dist<(low?43:67):t.apt&&dist<(low?27:57)
       if(dist>(low?118:169)&&t.detail){release(t.detail);t.detail=null}
       if(dist>956&&t.base){release(t.base);t.base=null}
       const inRange=dist<(low?431:774)

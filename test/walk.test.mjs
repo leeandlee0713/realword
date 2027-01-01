@@ -781,11 +781,15 @@ test('street views, address priority, store search and destination heading',asyn
   assert.equal(search('없는가게임을확인합니다',p).length,0)
   assert.ok(search('서희스타힐스',p).length>=5)
   assert.ok(search('02913',p).some(a=>a.d.task==='bus'&&a.sub.includes('02913')))
+  for(const [id,way] of [['02836','삼익3차아파트'],['02377','종점'],['02036','홈플러스서수원점'],['02376','금곡동강남아파트']]){
+    const r=search(id,p).find(v=>v.d.task==='bus')
+    assert.ok(r&&r.sub.includes(way+' 방면'),id)
+  }
   assert.equal(roadview({x:0,z:0}),'https://map.kakao.com/link/roadview/37.274000,126.950000')
   for(const [key,[name,x,z,yaw,pitch]] of Object.entries(viewpoints)){
     assert.ok(!barriers.check(x,z,.521),key)
     assert.ok(Number.isFinite(yaw)&&Number.isFinite(pitch))
-    assert.ok(pitch<0&&pitch>-.88)
+    assert.ok(pitch<(key==='outlook'?.27:0)&&pitch>-.88)
     assert.ok(name.length>1)
   }
 })
@@ -1107,5 +1111,103 @@ test('practice scoreboard, hoop cords, court seating and snack bar work at long 
   assert.equal(ph.shots,2)
   assert.deepEqual(position.array,base)
   ph.reset();gym.dispose()
+})
+
+test('both Geumgok-ro bridges can be crossed from either bank or climbed by the two separate stairs',async()=>{
+  const {spans,walkSpan,steps,schoolSpan}=await import('../src/overpass.js')
+  const {footbridges}=await import('../src/overpassArt.js')
+  const m=new MeshData()
+  footbridges(m)
+  assert.ok(m.indices.length>9000&&m.p.every(Number.isFinite)&&m.c.every(Number.isFinite))
+  for(const s of spans){
+    assert.equal(walkSpan({x:s.f.x,z:s.f.z},.1,0),null)
+    for(const sign of [-1,1]){
+      const [x,z]=s.at(s.mid(sign*s.last),sign*s.last)
+      assert.ok(!barriers.check(x,z,.403))
+      const a={x,z}
+      for(let i=0;i<=s.last*20;i++){
+        const v=(s.last-i*.1)*sign,[px,pz]=s.at(s.mid(v),v)
+        const r=walkSpan(a,px-a.x,pz-a.z)
+        assert.ok(r)
+        ;[a.x,a.z]=r
+        assert.ok(Math.abs(a.rise-s.height(v))<.0001)
+      }
+      assert.equal(a.span,null)
+      assert.ok(!barriers.check(a.x,a.z,.403))
+    }
+  }
+  for(const side of [-1,1]){
+    const start=schoolSpan.width+steps.run
+    const [x,z]=schoolSpan.at(start+.21,steps.center*side)
+    assert.ok(!barriers.check(x,z,.314))
+    const a={x,z}
+    for(let k=0;k<=steps.count;k++){
+      const [u,v]=schoolSpan.at(start-k*steps.run/steps.count,steps.center*side)
+      const pos=walkSpan(a,u-a.x,v-a.z)
+      assert.ok(pos)
+      ;[a.x,a.z]=pos
+    }
+    assert.equal(a.span,schoolSpan)
+    assert.ok(Math.abs(a.rise-schoolSpan.top)<.001)
+  }
+})
+
+test('a dropped ball stays on the bridge, traffic passes under residents and the observer',async()=>{
+  const {spans,landOnSpan}=await import('../src/overpass.js')
+  for(const s of spans){
+    const {p,ph,notices}=fixture()
+    p.barriers=barriers
+    p.go(s.f.x,s.f.z,0)
+    assert.ok(landOnSpan(p))
+    ph.ball()
+    ph.release(0)
+    const car={x:p.x,z:p.z,speed:13,dx:1,dz:0,width:1,half:2,car:{}}
+    for(let i=0;i<90;i++)ph.update(1/30,[car])
+    assert.deepEqual(notices,[])
+    assert.ok(Math.abs(ph.loose[0].b.position.y-p.rise-.242)<.075)
+    const sim=new Society({...map,walks:[]},barriers,near,{walkable(){return true},route(){return []}})
+    const group=sim.residents.filter(a=>a.span===s)
+    assert.equal(group.length,2)
+    const targets=group.map(a=>Math.sign(s.local(a.x,a.z)[1]))
+    const crossing=new Set()
+    for(let i=0;i<960;i++){
+      sim.update(p,.1,i/10,0,[car])
+      group.forEach((a,j)=>{
+        const [u,v]=s.local(a.x,a.z)
+        if(a.span===s&&v*targets[j]<-2.5)crossing.add(j)
+      })
+    }
+    assert.equal(crossing.size,2)
+  }
+})
+
+test('school grounds keep planted trees, entrances and parked vehicles clear of each other',async()=>{
+  const {campusCars,campusTrees}=await import('../src/campus.js')
+  const {northGate}=await import('../src/northStreet.js')
+  const bare=new Barriers(map)
+  for(const [,x,z] of campusTrees){
+    assert.equal(bare.check(x,z,.377),false)
+    assert.ok(!campusCars.some(({f,id})=>id!==-1&&Math.abs((x-f.x)*f.u+(z-f.z)*f.v)<1.34&&Math.abs(-(x-f.x)*f.v+(z-f.z)*f.u)<2.65))
+  }
+  for(const {f,id} of campusCars){
+    if(id===-1)continue
+    for(const i of [-.89,.89])for(const j of [-2.132,2.132]){
+      const [x,,z]=f.point(i,0,j)
+      assert.equal(bare.check(x,z,.164),false)
+    }
+  }
+  for(let j=-4;j<3;j+=.32){
+    const [x,,z]=northGate.point(0,0,j)
+    assert.equal(barriers.check(x,z,.416),false)
+  }
+  const north=map.buildings.filter(b=>b[6]==='강남아파트')
+  assert.equal(north.length,8)
+  assert.equal(north.filter(b=>b[7].endsWith('R')).length,8)
+  assert.equal(north.find(b=>b[3]==='102')[0].length,6)
+  assert.equal(map.bus.filter(b=>b[4]==='금곡동강남아파트').length,2)
+  for(const name of ['강남분식','세븐일레븐 수원금곡점','꽃간','CU 호매실점','GS25 금곡점']){
+    const d=doors.find(e=>e.name===name)
+    assert.ok(d&&!barriers.check(d.x,d.z,.42),name)
+  }
 })
 

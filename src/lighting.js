@@ -1,3 +1,4 @@
+import {spans} from './overpass.js'
 import * as T from 'three'
 
 // R is warm street light, G is light from windows and bus shelters and B
@@ -28,6 +29,9 @@ export function lightField(map){
       pool(x+v*3.6,z-u*3.6,11.6,.68)
       pool(x-v*1.8,z+u*1.8,8.39,1)
     }else pool(x,z,t===3?1.7:3.78,t===3?.68:.96,2)
+  }
+  if(map.elevated?.length)for(const {at,last,mid,width} of spans){
+    for(let z=-last+1;z<last;z+=2)for(let x=1-width;x<width;x+=2)pool(...at(x+mid(z),z),5,1,2)
   }
   // Low wall-mounted lamps near Geumgok-ro.
   pool(209.3,16.43,6.21,.609)

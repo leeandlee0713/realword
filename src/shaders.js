@@ -155,6 +155,13 @@ varying vec3 vNorm;
 varying float vHeight;
 uniform sampler2D atlas,retail,localSigns;
 vec4 getTex(){
+  if(vCol.w*255.>59.5&&vCol.w*255.<60.5){
+    vec2 uv=vUV.y==0.?vec2(vUV.x,.5):vec2(vUV.x+vUV.y,vUV.x-vUV.y);
+    vec2 d=abs(fract(uv)-.5),aa=clamp(fwidth(uv)*.46,.006,.191);
+    vec2 wire=smoothstep(vec2(.458)-aa,vec2(.458)+aa,d);
+    float m=max(wire.x,wire.y)*(1.-smoothstep(.371,1.032,fwidth(uv.x)));
+    return vec4(1.,1.,1.,m);
+  }
   if(vRect.z==0.)return vec4(1.);
   if(vCol.w*255.>56.5&&vCol.w*255.<57.5){
     vec2 uv=vRect.xy+clamp(vUV,.001,.999)*vRect.zw;

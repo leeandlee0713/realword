@@ -1,3 +1,4 @@
+import {walkSpan,underDeck} from './overpass.js'
 import {angleDiff,clamp,rad,lerp} from './space.js'
 export const places=[
   ['금곡로 상가거리',212.2,6.7,65,'금곡로'],
@@ -24,6 +25,7 @@ export class Walker{
     const p=this.barriers.safe(x,z)
     if(!p)return false
     ;[this.x,this.z]=p
+    this.rise=0;this.span=null
     if(a!==undefined)this.yaw=a*rad
     this.pitch=this.first?.038:START_PITCH
     this.vx=this.vz=this.run=this.step=0;this.face=Math.PI-this.yaw;this.turnBase=null
@@ -53,7 +55,9 @@ export class Walker{
     const damping=1-Math.exp(-dt*(target>0?12:19))
     this.vx=lerp(this.vx,Math.sin(direction)*target,damping)
     this.vz=lerp(this.vz,-Math.cos(direction)*target,damping)
-    const [px,pz]=this.barriers.slide(this.x,this.z,this.vx*dt,this.vz*dt)
+    const dx=this.vx*dt,dz=this.vz*dt
+    const raised=!this.indoor&&this.barriers.spans&&walkSpan(this,dx,dz)
+    const [px,pz]=raised||this.barriers.slide(this.x,this.z,dx,dz)
     const d=Math.hypot(px-this.x,pz-this.z)
     const speed=d/Math.max(dt,.001)
     if(target>.01)this.face+=angleDiff(this.face,Math.PI-direction)*(1-Math.exp(-dt*13.6))
@@ -76,7 +80,8 @@ export class Walker{
       const up=Math.sin(pitch),flat=Math.cos(pitch)
       if(up<0)dist=Math.min(dist,1.18/-up)
       for(let d=.18;d<=dist+.18;d+=.19){
-        if(this.barriers.check(this.x-dx*flat*d,this.z-dz*flat*d,.24,1.55+up*d,true)){
+        const u=this.x-dx*flat*d,v=this.z-dz*flat*d,h=1.55+up*d+(this.rise||0)
+        if(!this.span&&this.barriers.check(u,v,.24,h,true)||(!this.indoor&&!this.span&&this.barriers.spans&&underDeck(u,v,h))){
           dist=Math.max(.1,d-.29)
           break
         }

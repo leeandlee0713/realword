@@ -106,6 +106,11 @@ export async function makeDirectoryAtlas(map){
       ctx.translate(256,60);ctx.rotate(Math.PI/2);ctx.scale(.18,1.95)
       text(title,0,0,68,fg,425,serif,600)
       ctx.restore()
+    }else if(style==='seven'){
+      for(const [y,color] of [[10,'#d27728'],[34,'#176548'],[72,'#bf342a']])fill(color,0,y,512,y===34?32:19)
+      fill('#f6f4e9',118,0,276,100)
+      text('7-ELEVEN',256,40,53,'#176548',255,sans)
+      text(second,256,80,25,'#333e39',244)
     }else if(style==='sauna'){
       for(let i=6;i<512;i+=17)fill('#8896a7',i,0,2,100)
       text('L   ♨   G',256,23,43,'#fff5ee',452,sans)
@@ -125,6 +130,50 @@ export async function makeDirectoryAtlas(map){
         ctx.rotate(2*Math.PI/3)
       }
       ctx.restore()
+    }else if(style==='cu'||style==='gs'){
+      const cu=style==='cu'
+      fill(cu?'#9ad334':'#0388d0',0,0,512,16)
+      fill(cu?'#72368c':'#034870',0,87,512,13)
+      fill(cu?'#ffffff':'#fbfcee',0,16,512,71)
+      text(cu?'CU':'GS',cu?251:204,52,86,cu?'#72368c':'#098ec3',128,sans)
+      if(!cu)text('25',306,51,74,'#1b5378',97,sans)
+      else text('●',328,61,28,'#8cc725',48)
+      text(second,433,60,17,'#454445',85)
+    }else if(style==='speed'){
+      ctx.save();ctx.translate(256,50);ctx.scale(5.12,1)
+      ctx.strokeStyle='#d51712';ctx.lineWidth=9
+      ctx.beginPath();ctx.arc(0,0,43,0,Math.PI*2);ctx.stroke()
+      text('30',0,2,52,'#222831',65,sans,900);ctx.restore()
+    }else if(style==='child'){
+      text(title,256,17,30,fg,487)
+      text('SCHOOL ZONE',256,39,16,fg,470,sans)
+      ctx.save();ctx.translate(145,73);ctx.scale(2.56,1)
+      ctx.fillStyle='#1568ac';ctx.beginPath();ctx.moveTo(-30,23);ctx.lineTo(0,-23);ctx.lineTo(30,23);ctx.fill()
+      ctx.fillStyle='white';ctx.strokeStyle='white';ctx.lineWidth=3
+      for(const [x,y] of [[-4,-9],[7,1]]){
+        ctx.beginPath();ctx.arc(x,y,3.16,0,Math.PI*2);ctx.fill()
+        ctx.beginPath()
+        ctx.moveTo(x-7,y+11);ctx.lineTo(x+1,y+5);ctx.lineTo(x+7,y+12)
+        ctx.moveTo(x-6,19);ctx.lineTo(x+1,y+12);ctx.lineTo(x+1,y+4)
+        ctx.moveTo(x+1,y+12);ctx.lineTo(x+7,19);ctx.stroke()
+      }
+      ctx.translate(88,0);ctx.fillStyle='white';ctx.strokeStyle='#c73322';ctx.lineWidth=5
+      ctx.beginPath();ctx.arc(0,0,22,0,Math.PI*2);ctx.fill();ctx.stroke()
+      text('30',0,1,27,'#152436',32,sans)
+      ctx.restore()
+    }else if(style==='mural'){
+      for(let i=0;i<23;i++){
+        ctx.fillStyle=['#e7e6b8','#5994a0','#b6dbce','#559aa5'][i%4]
+        ctx.beginPath();ctx.arc(25*i,49+Math.sin(i*1.52)*19,22,0,Math.PI*2);ctx.fill()
+      }
+      for(let i=0;i<19;i++){
+        fill('#c8d7bc',26*i+6,46+Math.cos(i)*14,17,44)
+        fill('#48828d',26*i+8,65,6,8)
+      }
+      fill('#487d8c',0,78,512,22)
+      for(let i=0;i<18;i++)fill('#a1d6c6',30*i,87+Math.sin(i*4)*7,26,4)
+    }else if(style==='school'){
+      text(title,256,47,78,fg,493,regular,700)
     }else if(style==='slow30'){
       ctx.save();ctx.translate(256,50);ctx.scale(5.12,1)
       ctx.strokeStyle=fg;ctx.lineWidth=4

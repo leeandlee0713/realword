@@ -1,3 +1,4 @@
+import {spanBodies} from './overpass.js'
 import * as C from 'cannon-es'
 import * as T from 'three'
 import {MeshData,origin,FX} from './mesh.js'
@@ -53,9 +54,9 @@ export class Physics{
     this.neighbors=new Map();this.room=null;this.inAir=false
     player.lift=0;player.hat=0;player.pose=0
   }
-  fixed(x,y,z,w,h,d,yaw=0){
+  fixed(x,y,z,w,h,d,yaw=0,pitch=0,roll=0){
     const b=new C.Body({mass:0,shape:bodyBox(w,h,d),position:v(x,y,z),material:this.stone})
-    b.quaternion.setFromEuler(0,yaw,0)
+    b.quaternion.setFromEuler(pitch,yaw,roll,'YXZ')
     this.sim.addBody(b);this.obstacles.push(b)
   }
   clearWalls(){
@@ -81,6 +82,7 @@ export class Physics{
       }
       return
     }
+    if(p.barriers.spans)spanBodies(this,p.x,p.z)
     const used=new Set()
     for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
       for(const o of p.barriers.nearby(p.x+i*18,p.z+j*18)){
@@ -114,7 +116,7 @@ export class Physics{
   jump(){
     if(this.ragdoll||this.inAir||this.player.pose===2)return
     this.inAir=true;this.vy=4.04
-    this.takeoff=this.world.height?.(this.player.x,this.player.z)||0
+    this.takeoff=(this.world.height?.(this.player.x,this.player.z)||0)+(this.player.rise||0)
   }
   clearItems(){
     for(const q of this.loose){
@@ -169,7 +171,7 @@ export class Physics{
     const p=this.player,dir=power===0?p.face:Math.PI-p.yaw
     const dx=Math.sin(dir),dz=Math.cos(dir)
     q.made=false
-    q.b.position.set(p.x+dx*.64,1.26+p.lift,p.z+dz*.64)
+    q.b.position.set(p.x+dx*.64,1.26+p.lift+(p.rise||0),p.z+dz*.64)
     q.b.quaternion.setFromEuler(0,p.face,0)
     const v0=q.kind==='ball'?8.81:4.11
     const angle=clamp(.46-p.pitch,-.48,1.38)
@@ -297,12 +299,12 @@ export class Physics{
     if(!this.ragdoll){
       if(this.inAir){
         this.vy-=9.81*dt
-        const base=this.world.height?.(p.x,p.z)||0
+        const base=(this.world.height?.(p.x,p.z)||0)+(p.rise||0)
         p.lift=Math.max(0,p.lift+this.vy*dt+this.takeoff-base)
         this.takeoff=base
         if(p.lift===0)this.inAir=false
       }
-      for(const c of vehicles){
+      if(!(p.rise>.84))for(const c of vehicles){
         const hit=vehicleHit(c,p.x,p.z)
         if(!hit)continue
         if(this.cooldown<=0&&hit.front&&c.speed>2.66&&p.lift<.88){this.hit(c,hit.side);break}
@@ -337,7 +339,7 @@ export class Physics{
         }
       }
       const dx=b.position.x-p.x,dz=b.position.z-p.z,d=Math.hypot(dx,dz)
-      if(d<.551&&d>.01&&b.position.y<1.6&&p.lift<.32&&!this.ragdoll){
+      if(d<.551&&d>.01&&Math.abs(b.position.y-(p.rise||0))<1.6&&p.lift<.32&&!this.ragdoll){
         const contact=(p.vx*dx+p.vz*dz)/d
         if(contact>.05){
           const s=q.kind==='ball'?1.35:.75
@@ -346,8 +348,8 @@ export class Physics{
           b.angularVelocity.set(dz*3,1,-dx*3)
         }
       }
-      if(b.position.y<1.74)for(const a of people){
-        if(a.cellar||Math.abs(a.x-b.position.x)>1||Math.abs(a.z-b.position.z)>1)continue
+      for(const a of people){
+        if(a.cellar||Math.abs(b.position.y-(a.rise||0))>1.74||Math.abs(a.x-b.position.x)>1||Math.abs(a.z-b.position.z)>1)continue
         const x=b.position.x-a.x,z=b.position.z-a.z,l=Math.hypot(x,z)
         if(l>.494||l<.01)continue
         const nx=x/l,nz=z/l,s=b.velocity.x*nx+b.velocity.z*nz
@@ -370,7 +372,7 @@ export class Physics{
         const reach=p.first?.76*Math.cos(p.pitch)-.31*Math.sin(p.pitch):.437
         const aside=p.first?.26:0
         const y=p.first?1.69-.313*Math.cos(p.pitch)-.76*Math.sin(p.pitch):1.162
-        mesh.position.set(p.x+Math.sin(angle)*reach-Math.cos(angle)*aside,y+p.lift+(this.world.height?.(p.x,p.z)||0),p.z+Math.cos(angle)*reach+Math.sin(angle)*aside)
+        mesh.position.set(p.x+Math.sin(angle)*reach-Math.cos(angle)*aside,y+p.lift+(p.rise||0)+(this.world.height?.(p.x,p.z)||0),p.z+Math.cos(angle)*reach+Math.sin(angle)*aside)
         mesh.rotation.set(0,angle,0)
         mesh.visible=true
         continue

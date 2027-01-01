@@ -1,3 +1,5 @@
+import {scramble,jungchon} from './signals.js'
+import {spanWalls} from './overpass.js'
 import {blockFixtures} from './boulevard.js'
 import {plazaBarriers} from './plaza.js'
 // Shared transforms keep visible outdoor furniture and physics in agreement.
@@ -23,6 +25,7 @@ export function outdoorFurniture(barriers,map){
     barriers.polygon(corners,h)
   }
   blockFixtures(rectangle)
+  if(map.elevated?.length){barriers.spans=true;spanWalls(rectangle)}
   const arena=map.buildings?.find(row=>row[1]==='arena')
   if(arena)plazaBarriers(arena[0],rectangle)
   for(const [i,obj] of map.objects.entries()){
@@ -31,9 +34,9 @@ export function outdoorFurniture(barriers,map){
   }
   for(const [x,z] of directions)barriers.disc(x,z,.136,5.613)
   for(const [x,z,u,v,w] of map.cross||[]){
-    if(w<11)continue
+    if(w<11&&!jungchon(x,z))continue
     barriers.disc(x+u*2.21+v*(w*.5+1.14),z+v*2.21-u*(w*.5+1.14),.138,6.18)
-    if(Math.abs(x+756.5)<17&&Math.abs(z-106)<11)barriers.disc(x+u*2.21-v*(w*.5+1.14),z+v*2.21+u*(w*.5+1.14),.094,3.18)
+    if(scramble(x,z))barriers.disc(x+u*2.21-v*(w*.5+1.14),z+v*2.21+u*(w*.5+1.14),.094,3.18)
   }
   for(const [x,z,u,v,name] of map.bus){
     if(name?.startsWith('금곡동행정복지센터'))rectangle(x-3.53*u+.311*v,z-3.53*v-.311*u,u,v,.724,.172,2.694)

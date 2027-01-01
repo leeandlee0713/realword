@@ -1,3 +1,4 @@
+import {borders} from './campus.js'
 import {diagonals} from './signals.js'
 import {cx,cz,ringPoint} from './lgRoutes.js'
 import {clamp} from './space.js'
@@ -32,6 +33,7 @@ export class Navigation{
     for(const [x,z,u,v,w] of map.cross)draw([[x-v*(w/2+1),z+u*(w/2+1)],[x+v*(w/2+1),z-u*(w/2+1)]],'#fff',3.8)
     for(const p of diagonals)draw(p,'#fff',3.51)
     for(const p of map.bridges)draw(p,'#fff',3.49)
+    if(map.elevated?.length)for(const p of borders)draw(p,'#000',1.422)
     for(const [p] of map.buildings){draw(p,'#000');draw([...p,p[0]],'#000',1.96)}
     for(const p of map.banks){draw(p,'#000');draw([...p,p[0]],'#000',1.33)}
     g.fillStyle='#000'

@@ -1,3 +1,4 @@
+import {spans} from './overpass.js'
 import {diagonals} from './signals.js'
 import {places} from './motion.js'
 import {createIndex,roadview,facadePosition,viewpoints} from './finder.js'
@@ -81,6 +82,12 @@ export function makeMap(data,walker,travel,controls){
   for(const [n,w,,p] of data.roads)path(p,w>=14?'#ffdb8a':'#fffef8',w)
   for(const p of data.elevated)path(p,'#c8c0b5',10)
   for(const p of diagonals)path(p,'#fff8dc',1.982)
+  for(const {at,mid,last,stone} of spans){
+    const q=[]
+    for(let z=-last;z<=last;z+=2)q.push(at(mid(z),z))
+    path(q,stone?'#98bb8d':'#9d9386',stone?14:5.8)
+    path(q,'#fff9e8',3.5)
+  }
   for(const [p,kind] of data.buildings){
     path(p,kind==='shop'?'#c0c6ce':kind==='center'||kind==='arena'?'#99b6bb':'#cccfce')
     path([...p,p[0]],'#acb5b6',.89)

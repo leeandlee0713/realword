@@ -46,8 +46,17 @@ export const viewpoints={
   church:look('상촌성당',-1043.41,83.34,-1082.33,77.87,9.013),
   arena:look('수원 KT 소닉붐 아레나',-235.69,-277.61,-188.52,-268.87,10.63),
   plaza:look('칠보체육관 남쪽 광장',-175.847,-197.56,-160.12,-229.26,6.28),
+  middle:look('칠보중학교',-460.09,-20.54,-466,17.63,9.227),
+  school:look('수원중촌초등학교',-386.32,157.694,-445.56,150.5,4.44),
+  gate:look('칠보마을 8단지 상가',-406.61,153.52,-377.51,171.96,2.11),
+  bridge:look('칠보중학교 앞 육교',-520.92,2.61,-542.07,-13.92,4.78),
+  outlook:['육교에서 본 금곡로',-541.71,-13.87,96.52,.133,'',true],
+  arch:look('금곡로 아치교',-111.03,69.28,-63.84,59.51,3.6),
+  geumgok:look('수원금곡초등학교',204.283,-577.68,199.706,-593.272,4.144),
+  arcade:look('강남아파트 상가',403.211,-559.354,365.47,-565.77,9.634),
+  gangnam:look('강남아파트 정문',431.281,-558.347,378.243,-562.892,9.611),
 }
-export const sceneKeys={'서수원로577번길 171':'arena','금곡로102번길 15':'shops','금곡로102번길 20':'shops','금곡로102번길 29':'shops','금곡로102번길 30':'shops','금곡로 100':'chilbo','금곡로 106':'bank','금곡로196번길 20':'hall','금곡로 201':'royal','금곡로 205':'happy','금곡로 204':'sejong','금곡로 194':'fire','금곡로 193':'hotel','금곡로 236':'home','금곡로 202':'boulevard'}
+export const sceneKeys={'서수원로617번길 30':'geumgok','서수원로 607':'gangnam','금곡로 126':'middle','금곡로140번길 30':'school','금곡로140번길 29':'gate','서수원로577번길 171':'arena','금곡로102번길 15':'shops','금곡로102번길 20':'shops','금곡로102번길 29':'shops','금곡로102번길 30':'shops','금곡로 100':'chilbo','금곡로 106':'bank','금곡로196번길 20':'hall','금곡로 201':'royal','금곡로 205':'happy','금곡로 204':'sejong','금곡로 194':'fire','금곡로 193':'hotel','금곡로 236':'home','금곡로 202':'boulevard'}
 
 export function createIndex(data,doors,plans){
   const rows=[],byBuilding=new Map()
@@ -86,7 +95,17 @@ export function createIndex(data,doors,plans){
       }
     }
   }
-  data.bus.forEach(([x,z,u,v,name],i)=>add({x,z,id:'bus'+i,task:'bus',kind:'bus',name,yaw:Math.atan2(v,u)/rad},name.replaceAll('.',' · '),'버스 정류장'+(name.startsWith('금곡동행정')?(u<0?' · 02914':' · 02913'):''),'버스정류장'+(name.startsWith('금곡동행정')?(u<0?'02914':'02913'):''),4))
+  for(const [code,name,x,z,yaw] of [['bridge','칠보중학교 앞 육교',-527.369,5.742,-86],['arch','금곡로 아치교',-60.11,6.67,185]]){
+    add({x,z,yaw,name,task:'path',id:code},name,'금곡로 · 보행로 입구','다리 육교 산책로 보행교',2,code)
+  }
+  data.bus.forEach(([x,z,u,v,name],i)=>{
+    const number=name.startsWith('금곡동행정')?(u<0?'02914':'02913'):
+      name==='금곡동강남아파트'?(v>0?'02836':'02377'):name==='삼익3차아파트'?(v>0?'02036':'02376'):''
+    const direction=name==='금곡동강남아파트'?(v>0?'삼익3차아파트 방면':'종점 방면'):
+      name==='삼익3차아파트'?(v>0?'홈플러스서수원점 방면':'금곡동강남아파트 방면'):''
+    const sub=['버스 정류장',number,direction].filter(Boolean).join(' · ')
+    add({x,z,id:'bus'+i,task:'bus',kind:'bus',name,yaw:Math.atan2(v,u)/rad},name.replaceAll('.',' · '),sub,'버스정류장'+number,4)
+  })
   return (text,from,max=30)=>{
     const key=shortName(text)
     if(!key)return []
