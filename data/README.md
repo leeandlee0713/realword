@@ -64,6 +64,8 @@ pnpm build
 
 ## 서수원칠보체육관
 
+[수원시 체육시설 안내](https://www.suwon.go.kr/web/reserv/faci/sportsview.do?seqNo=704)와 [야외 배드민턴장 현황](https://www.suwon.go.kr/sw-www/deptHome/dep_tour/culture03/culture03_03/culture03_03_11.jsp), [체육관 개관 당시 기록](https://news.suwon.go.kr/?p=40&reqIdx=145621892162942141&viewMode=view)을 참고했습니다. 서쪽 운동장은 지도 원본의 테니스 분류와 달리 시 자료에 나온 배드민턴 세 면과 게이트볼 한 면으로 나눴습니다. 면수와 방향은 항공사진과 대조했습니다. 코트별 규격과 표지판, 조명, 벤치는 추정했으며 사용 가능 시간과 대관 규칙은 게임에 적용하지 않았습니다.
+
 [수원시의 체육관 소개](https://www.suwon.go.kr/webcontent/ckeditor/2021/11/22/5163b75b-79a4-4090-b0ed-7dfa7a3e4a59.pdf#page=62), 카카오맵의 2025년 8월 주차장 로드뷰와 [코네스트의 시설 사진](https://www.konest.com/contents/spot_mise_photo.html?id=36425)을 참고했습니다. 건축물대장의 높이 29.4m와 지도 외곽선을 반영했습니다. 정문 위치, 코트 크기와 좌석 배치, 주차 구획, 매점 위치와 가격은 게임에 맞춰 구성했습니다. `roster.webp`는 이 게임용으로 생성한 가상의 농구단입니다. 실제 선수의 사진과 원본 경기장 광고는 넣지 않았습니다.
 
 <details>

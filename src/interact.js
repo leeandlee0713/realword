@@ -1,3 +1,4 @@
+import {venue} from './sports.js'
 import {swingExit} from './swing.js'
 import * as T from 'three'
 import {angleDiff,rad,clamp} from './space.js'
@@ -184,6 +185,7 @@ export class Interaction{
     const possible=[]
     for(const o of candidates){
       if(o.cellar||Math.abs(o.b?.position.y-(p.rise||0))>2.35)continue
+      if(o.task==='kick'&&(o.b.position.y>.814||p.kicking>0))continue
       const d=dist(p,o)
       if(d>o.radius||!clear(p,o))continue
       if(o.task==='sit'&&this.life.active.some(a=>a.pose===2&&dist(a,o)<.6))continue
@@ -191,6 +193,16 @@ export class Interaction{
       if(p.first&&off>1.58&&o.task==='enter'&&Math.cos(p.yaw+o.angle)<.02)continue
       const score=d+off*(p.first?1.43:1.02)+(o.task==='talk'?.24:o.task==='carry'?-.83:0)
       possible.push({o,score})
+    }
+    if(!this.room&&!possible.length&&!ph.inAir){
+      const v=venue(p.x,p.z)
+      const soccer=v==='칠보인조잔디구장'
+      if(soccer||v==='칠보체육관 야외농구장'){
+        const existing=ph.loose.find(o=>o.kind==='ball'&&Boolean(o.football)===soccer)
+        if(!existing||existing.made||dist(p,existing)>2.42){
+          return [{id:'sport-ball',task:'serve',name:(soccer?'축구공':'농구공')+(existing?' 회수하기':' 꺼내기')}]
+        }
+      }
     }
     return possible.sort((a,b)=>a.score-b.score).map(v=>v.o)
   }
@@ -255,6 +267,8 @@ export class Interaction{
       case 'exit': this.leave();break
       case 'swing': case 'sit': this.sit(o);break
       case 'stand': this.stand();break
+      case 'serve': ph.ball();break
+      case 'kick': ph.kick(o);break
       case 'carry': ph.hand(o);break
       case 'throw': ph.release(1);break
       case 'drop': ph.release(0);break

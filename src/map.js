@@ -1,3 +1,4 @@
+import {venue} from './sports.js'
 import {spans} from './overpass.js'
 import {diagonals} from './signals.js'
 import {places} from './motion.js'
@@ -76,6 +77,7 @@ export function makeMap(data,walker,travel,controls){
   }
   g.lineJoin='round';g.lineCap='round'
   for(const p of data.green)path(p,'#b3ddad')
+  for(const [i,p] of data.pitches.entries())path(p,i===1||i===4?'#ce9276':'#78b093')
   for(const p of data.water)path(p,'#79c5e2')
   for(const p of data.paths)path(p,'#f9f9e4',2.7)
   path([[370,-238],[375,-246],[398,-256],[405,-254],[408,-247],[403,-242],[383,-230],[376,-229]],'#ebce91')
@@ -329,6 +331,8 @@ export function makeMap(data,walker,travel,controls){
   return {open,land,render:()=>render(false)}
 }
 export function nearest(data,{x,z}){
+  const sport=venue(x,z)
+  if(sport)return sport
   if(x>337&&x<471&&z< -208&&z> -278&&pointIn(x,z,[[469.7,-249.9],[462,-270],[403,-277.5],[342.6,-268.1],[339,-262.4],[362.4,-209.5]]))return '우주선공원'
   let closest=Infinity,name='금곡동'
   for(const [n,w,s,p] of data.roads){

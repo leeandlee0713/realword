@@ -1,3 +1,4 @@
+import {fences} from './sports.js'
 import {borders} from './campus.js'
 import {diagonals} from './signals.js'
 import {cx,cz,ringPoint} from './lgRoutes.js'
@@ -34,6 +35,10 @@ export class Navigation{
     for(const p of diagonals)draw(p,'#fff',3.51)
     for(const p of map.bridges)draw(p,'#fff',3.49)
     if(map.elevated?.length)for(const p of borders)draw(p,'#000',1.422)
+    if(map.elevated?.length)for(const {f,w} of fences){
+      const a=w*.5*f.u,b=w*.5*f.v
+      draw([[f.x-a,f.z-b],[f.x+a,f.z+b]],'#000',1.34)
+    }
     for(const [p] of map.buildings){draw(p,'#000');draw([...p,p[0]],'#000',1.96)}
     for(const p of map.banks){draw(p,'#000');draw([...p,p[0]],'#000',1.33)}
     g.fillStyle='#000'

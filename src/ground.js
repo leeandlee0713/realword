@@ -1,3 +1,4 @@
+import {pitches,sportArt} from './fieldArt.js'
 import {playground,parkFloor} from './playground.js'
 import {campusFloor} from './campus.js'
 import {directory} from './directory.js'
@@ -122,6 +123,8 @@ export function ground(world,map){
     }
   }
   parkFloor(m)
+  pitches(m)
+  sportArt(decor,directory(map).street)
   playground(decor,directory(map).street)
   campusFloor(m,directory(map).street,map)
   world.tiles(m,false,288)

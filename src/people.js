@@ -251,7 +251,7 @@ export function people(world){
   return function draw(player,agents,first,low,interior){
     for(const p of all)p.reset()
     if(!first){
-      hats[player.hat||0].place(player.x,player.z,player.face,1,(interior?.065:.048)+(player.lift||0)+(player.rise||0),1,1,player.swing===undefined?[player.phase,player.step,player.run,player.pose]:[player.swing,0,0,7])
+      hats[player.hat||0].place(player.x,player.z,player.face,1,(interior?.065:.048)+(player.lift||0)+(player.rise||0),1,1,player.kicking>0?[1-player.kicking/.45,0,0,8]:player.swing===undefined?[player.phase,player.step,player.run,player.pose]:[player.swing,0,0,7])
       soft.place(player.x,player.z,player.face,1,interior?.092:.079+(player.swing===undefined?player.rise||0:0))
     }
     for(const a of agents){

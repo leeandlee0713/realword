@@ -1,3 +1,4 @@
+import {outsidePoints} from './sports.js'
 import {rad} from './space.js'
 import {streetGrid} from './boulevard.js'
 
@@ -10,6 +11,7 @@ const aliases={
 }
 export const roadview=({x,z})=>'https://map.kakao.com/link/roadview/'+(37.274-z/111000).toFixed(6)+','+(126.95+x/88600).toFixed(6)
 export function facadePosition(d,barriers){
+  if(d.task==='sport')return [d.name,d.x,d.z,d.yaw,'야외 운동장',d.pitch]
   if(d.task!=='enter')return [d.name,d.x,d.z,d.yaw||0]
   const u=Math.sin(d.angle),v=Math.cos(d.angle)
   let dist=0
@@ -29,6 +31,7 @@ const shot=(name,u,v,targetU,targetV,height)=>{
   return [name,x,z,Math.atan2(a-x,z-b)/rad,-Math.atan2(height,Math.hypot(x-a,z-b))]
 }
 export const viewpoints={
+  ...Object.fromEntries(outsidePoints.map(([key,name,f])=>[key,[name,f.x,f.z,Math.atan2(f.v,f.u)/rad,key==='streetball'?-.171:-.019]])),
   royal:shot('로얄팰리스 1차',202.22,124.42,197,82,15.58),
   happy:shot('해피라움',252.9,126.26,258.5,87,13.31),
   sejong:shot('세종타운721',270.72,89.51,261,133,12.93),
@@ -66,6 +69,10 @@ export function createIndex(data,doors,plans){
     const list=byBuilding.get(door.building)||[]
     list.push(door)
     byBuilding.set(door.building,list)
+  }
+  for(const [code,name,f,keys] of outsidePoints){
+    const d={id:code,x:f.x,z:f.z,name,task:'sport',yaw:viewpoints[code][3],pitch:viewpoints[code][4]}
+    add(d,name,'서수원로577번길 171 · 야외',keys,1,code)
   }
   add({x:365.79,z:-209.8,yaw:25.1,name:'우주선공원',task:'path',id:'space'},'우주선공원','금곡로197번길 · 남서쪽 입구','우주선어린이공원 놀이터 정자 미끄럼틀 시소',1,'space')
   add({x:398.16,z:-246.36,yaw:-13.1,name:'그네',task:'path',id:'swing'},'그네','우주선공원 · 모래 놀이터','우주선공원 그네 놀이기구',1,'swing')

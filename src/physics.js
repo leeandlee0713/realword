@@ -1,3 +1,4 @@
+import {gameBodies,aimAtRim,madeShot,venue} from './sports.js'
 import {spanBodies} from './overpass.js'
 import * as C from 'cannon-es'
 import * as T from 'three'
@@ -38,9 +39,21 @@ export class Physics{
     // Evaluate every fixed physics step even when drawing slowly. Interpolate
     // the exact crossing instead of counting a basket from its end position.
     this.sim.addEventListener('postStep',()=>{
-      if(!this.room?.ball)return
+      if(this.room&&!this.room.ball)return
       for(const q of this.loose){
         if(q===this.held||q.kind!=='ball'||q.made)continue
+        if(!this.room){
+          if(!madeShot(q))continue
+          q.made=true
+          if(q.football){
+            this.goals=(this.goals||0)+1
+            this.notify('골!  ·  '+this.goals+'골     B로 공 다시 받기')
+          }else{
+            this.score++
+            this.notify('야외 코트 골인!  ·  '+this.score+'골')
+          }
+          continue
+        }
         const a=q.b.previousPosition,b=q.b.position
         if(a.y<3.05||b.y>=3.05)continue
         const t=(a.y-3.05)/(a.y-b.y),x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t
@@ -83,6 +96,7 @@ export class Physics{
       return
     }
     if(p.barriers.spans)spanBodies(this,p.x,p.z)
+    if(p.barriers.spans)gameBodies(this,p.x,p.z)
     const used=new Set()
     for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
       for(const o of p.barriers.nearby(p.x+i*18,p.z+j*18)){
@@ -110,6 +124,7 @@ export class Physics{
     this.anchor.x=Infinity
     this.vy=0;this.player.lift=0;this.inAir=false
     this.player.pose=0;this.cooldown=1.35;this.score=0;this.shots=0
+    this.goals=0;this.player.kicking=0
     room?.scoreboard?.(0,0)
     if(room?.ball){this.spawn('ball',...room.ball);this.walls(true)}
   }
@@ -125,10 +140,19 @@ export class Physics{
     }
     this.held=null;this.loose.length=0
   }
-  spawn(kind,x,z,y=.69){
+  spawn(kind,x,z,y=.69,soccer=false){
     const ball=kind==='ball'
     const m=new MeshData(),s=new MeshData()
-    if(ball){
+    if(soccer){
+      m.oval(origin,0,0,0,.225,.225,.225,0xf3f0de,18,12)
+      for(const k of [-1,1]){
+        m.oval(origin,0,.109*k,0,.092,.019,.092,0x213648,6,4)
+        for(let i=0;i<5;i++){
+          const a=i*TAU/5+(k>0?0:Math.PI/5)
+          m.oval(origin,Math.cos(a)*.092,.047*k,Math.sin(a)*.092,.057,.058,.058,0x1e3849,6,4)
+        }
+      }
+    }else if(ball){
       m.oval(origin,0,0,0,.342,.342,.342,0xe87227,18,12)
       for(let i=0;i<26;i++){
         const a=i*TAU/26,k=(i+1)*TAU/26
@@ -143,11 +167,12 @@ export class Physics{
       m.wall(origin,.119,-.1,.25,.161,.126,0xf4f0db)
       for(const side of [-1,1])m.box(origin,.119,-.07,.255,.012,.067,.012,0x323334)
     }
-    const b=new C.Body({mass:ball?.611:3.74,shape:ball?new C.Sphere(.171):bodyBox(.516,.504,.492),position:v(x,y,z),material:ball?this.ballMat:this.stone,angularDamping:.31,linearDamping:.071})
+    const b=new C.Body({mass:soccer?.433:ball?.611:3.74,shape:ball?new C.Sphere(soccer?.113:.171):bodyBox(.516,.504,.492),position:v(x,y,z),material:ball?this.ballMat:this.stone,angularDamping:soccer?.67:.31,linearDamping:soccer?.138:.071})
     const mesh=this.world.mesh(m,true)
     s.floor(origin,0,0,0,ball?.66:.85,ball?.66:.82,0xffffff,'shadow',FX.shade)
     const shadow=this.world.mesh(s,false,this.world.materials.shade)
     const item={id:'item'+this.loose.length,b,mesh,shadow,kind,x,z,name:ball?'농구공':'택배 상자',radius:1.94,task:'carry'}
+    if(soccer)Object.assign(item,{football:true,name:'축구공 차기',task:'kick',radius:1.69})
     this.sim.addBody(b);this.loose.push(item)
     return item
   }
@@ -159,10 +184,38 @@ export class Physics{
     q.b.velocity.setZero();q.b.angularVelocity.setZero()
     q.shadow.visible=false
   }
+  kick(q){
+    const p=this.player
+    if(!q.football||this.inAir||this.ragdoll||this.held||p.kicking>0)return
+    const dx=Math.sin(p.yaw),dz=-Math.cos(p.yaw)
+    const run=Math.hypot(p.vx,p.vz)
+    const a=clamp(.224-.64*p.pitch,.045,.729),speed=16.4+run*.479
+    // Keep the actual contact point. Changing the aim must never pull a
+    // rolling ball through the player or through the side of a goal.
+    q.b.wakeUp()
+    q.b.velocity.set(dx*speed*Math.cos(a),speed*Math.sin(a),dz*speed*Math.cos(a))
+    q.b.angularVelocity.set(dz*11,-.24,-dx*11)
+    q.made=false
+    p.kicking=.45;p.face=Math.PI-p.yaw
+  }
   ball(){
     if(this.held||this.ragdoll||this.player.pose===2)return
-    let q=this.loose.find(o=>o.kind==='ball')
-    if(!q)q=this.spawn('ball',this.player.x,this.player.z)
+    const p=this.player
+    if(!this.room&&p.barriers.spans&&venue(p.x,p.z)==='칠보인조잔디구장'){
+      let q=this.loose.find(o=>o.football)
+      if(q&&!q.made&&Math.hypot(p.x-q.x,p.z-q.z)<1.69&&q.b.position.y<.77){this.kick(q);return}
+      const x=p.x+Math.sin(p.yaw)*.744+Math.cos(p.yaw)*.251
+      const z=p.z-Math.cos(p.yaw)*.744+Math.sin(p.yaw)*.251
+      if(p.barriers.check(x,z,.132)){this.notify('빈 공간 쪽으로 돌아서세요.');return}
+      if(!q)q=this.spawn('ball',x,z,.184,true)
+      q.x=x;q.z=z;q.b.position.set(x,.184,z)
+      q.b.previousPosition.copy(q.b.position);q.b.interpolatedPosition.copy(q.b.position)
+      q.b.aabbNeedsUpdate=true;q.b.sleep();q.made=false
+      this.notify('W로 드리블  ·  E로 차기  ·  B로 공 회수')
+      return
+    }
+    let q=this.loose.find(o=>o.kind==='ball'&&!o.football)
+    if(!q)q=this.spawn('ball',p.x,p.z)
     this.hand(q)
   }
   release(power=1){
@@ -184,6 +237,17 @@ export class Physics{
       if(l<15&&l>1.18&&(dx*rx+dz*rz)/l>.912){
         const t=.97+l*.037
         vX=rx/t*1.052;vZ=rz/t*1.052;vY=(3.05-q.b.position.y+4.905*t*t)/t+.182
+      }
+    }else if(power&&q.kind==='ball'&&!this.room&&p.barriers.spans){
+      const start=q.b.position,to=aimAtRim(start,dx,dz)
+      if(to){
+        const rx=to.x-start.x,rz=to.z-start.z,l=Math.hypot(rx,rz)
+        const t=.918+.053*l,lambda=-Math.log(1-q.b.linearDamping)
+        const f=(1-Math.exp(-lambda*t))/lambda
+        const delta=(this.world.height?.(to.x,to.z)||0)-(this.world.height?.(start.x,start.z)||0)
+        vX=rx/f;vZ=rz/f
+        vY=(3.11+delta-start.y+9.81*(t-f)/lambda)/f
+        this.shots++
       }
     }
     q.b.velocity.set(vX+p.vx*.71,vY,vZ+p.vz*.71)
@@ -331,10 +395,11 @@ export class Physics{
       if(this.world.height&&!this.room){
         const {x,y,z}=b.position
         q.base=this.world.height(x,z,this.slope)
-        q.airborne=y>(q.kind==='ball'?.258:.34)
+        q.airborne=y>(q.football?.22:q.kind==='ball'?.258:.34)
         if(!q.airborne&&q.kind==='ball'&&b.sleepState!==C.Body.SLEEPING){
           const {x:a,z:c}=this.slope
-          const dv=9.81*dt/(1+a*a+c*c)
+          const rolling=q.football&&Math.hypot(a,c)<.029?0:1
+          const dv=rolling*9.81*dt/(1+a*a+c*c)
           b.velocity.x-=dv*a;b.velocity.z-=dv*c
         }
       }
@@ -342,9 +407,9 @@ export class Physics{
       if(d<.551&&d>.01&&Math.abs(b.position.y-(p.rise||0))<1.6&&p.lift<.32&&!this.ragdoll){
         const contact=(p.vx*dx+p.vz*dz)/d
         if(contact>.05){
-          const s=q.kind==='ball'?1.35:.75
+          const s=q.football?1.17:q.kind==='ball'?1.35:.75
           b.wakeUp()
-          b.velocity.set(dx/d*contact*s,q.kind==='ball'?.65*contact:0,dz/d*contact*s)
+          b.velocity.set(dx/d*contact*s,q.football?.226*contact:q.kind==='ball'?.65*contact:0,dz/d*contact*s)
           b.angularVelocity.set(dz*3,1,-dx*3)
         }
       }
@@ -363,6 +428,7 @@ export class Physics{
         }
       }
     }
+    if(p.kicking>0)p.kicking=Math.max(0,p.kicking-dt)
     this.sim.step(1/90,Math.max(dt,.00001),16)
     this.room?.net?.(dt)
     for(const q of this.loose){

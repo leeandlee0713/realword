@@ -47,7 +47,8 @@ const lanes=[...Array.from({length:19},(_,i)=>10.7+1.79*i),
 set(street,65.4,-5.105,109.8,.091,.999)
 set(rocket,0,.18,3.675,2.08,3.01)
 set(rocket,0,2.528,1.427,2.816,.754)
-set(rocket,-2.37,.582,1.237,2.257,1.39)
+set(rocket,-2.774,-1.121,2.631,3.024,1.361)
+set(rocket,-1.228,1.617,.948,1.293,.836)
 set(rocket,2.811,-.265,1.751,1.27,1.069)
 set(sign,0,0,2.388,.22,2.09)
 for(const i of [-1,1]){
@@ -194,9 +195,9 @@ function playTower(m,f){
   }
   // Climbing web and grip ladder on the west wall.
   for(let i=0;i<=5;i++){
-    const z=-.646+i*.258,x=-1.9-.19*i
-    rod(-1.899,1.55,z,-2.956,.08,z,.017,blue)
-    rod(x,1.55-.26*i,-.646,x,1.55-.26*i,.646,.026,0xe39c33)
+    const x=-1.717+i*.177,z=.832+.284*i
+    rod(x,1.55,.832,x,.08,2.253,.017,blue)
+    rod(-1.75,1.55-.294*i,z,-.789,1.55-.294*i,z,.026,0xe39c33)
   }
 }
 function frame(m){

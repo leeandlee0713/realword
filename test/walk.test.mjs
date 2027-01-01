@@ -1277,3 +1277,76 @@ test('Ujuseon park paths and benches remain walkable, with two independent, damp
   assert.ok(Math.abs(a.speed-b.speed)<.000001)
 })
 
+test('outdoor free kicks and baskets work across a range of frame rates at the actual pitch locations',async()=>{
+  const {outsidePoints,fences,venue}=await import('../src/sports.js')
+  const {elevation}=await import('../src/terrain.js')
+  for(const [,name,f] of outsidePoints){
+    assert.ok(venue(f.x,f.z),name)
+    assert.ok(!barriers.check(f.x,f.z,.53),name)
+  }
+  for(const {f} of fences)assert.ok(barriers.check(f.x,f.z,.18))
+  for(const dt of [1/90,1/45,1/18,.108]){
+    for(const [id,,f] of outsidePoints.slice(0,2)){
+      const {p,ph,world,notices}=fixture()
+      world.height=elevation
+      p.barriers=barriers
+      assert.ok(p.go(f.x,f.z,Math.atan2(f.v,f.u)*180/Math.PI))
+      p.pitch=id==='turf'?-.019:-.171
+      ph.reset();ph.ball()
+      const q=ph.loose[0]
+      if(id==='turf'){
+        assert.ok(q.football&&q.task==='kick'&&!ph.held)
+        ph.ball()
+      }else{
+        assert.equal(ph.held,q)
+        ph.release()
+      }
+      for(let t=0;t<2.9;t+=dt)ph.update(dt,[],[])
+      assert.ok(q.made)
+      assert.equal(ph.score,+(id==='streetball'))
+      assert.equal(ph.goals,+(id==='turf'))
+      assert.equal(notices.filter(s=>s.includes('1골')).length,1)
+      ph.reset()
+    }
+  }
+})
+
+test('shots cannot score from the side, through the crossbar, from behind or through the bottom of a rim',async()=>{
+  const {madeShot,hoops,nets}=await import('../src/sports.js')
+  const pos=(f,p)=>new T.Vector3(...f.point(...p))
+  const through=(f,a,b,football)=>madeShot({football,b:{position:pos(f,b),previousPosition:pos(f,a)}})
+  for(const f of hoops){
+    assert.ok(through(f,[0,3.9,0],[0,2.99,0]))
+    assert.ok(!through(f,[0,2.87,0],[0,3.15,0]))
+    assert.ok(!through(f,[.35,3.9,0],[.35,2.9,0]))
+  }
+  for(const f of nets){
+    assert.ok(through(f,[0,2.28,-.11],[0,2.24,.19],true))
+    assert.ok(!through(f,[0,2.55,-.11],[0,2.47,.29],true))
+    assert.ok(!through(f,[3.77,.38,-.11],[3.74,.34,.26],true))
+    assert.ok(!through(f,[0,.45,1.11],[0,.39,-.28],true))
+  }
+})
+
+test('a free kick waits at the placement spot, and the touch prompt retrieves or strikes the right ball',async()=>{
+  const {outsidePoints}=await import('../src/sports.js')
+  const {world,p,ph}=fixture()
+  const c=Object.assign(Object.create(Interaction.prototype),{world,player:p,life:{active:[]},ph,near,toast(){}})
+  world.height=(x,z,s)=>{if(s){s.x=.038;s.z=-.018}return .038*x-.018*z}
+  p.barriers=barriers
+  const f=outsidePoints[0][2]
+  p.go(f.x,f.z,7.14)
+  assert.equal(c.pick()[0].task,'serve')
+  ph.ball()
+  const ball=ph.loose[0],pos=ball.b.position.clone()
+  for(let i=0;i<120;i++)ph.update(.077,[],[])
+  assert.ok(ball.b.position.distanceTo(pos)<.003)
+  assert.equal(c.pick()[0].task,'kick')
+  ph.kick(ball);ph.update(.05,[],[])
+  assert.ok(ball.b.velocity.length()>9)
+  for(let i=0;i<35;i++)ph.update(.055,[],[])
+  assert.equal(c.pick()[0].name,'축구공 회수하기')
+  ph.ball();assert.equal(ph.loose.length,1);assert.ok(ball.b.position.distanceTo(pos)<.003)
+  ph.reset()
+})
+

@@ -104,6 +104,14 @@ void main(){
       }else if(joint>6.5&&joint<8.5)rotateLimb(p,n,vec2(1.065,-.008),1.19+.046*sin(clockTime*2.1+phase));
       p.y-=.35;
     }
+    if(pose==8.){
+      float strike=sin(phase*3.14159265);
+      if(joint==1.||joint==3.){
+        if(joint==3.)rotateLimb(p,n,vec2(.485,.015),-.427*strike);
+        rotateLimb(p,n,vec2(.89,0.),1.409*strike-.377*sin(phase*6.2831853));
+      }
+      if(joint>4.5&&joint<8.5)rotateLimb(p,n,vec2(1.395,0.),-side*strike*.734);
+    }
     if(pose==3.){
       if(joint==6.||joint==8.){
         if(joint==8.){
