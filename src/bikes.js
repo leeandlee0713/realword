@@ -72,7 +72,7 @@ export function bicycle(m,f,paint=0x4f9690){
 
 export const parked=[
   [215.86,14.41,-.852,.523,0x4b8681],[224.86,10.83,-.948,.318,0x84432c],
-  [197.21,22.48,.83,-.558,0xb9bec1]
+  [197.21,22.48,.83,-.558,0xb9bec1],[218.36,129.42,-.391,-.920,0xd59526]
 ]
 export function bikesAtStreet(m,shade){
   for(const [x,z,u,v,c] of parked){

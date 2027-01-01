@@ -1,3 +1,4 @@
+import {counters} from './specialties.js'
 import {goods} from './places.js'
 
 export const won=n=>Math.floor(n).toLocaleString('ko-KR')+'원'
@@ -8,6 +9,7 @@ export const books={
 }
 const catalog=new Map()
 for(const [kind,items] of Object.entries(goods))for(const [name,cost,note] of items)catalog.set(name,{name,cost,note,kind})
+for(const [,,kind,,items] of counters)for(const [name,cost,note] of items)catalog.set(name,{name,cost,note,kind})
 for(const [name,note] of Object.entries(books))catalog.set(name,{name,note,cost:0,kind:'library'})
 export const info=name=>catalog.get(name)
 export const edible=kind=>['cafe','bakery','diner','grocery','mart'].includes(kind)

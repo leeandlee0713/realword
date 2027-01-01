@@ -99,7 +99,7 @@ export class Interaction{
     this.close()
     this.stool=null;this.life.seat=null
     const p=this.player
-    p.barriers=this.barriers;p.indoor=false
+    p.barriers=this.barriers;p.indoor=false;p.hat=this.note.hat
     this.life.leave()
     this.room.dispose();this.room=null
     this.world.interior(false)
@@ -185,6 +185,7 @@ export class Interaction{
       if(d>o.radius||!clear(p,o))continue
       if(o.task==='sit'&&this.life.active.some(a=>a.pose===2&&dist(a,o)<.6))continue
       const off=Math.abs(angleDiff(p.yaw,angle(p,o)))
+      if(p.first&&off>1.58&&o.task==='enter'&&Math.cos(p.yaw+o.angle)<.02)continue
       const score=d+off*(p.first?1.43:1.02)+(o.task==='talk'?.24:o.task==='carry'?-.83:0)
       possible.push({o,score})
     }

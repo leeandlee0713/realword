@@ -1,4 +1,5 @@
 import {Instances} from './instances.js'
+import {officeWindow,glasses} from './fittings.js'
 import {Frame,FX,origin,shade} from './mesh.js'
 import {shops} from './art.js'
 import {entrance,uniform} from './places.js'
@@ -11,9 +12,10 @@ const bayKey=(x,z)=>Math.round(x*100)+','+Math.round(z*100)
 
 // A recessed shop bay. Near corners we taper the returns so an adjoining
 // frontage on the next wall still fits into the actual building footprint.
-export function recess(m,glass,f,w,id,polygon,first,last){
+export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
   const [name,en,hex,ink,t]=shops[id],x=entrance(w,id),span=w/2
-  const tint=Number.parseInt(hex.slice(1),16)
+  const tint=label?.tint??Number.parseInt(hex.slice(1),16)
+  const office=!!label&&id===7,board=label?.menu
   const frame=t===0||t===6?0x44312b:t===4?0x3d5348:t===2||t===3?0x59636b:black
   const wall=t===3||t===2?0xe3e9ec:t===1?0x514b3d:0xead9ba
   const rng=random(8113+id*413+Math.floor(f.x*13))
@@ -27,19 +29,21 @@ export function recess(m,glass,f,w,id,polygon,first,last){
     depth*=.61
   }
   const [wx,,wz]=f.point(x,0,1.45)
-  windows.set(bayKey(wx,wz),{f,door:x,depth,left,right,w})
+  if(depth>.2)windows.set(bayKey(wx,wz),{f,door:x,depth,left,right,w})
   const top=3.315
   const textured=(a,b,c,d,tex,fx,col=white,s=1,h=1)=>m.quad(f.point(...a),f.point(...b),f.point(...c),f.point(...d),null,col,tex,fx,s,h)
   // The floor, ceiling and side walls are separate surfaces. The camera
   // sees a different section of the room through every pane of glass.
   textured([-span,.103,.055],[span,.103,.055],[right,.103,-depth],[left,.103,-depth],'stone',FX.finish,0xf0e4d1,1.7,1.1)
   textured([-span,top,.0],[span,top,.0],[right,top,-depth],[left,top,-depth],'oak',FX.finish,t===1?0xe4d8c9:0xffffff,2,1)
-  textured([-span,.103,.0],[left,.103,-depth],[left,top,-depth],[-span,top,.0],'wall'+t,FX.photo,0xcfc9c3)
-  textured([right,.103,-depth],[span,.103,0],[span,top,.0],[right,top,-depth],'wall'+t,FX.photo,0xded4cd)
-  m.wall(f,(left+right)/2,.104,-depth+.009,right-left,top-.101,white,'wall'+t,FX.photo)
+  textured([-span,.103,.0],[left,.103,-depth],[left,top,-depth],[-span,top,.0],office?'stone':'wall'+t,office?FX.finish:FX.photo,0xcfc9c3)
+  textured([right,.103,-depth],[span,.103,0],[span,top,.0],[right,top,-depth],office?'stone':'wall'+t,office?FX.finish:FX.photo,0xded4cd)
+  if(office)officeWindow(m,f,w,depth,left,right,x,label)
+  else m.wall(f,(left+right)/2,.104,-depth+.009,right-left,top-.101,white,'wall'+t,FX.photo)
   m.box(f,0,.04,.082,w,.121,.33,0x71695f,0xb3aca6)
   m.box(f,x,.084,.34,2.08,.041,.53,0x57565b,0x8f918e)
   if(depth>1.41){
+    if(!office){
     const side=x>0?-1:1
     const u=side*(w*.194)
     const D=Math.min(depth*.51,1.48)
@@ -60,7 +64,7 @@ export function recess(m,glass,f,w,id,polygon,first,last){
       }
       const menu=front.move(-.32*len,.211)
       m.box(menu,0,y+.177,0,.372,.546,.039,black)
-      m.wall(menu,0,y+.193,.021,.339,.516,white,'poster'+t,FX.brand)
+      m.wall(menu,0,y+.193,.021,.339,.516,white,board?.key||'poster'+t,board?FX.local:FX.brand)
     }else if(t===4){
       for(let j=-1;j<2;j++)bouquet(m,front,j*.52,y+.18,.073,j+id,.751)
     }else{
@@ -71,11 +75,14 @@ export function recess(m,glass,f,w,id,polygon,first,last){
       for(let i=0;i<rows;i++){
         const type=t===0?i:t===2?[3,2,4][i]:t===3?5:t===5?7:6
         const level=y+.168+i*H/rows
-        m.wall(front,0,level,.217,len,H/rows,white,'row'+type,FX.photo)
+        if(board?.name==='menu-optics'){
+          for(let k=-3;k<=3;k++)glasses(m,front,k*len/7,level+.021,.18,k%2?black:0x935b29)
+        }else m.wall(front,0,level,.217,len,H/rows,white,'row'+type,FX.photo)
         m.box(front,0,level,.25,len,.032,.177,chrome)
         m.wall(front,len*.249,level-.033,.344,.097,.126,white,'item'+type,FX.photo)
       }
       if(t===0||t===3)glass.wall(front,0,y+.177,.352,len,H,white,'street',FX.glaze)
+    }
     }
     for(let k=0;k<3;k++){
       const a=(k-1)*w*.22
@@ -116,12 +123,17 @@ export function recess(m,glass,f,w,id,polygon,first,last){
   m.oval(f,x,2.5,.379,.056,.02,.024,0x87ecac,6,3,FX.light)
   // Stickers belong to the fixed side lights, outside the clear doorway.
   m.wall(f,x-1.141,1.56,.147,.224,.16,white,'notice1',FX.brand)
-  m.wall(f,x+1.153,1.26,.147,.278,.211,white,'hours'+t,FX.brand)
+  if(!office)m.wall(f,x+1.153,1.26,.147,.278,.211,white,'hours'+t,FX.brand)
   const far=(x>0?-1:1)*(span-.711)
-  if(id%3!==0)m.wall(f,far,1.129,.219,.407,.76,white,'poster'+t,FX.brand)
+  if(id%3!==0&&(!label||id!==7))m.wall(f,far,1.129,.219,.407,.76,white,board?.key||'poster'+t,board?FX.local:FX.brand)
   // The top and side of the fascia are solid, and the face has a lit relief print.
   m.box(f,0,3.286,.167,w-.023,1.272,.385,shade(tint,.61),chrome)
-  m.wall(f,0,3.317,.365,w-.114,1.201,white,'brand'+id,FX.brand)
+  m.wall(f,0,3.317,.365,w-.114,1.201,white,label?.key||'brand'+id,label?FX.local:FX.brand)
+  if(plate){
+    const a=x+1.157
+    m.box(f,a,2.275,.179,.621,.33,.067,0xd6dadd)
+    m.wall(f,a,2.287,.217,.597,.306,white,plate.key,FX.local)
+  }
   m.box(f,0,3.296,.384,w-.038,.039,.119,frame)
   m.box(f,0,4.513,.384,w-.038,.039,.118,shade(frame,1.4))
   if(t!==2&&t!==3&&id%3!==1)for(let k=-1;k<=1;k++){
@@ -130,9 +142,15 @@ export function recess(m,glass,f,w,id,polygon,first,last){
     m.box(f,a,4.585,.82,.276,.093,.169,frame)
     m.box(f,a,4.572,.833,.219,.014,.132,0xffedcd)
   }
-  if([0,1,4,6].includes(t)&&id%5!==2){
-    const aw=t===0?0x9e4230:t===1?0x263f39:t===6?0x5e3a2c:0x69765f
-    const panels=id%2===0&&t!==1?Math.max(10,Math.floor(w/.307)):6
+  if(label?.style==='wood'){
+    timberTerrace(m,f,w,x)
+  }else if(label?.style==='optic'){
+    for(const dir of [-1,1])m.box(f,dir*(span-.164),.066,.154,.317,4.49,.454,0x1544a6)
+    m.box(f,0,3.192,.433,w,.127,.769,0x1649b9)
+    for(let k=0;k<9;k++)m.box(f,w*(k-4)/9,3.18,.676,.372,.025,.058,white)
+  }else if(label?.style==='awning'||[0,1,4,6].includes(t)&&id%5!==2&&!['sub','lobby'].includes(label?.style)){
+    const aw=label?.style==='awning'?0x1c4935:t===0?0x9e4230:t===1?0x263f39:t===6?0x5e3a2c:0x69765f
+    const panels=!label&&id%2===0&&t!==1?Math.max(10,Math.floor(w/.307)):6
     for(let j=0;j<panels;j++){
       const a=-span+w*j/panels,b=-span+w*(j+1)/panels
       const c=j%2===1?(panels>6?cream:shade(aw,1.08)):aw
@@ -142,23 +160,64 @@ export function recess(m,glass,f,w,id,polygon,first,last){
     m.box(f,0,2.701,1.064,w,.019,.037,cream)
     for(const s of [-1,1])m.beam(f.point(s*(span-.098),2.502,.132),f.point(s*(span-.098),2.892,1.02),.024,frame)
   }
-  if(id%4!==2){
+  if(label&&label.style==='rx'){
+    const arm=f.move(span-.19,1.066,Math.PI*.5)
+    m.box(arm,.626,3.481,0,1.03,.086,.077,frame)
+    m.box(arm,0,3.379,0,1.08,.337,.204,0xdf3931)
+    m.box(arm,0,3.012,0,.337,1.08,.21,0xdf3931)
+    for(const y of [0,Math.PI]){
+      const face=arm.move(0,0,y)
+      m.wall(face,0,3.401,.107,1.032,.286,0xdb3024,null,FX.light)
+      m.wall(face,0,3.03,.114,.281,1.036,0xdb3024,null,FX.light)
+    }
+  }else if(label&&w>6&&id!==7&&id%3){
+    const hang=f.move(span-.161,1.085,Math.PI*.5)
+    m.box(hang,0,3.491,0,1.45,.59,.126,shade(tint,.52))
+    for(const angle of [0,Math.PI])m.wall(hang.move(0,0,angle),0,3.519,.073,1.401,.533,white,label.key,FX.local)
+    for(const y of [3.56,3.96])m.box(hang,.813,y,0,.51,.053,.053,frame)
+  }else if(!label&&id%4!==2){
     const sign=f.move((id%3===0?-1:1)*(span-.147),.918,Math.PI*.5)
     const sh=id%3===0?2.166:2.774
     m.box(sign,0,3.315,0,1.06,sh,.209,shade(tint,.73),chrome)
     for(const dir of [0,Math.PI])m.wall(sign.move(0,0,dir),0,3.37,.115,.986,sh-.11,white,'v'+id,FX.sign)
     for(const y of [3.69,3+sh])m.box(sign,.519,y,0,.74,.063,.088,frame)
   }
-  if(id%2===1||t===0){
+  if((id%2===1||t===0)&&(!label||id!==7&&label.style!=='optic')){
     const loc=f.move((x>0?-1:1)*(span-.855),1.088,-.34)
     m.box(loc,0,.211,0,.551,.887,.092,frame)
-    m.wall(loc,0,.241,.052,.492,.822,white,'poster'+t,FX.brand)
+    m.wall(loc,0,.241,.052,.492,.822,white,board?.key||'poster'+t,board?FX.local:FX.brand)
     for(const s of [-1,1])m.beam(loc.point(.219*s,.058,-.36),loc.point(.219*s,1.137,.009),.026,wood)
     m.box(loc,0,.082,.02,.614,.134,.248,0x423829)
   }
   if(t===4||rng()<.634){
     const l=x>0?-1:1
     for(let j=0;j<(t===4?4:1);j++)bouquet(m,f,l*(span-.34-.386*j),.086,.465+(.056*j),id+j,.8+rng()*.33)
+  }
+}
+// Oiled timber deck with two returns leaving the centre door clear.
+function timberTerrace(m,f,w,x){
+  const mahogany=0x503221,copper=0xb7834e
+  const span=w/2
+  m.box(f,0,.043,1.092,w,.082,2.02,mahogany)
+  m.floor(f,0,.126,1.09,w,2.016,0x987566,'oak',FX.finish,4,1.4)
+  m.floor(f,x,.132,1.194,2.07,1.91,0x386343)
+  m.box(f,0,3.04,.996,w,.19,1.79,mahogany)
+  m.wall(f,0,3.021,1.897,w,.229,0x7f5940,'oak',FX.finish,5,.4)
+  for(let i=0;i<14;i++){
+    const a=w*((i+.5)/14-.5)
+    m.box(f,a,2.955,.946,.097,.098,1.787,mahogany)
+    if(i%2===0)m.oval(f,a,2.941,1.55,.144,.031,.144,0xffca88,8,3,FX.light)
+  }
+  for(const s of [-1,1]){
+    const a=s*(span-.174),b=x+s*1.42
+    const len=Math.abs(a-b)
+    m.box(f,a,.122,1.868,.178,2.915,.169,mahogany)
+    for(const y of [.246,.867])m.box(f,(a+b)/2,y,1.887,len,.086,.088,mahogany)
+    const n=Math.floor(len/.192)
+    for(let j=0;j<=n;j++)m.box(f,a+(b-a)*j/n,.133,1.887,.087,.73,.059,shade(mahogany,j%2?1.14:.92))
+    m.box(f,(a+b)/2,.953,1.886,len+.083,.032,.083,copper)
+    for(const h of [.2,2.888])m.box(f,a,h,1.873,.193,.081,.182,copper)
+    m.box(f,x+s*1.021,.14,.185,.072,3.141,.182,copper)
   }
 }
 export function bouquet(m,f,x,y,z,id,sz=1,plant=false){
@@ -255,7 +314,7 @@ export function slidingDoors(world,doors){
     for(const y of [.68,1.507])m.beam([0,y,0],[0,y,.081],.026,0x807a6b,.026,6)
     line(m,origin,-.007,.689,.104,.009,.841,0xf2e0b4)
   },132,world.materials.base,false)
-  const list=doors.filter(d=>d.shop>=0).map(d=>({d,key:bayKey(d.x,d.z),slide:0,dx:Math.sin(d.angle),dz:Math.cos(d.angle)}))
+  const list=doors.filter(d=>d.shop>=0).map(d=>({d,key:bayKey(d.x+Math.sin(d.angle)*(1.45-d.side),d.z+Math.cos(d.angle)*(1.45-d.side)),slide:0,dx:Math.sin(d.angle),dz:Math.cos(d.angle)}))
   let keep=[],px=Infinity,pz=Infinity
   return function update(p,dt,local,life,figures){
     if(Math.abs(px-p.x)+Math.abs(pz-p.z)>7){

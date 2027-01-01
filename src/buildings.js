@@ -4,6 +4,10 @@ import {beginBay,cullBays} from './facadeVisibility.js'
 import {MeshData,FX,Frame,edges,origin,shade,atlas} from './mesh.js'
 import {shops,publicNames} from './art.js'
 import {shopId} from './places.js'
+import {directory,heightOf} from './directory.js'
+import {addressBlock} from './blocks.js'
+import {districtBuilding} from './civic.js'
+import {hypermarket} from './hypermarket.js'
 import {random,clamp} from './space.js'
 
 const white=0xffffff,metal=0x2f383a,cream=0xe1d8c1
@@ -28,10 +32,16 @@ function front(m,f,w,id){
   m.wall(f,0,3.34,.303,w-.06,1.16,white,'brand'+id,FX.brand)
   m.box(f,0,3.31,.15,w,1.25,.285,bg)
 }
-function facade(m,p,type,l,name,index,detail,glass){
+function facade(m,p,type,l,name,index,detail,glass,row,plan,street){
+  if(type==='mart'&&plan.civic){hypermarket(m,row,plan,street);return}
+  if(plan.civic){districtBuilding(m,row,plan,street);return}
+  if(type==='shop'&&plan.info){
+    addressBlock(m,glass,row,index,plan,detail,street)
+    return
+  }
   const rng=random(7771+index*178)
   const apt=type==='apt',shopping=type==='shop',school=type==='school',center=type==='center',mart=type==='mart'
-  const height=mart?20.2:school?l*3.68:shopping?l*3.48+1.24:center?13.4:l*(apt?2.91:3.25)
+  const height=heightOf(row)
   const neutral=[0xeadfcb,0xe2e3df,0xfcecd9,0xccc9bd,0xe8e3dc][Math.floor(rng()*5)]
   const accent=apt?[0xbd7650,0x486c83,0x607971,0x9e7f67][index%4]:center?0x58788b:0x6d7174
   const fac=apt?index%3:shopping?3+index%3:school?6:mart||center?5:7
@@ -145,25 +155,26 @@ function arena(m,p){
   m.floor(pos,0,.043,48,53,26,white,'pave',FX.ground,10,5)
 }
 export function buildings(world,map){
+  const plans=directory(map)
   // Split by block. Only nearby shopping blocks get full storefront detail.
   const tiles=new Map()
   for(const [i,[p,type,l,name]] of map.buildings.entries()){
     const [x,z]=p[0],shop=type==='shop',id=shop?'s'+i:[Math.floor(x/104),Math.floor(z/104)].join(',')
     if(!tiles.has(id))tiles.set(id,{x,z,shop,list:[],radius:0})
     const tile=tiles.get(id)
-    if(shop){
-      const xs=p.map(e=>e[0]),zs=p.map(e=>e[1])
-      tile.x=(Math.min(...xs)+Math.max(...xs))*.5
-      tile.z=(Math.min(...zs)+Math.max(...zs))*.5
-      tile.radius=Math.max(...p.map(([a,b])=>Math.hypot(a-tile.x,b-tile.z)))
-    }
     tile.list.push([p,type,l,name,i])
+  }
+  for(const t of tiles.values()){
+    const footprint=t.list.flatMap(row=>row[0])
+    const xs=footprint.map(p=>p[0]),zs=footprint.map(p=>p[1])
+    t.left=Math.min(...xs);t.right=Math.max(...xs)
+    t.front=Math.min(...zs);t.back=Math.max(...zs)
   }
   function make(tile,detail){
     const m=new MeshData(),glass=new MeshData()
     for(const [p,type,l,name,i] of tile.list){
       if(type==='arena')arena(m,p)
-      else facade(m,p,type,l,name,i,detail,glass)
+      else facade(m,p,type,l,name,i,detail,glass,map.buildings[i],plans.buildings[i],plans.street)
     }
     const mesh=world.mesh(m)
     if(detail)cullBays(mesh,m.segments,world.queues)
@@ -173,18 +184,23 @@ export function buildings(world,map){
     }
     return mesh
   }
-  for(const tile of tiles.values())tile.base=make(tile,false)
-  return (x,z)=>{
+  function release(mesh){
+    mesh.traverse(q=>q.geometry?.dispose())
+    mesh.removeFromParent()
+  }
+  // Allocate batches on approach only. Distance to the lot rather than the
+  // nearest vertex keeps deep blocks and thin strips from popping in early.
+  return (x,z,low=false)=>{
     for(const t of tiles.values()){
-      const dist=Math.hypot(t.x-x,t.z-z)
-      t.base.visible=dist<750
-      if(!t.shop)continue
-      const close=dist-t.radius<68
-      if(close && !t.detail)t.detail=make(t,true)
-      if(t.detail){
-        t.detail.visible=close;t.base.visible=!close&&dist<750
-        if(dist-t.radius>169){t.detail.traverse(obj=>obj.geometry.dispose());t.detail.removeFromParent();t.detail=null}
-      }
+      const dist=Math.hypot(Math.max(0,t.left-x,x-t.right),Math.max(0,t.front-z,z-t.back))
+      const close=t.shop&&dist<(low?43:67)
+      if(dist>(low?118:169)&&t.detail){release(t.detail);t.detail=null}
+      if(dist>956&&t.base){release(t.base);t.base=null}
+      const inRange=dist<(low?431:774)
+      if(close&&!t.detail)t.detail=make(t,true)
+      if(!close&&inRange&&!t.base)t.base=make(t,false)
+      if(t.detail)t.detail.visible=close
+      if(t.base)t.base.visible=inRange&&!close
     }
   }
 }

@@ -1,9 +1,10 @@
 import {edges,Frame} from './mesh.js'
+import {directory} from './directory.js'
 import {shops} from './art.js'
 import {random} from './space.js'
 
 export function shopId(i,k,j){
-  return i===241&&k===0?[7,14,0,4,1,3,2,8,5,13][j%10]:(i*19+k*3+j*5)%shops.length
+  return (i*19+k*3+j*5)%shops.length
 }
 export const entrance=(len,id)=>id%3===0?0:Math.min(len*.242,Math.max(0,len*.5-1.88))*(id%4===3?1:-1)
 export const types=['bakery','cafe','grocery','health','flower','wear','diner','books']
@@ -11,21 +12,36 @@ export const types=['bakery','cafe','grocery','health','flower','wear','diner','
 export const uniform=d=>({flower:12,cafe:15,bakery:13,books:14,wear:15,diner:13,grocery:14,health:15,mart:14})[d.kind]||3
 export const labels={apt:'아파트 로비',house:'주택 현관',public:'동네 안내소',school:'학교 도서실',mart:'식품관',arena:'서수원칠보체육관',center:'금곡동 행정복지센터'}
 export function doorsFor(map,barriers){
-  const result=[]
-  function door(i,frame,x,name,kind,num,face,side=1.45){
+  const result=[],plans=directory(map)
+  function door(i,frame,x,name,kind,num,face,side=1.45,sign=null){
     const [a,,b]=frame.point(x,0,side)
     const f=frame
     if(a<map.extent[0]||b<map.extent[1]||a>map.extent[2]||b>map.extent[3])return false
     if(barriers.check(a,b,.42))return false
     const d={id:'d'+i+'_'+result.length,building:i,kind,shop:num,face,name,x:a,z:b,side,angle:Math.atan2(-f.v,f.u),task:'enter',radius:kind==='arena'||kind==='center'?7.9:5.65}
+    d.address=map.buildings[i][5]||''
+    d.sign=sign
+    d.district=map.buildings[i][6]||''
     result.push(d)
     return true
   }
   for(const [i,[p,type,l,n]] of map.buildings.entries()){
-    const facades=[]
-    edges(p,(f,w,k)=>facades.push({f,w,k}))
+    const plan=plans.buildings[i]
+    const facades=plan.faces.filter(Boolean)
     const prev=result.length
-    if(type==='shop'){
+    if(type==='shop'&&plan.info){
+      for(const {f,k,bays} of facades){
+        for(const bay of bays){
+          const {id,sign,w,x,service}=bay
+          const kind=service?'public':types[shops[id][4]]
+          const offset=x+entrance(w,id)
+          // Keep the sliding door aligned even on narrow alleys.
+          if(!door(i,f,offset,sign.name,kind,id,k,1.45,sign)){
+            door(i,f,offset,sign.name,kind,id,k,.86,sign)
+          }
+        }
+      }
+    }else if(type==='shop'){
       for(const {f,w,k} of facades){
         if(w<=4.7)continue
         const count=Math.max(1,Math.round(w/7)),len=w/count
@@ -36,14 +52,23 @@ export function doorsFor(map,barriers){
           door(i,f,x,shops[s][0],kind,s,k)
         }
       }
+    }else if(plan.civic){
+      for(const [k,fraction,side] of plan.civic){
+        const {f,w}=plan.faces[k]
+        door(i,f,w*fraction,n,type,-1,k,side,plan.identity)
+      }
     }else if(type==='arena'){
       door(i,new Frame(-147.3,-256.2,.901,.434),0,n,'arena',-1,0,39.8)
     }else{
-      const name=type==='apt'&&/^\d+$/.test(n)?n+'동 로비':n||labels[type]||'안내 데스크'
-      for(const {f,w,k} of facades.sort((a,b)=>b.w-a.w).slice(0,2))if(w>=5)door(i,f,0,name,type,-1,k,2.4)
+      const estate=map.buildings[i][6]
+      const name=type==='apt'?[estate,/^\d+$/.test(n)?n+'동':n,'로비'].filter(Boolean).join(' '):n||labels[type]||'안내 데스크'
+      const main=facades.filter(v=>v.w>=5).sort((a,b)=>b.w-a.w).slice(0,2)
+      for(const {f,w,k} of main){
+        door(i,f,0,name,type,-1,k,2.4,plan.identity)
+      }
     }
     if(prev===result.length){
-      for(const {f,w,k} of facades)if(door(i,f,0,n||'공동 현관',type==='shop'?'grocery':type,-1,k,1.35))break
+      for(const {f,w,k} of facades)if(door(i,f,0,n||'공동 현관',type==='shop'?'public':type,-1,k,1.35,plan.identity))break
     }
   }
   return result

@@ -10,7 +10,7 @@ export class Cadence{
     if(paint)this.lastRAF=t
     if(!active){this.fallback=false;this.lastFrame=-Infinity;return false}
     if(paint&&gap<180)this.fallback=false
-    if(!paint&&gap>232)this.fallback=true
+    if(!paint&&gap>86)this.fallback=true
     if(!paint&&!this.fallback)return false
     if(t-this.lastFrame<(this.fallback?37:0))return false
     this.lastFrame=t
@@ -28,7 +28,9 @@ export function drive(frame,paused){
   const pulse=paint=>{
     const now=performance.now()
     const active=!document.hidden&&!paused()
-    if(!paint&&(!document.hasFocus()||now-lastAction>60000))return
+    const idle=now-lastAction
+    if(!document.hasFocus()&&idle>6300&&now-clock.lastFrame<216)return
+    if(!paint&&(!document.hasFocus()||idle>60000))return
     if(clock.accept(now,paint,active))frame(now,clock.fallback)
   }
   function display(){
@@ -38,7 +40,8 @@ export function drive(frame,paused){
   function monitor(){
     if(document.hidden)return
     pulse(false)
-    timer=setTimeout(monitor,clock.fallback&&document.hasFocus()&&performance.now()-lastAction<60000?40:200)
+    const recent=performance.now()-lastAction<4300
+    timer=setTimeout(monitor,clock.fallback&&document.hasFocus()&&recent?38:recent?68:230)
   }
   document.addEventListener('visibilitychange',()=>{
     wake()

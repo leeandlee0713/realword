@@ -148,11 +148,12 @@ varying vec4 vRect;
 varying vec2 vUV;
 varying vec3 vWorld;
 varying vec3 vNorm;
-uniform sampler2D atlas,retail;
+uniform sampler2D atlas,retail,localSigns;
 vec4 getTex(){
   if(vRect.z==0.)return vec4(1.);
-  if(vCol.w*255.>33.5&&vCol.w*255.<35.5)return vec4(1.);
+  if(vCol.w*255.>40.5||vCol.w*255.>33.5&&vCol.w*255.<35.5)return vec4(1.);
   vec2 coord=vRect.xy+fract(vUV)*vRect.zw;
+  if(vCol.w*255.>39.5&&vCol.w*255.<40.5)return textureGrad(localSigns,coord,dFdx(vUV)*vRect.zw,dFdy(vUV)*vRect.zw);
   if(vCol.w*255.>15.5&&vCol.w*255.<27.5)return textureGrad(retail,coord,dFdx(vUV)*vRect.zw,dFdy(vUV)*vRect.zw);
   return textureGrad(atlas,coord,dFdx(vUV)*vRect.zw,dFdy(vUV)*vRect.zw);
 }
@@ -177,6 +178,7 @@ uniform sampler2DShadow shadows,movingShadows;
 uniform mat4 lightMatrix,movingMatrix;
 uniform vec3 sunVector,ambient,direct,haze,zenith;
 uniform float night,snow,clockTime,quality,indoors,dusk;
+uniform vec2 clockHands;
 uniform sampler2D pools;
 uniform sampler2D faces;
 uniform vec4 poolUV;
@@ -190,11 +192,11 @@ float shadowAt(vec3 p,vec3 n,float d){
   if(margin>.5||s.z<0.||s.z>1.)return 1.;
   s.z-=.00011+.00016*(1.-abs(dot(n,sunVector)));
   vec2 a=vec2(.00055,-.00055);
-  float result=texture(shadows,s)*.28;
-  result+=.18*(texture(shadows,vec3(s.xy+a,s.z))+texture(shadows,vec3(s.xy-a,s.z))
+  float result=texture(shadows,s);
+  if(quality>.85)result=.28*result+.18*(texture(shadows,vec3(s.xy+a,s.z))+texture(shadows,vec3(s.xy-a,s.z))
            +texture(shadows,vec3(s.xy+a.xx,s.z))+texture(shadows,vec3(s.xy-a.xx,s.z)));
   result=mix(result,1.,smoothstep(.4,.498,margin));
-  if(d<28.){
+  if(quality>.85&&d<28.){
     vec3 k=(movingMatrix*vec4(p+n*.029,1.)).xyz*.5+.5;
     k.z-=.00019;
     float cut=smoothstep(.395,.495,max(abs(k.x-.5),abs(k.y-.5)));
@@ -272,6 +274,65 @@ void main(){
   #endif
   float rim=pow(1.-abs(dot(n,view)),3.);
   vec3 lit=base*light;
+  if(fx==41.){
+    // Curtain wall seen from the pavement. The opening changes with angle,
+    // and blinds, mullions and the suspended ceiling sit at different depths.
+    vec2 uv=fract(vUV);
+    vec3 ray=reflect(-view,n);
+    vec3 across=vec3(n.z,0.,-n.x);
+    vec2 facing=vec2(dot(ray,across),-ray.y);
+    vec2 room=floor(vUV)+floor(vec2(dot(vWorld,across)*.012,vWorld.y*.072));
+    float id=hash(room);
+    vec2 st=vec2(.5,.59)+vec2(.42,.67)*facing+vec2(.019*sin(id*4.),id*.015);
+    vec3 street=texture2D(retail,vRect.xy+clamp(st,vec2(.008),vec2(.992))*vRect.zw).rgb;
+    vec3 sky=mix(haze,zenith,smoothstep(.18,.84,ray.y));
+    street=mix(street*(1.-.75*night),sky,smoothstep(.47,.88,ray.y));
+    vec2 inner=uv+vec2(.37,.268)*facing/max(abs(dot(n,view)),.33);
+    float edge=min(min(inner.x,1.-inner.x),min(inner.y,1.-inner.y));
+    float inside=smoothstep(-.048,.16,edge);
+    float open=step(.45,id);
+    float lamp=step(.51,hash(room+vec2(26.,13.)));
+    float blind=(1.-open)*step(inner.y,.31+id*1.38)*(.96+.04*sin(inner.y*176.));
+    float strip=(1.-smoothstep(.012,.032,abs(inner.y-.112)))*smoothstep(.08,.18,min(inner.x,1.-inner.x));
+    vec3 tungsten=mix(vec3(.98,.63,.31),vec3(.83,.90,.96),step(.42,id));
+    vec3 depths=base*(.36+.22*id+.113*inside)*(.54+ambient*.73);
+    depths+=base*.26*blind+(.076+.4*night)*lamp*tungsten*(.43+.42*inside+.23*blind);
+    depths+=tungsten*strip*lamp*.66;
+    float spec=pow(max(0.,dot(ray,sunVector)),84.);
+    lit=depths+street*base*(.36+.52*rim)+(.095+.12*rim)*sky+direct*spec*.69;
+    // Anti-aliased black aluminium glazing bars and transoms.
+    vec2 aa=clamp(fwidth(vUV),vec2(.001),vec2(.25));
+    vec2 pane=smoothstep(vec2(.017,.011)-aa,vec2(.027,.021)+aa,min(uv,1.-uv));
+    float bar=(1.-smoothstep(.007,.011+aa.y,abs(uv.y-.748)))*.71;
+    lit=mix(vec3(.067,.108,.129)*(.65+light*.54),lit,pane.x*pane.y*(1.-bar));
+  }
+  if(fx==43.){
+    vec2 p=(vUV-.5)*vec2(2.,-2.);
+    float r=length(p);
+    if(r>1.)discard;
+    float stepSize=clamp(fwidth(r),.001,.21);
+    float a=atan(p.x,p.y);
+    float rim1=1.-smoothstep(.873-stepSize,.873+stepSize,r);
+    vec3 brass=vec3(.57,.471,.30)*(.67+light*.61)+vec3(.21*pow(max(.0,cos(2.*a-1.04)),4.));
+    float tick=step(.642,r)*(1.-smoothstep(.07,.10+stepSize,abs(fract(a*1.90986+.5)-.5)));
+    vec2 across=abs(p.x*cos(clockHands)-p.y*sin(clockHands));
+    vec2 along=p.y*cos(clockHands)+p.x*sin(clockHands);
+    vec2 hand=(1.-smoothstep(vec2(.056,.037),vec2(.056,.037)+stepSize,across))*step(vec2(-.109),along)*step(along,vec2(.487,.721));
+    float marks=max(1.-smoothstep(.071,.071+stepSize,r),max(tick,max(hand.x,hand.y)));
+    vec3 dial=mix(vec3(.88,.91,.875)*(.65+.19*light+.36*night),vec3(.078,.156,.159),marks);
+    lit=mix(brass,dial,rim1);
+  }
+  if(fx==42.){
+    // Dry-jointed aluminium and precast wall panels.
+    vec2 uv=fract(vUV);
+    vec2 aa=clamp(fwidth(vUV),vec2(.001),vec2(.22));
+    vec2 groove=smoothstep(vec2(.004)-aa,vec2(.009)+aa,min(uv,1.-uv));
+    float tone=hash(floor(vUV));
+    float fade=1.-smoothstep(23.,123.,d);
+    float noise=hash(floor(vWorld.xz*128.)+floor(vWorld.y*139.));
+    lit*=.935+.065*tone+fade*(.039*noise-.27*(1.-groove.x*groove.y));
+    lit+=haze*(.036+.06*rim);
+  }
   if(fx==3.){
     lit=base*(ambient*.88+direct*(.19+sun*shade));
     lit+=base*rim*.07;
@@ -442,7 +503,7 @@ void main(){
     lit=base*ao*vec3(1.,.99,.96)*(.93+.12*night);
     lit+=pow(base,vec3(4.))*vec3(.10,.093,.065);
   }
-  if(fx==17.){
+  if(fx==17.||fx==40.){
     float wash=.5+.5*sin(vUV.x*19.4);
     lit=base*(.82+.11*shade*sun+.14*night+.047*wash);
     lit+=pow(base,vec3(4.))*(.135+.205*night);
@@ -477,7 +538,7 @@ void main(){
   if(indoors<.5){
     if(fx==2.)lit*=1.-.37*dusk;
     if(fx==16.)lit*=mix(vec3(1.),vec3(.69,.612,.518),dusk);
-    if(fx==17.)lit*=mix(vec3(1.),vec3(.743,.67,.633),dusk);
+    if(fx==17.||fx==40.)lit*=mix(vec3(1.),vec3(.743,.67,.633),dusk);
     if(fx==20.||fx==21.||fx==23.)lit*=1.-.34*dusk;
     if(fx==0.||fx==15.||fx==25.||fx==27.)lit*=1.-.102*dusk;
     if(fx==3.)lit*=mix(vec3(1.),vec3(.58,.676,.787),dusk);
@@ -485,7 +546,7 @@ void main(){
     lit=mix(lit,vec3(vibrance),.089*dusk);
     lit=mix(lit,max(lit*1.08-vec3(.037,.032,.025),vec3(.014,.025,.039)),dusk*.86);
   }
-  float density=.0029+.001*night+.0018*snow+.0092*dusk;
+  float density=.0029+(quality<.85?.00155:0.)+.001*night+.0018*snow+.0092*dusk;
   float fog=1.-exp(-pow(max(0.,d-4.8)*density,1.42));
   if(fx==36.||fx==6.||fx==8.||fx==12.||fx==13.)fog*=1.-.43*dusk;
   gl_FragColor=vec4(mix(lit,haze,fog),1.);

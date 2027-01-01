@@ -32,7 +32,7 @@ export const shops=[
   ['정든식탁','K O R E A N   D I N I N G','#4d3228','#ffeaba',6],
 ]
 export const upper=['수학학원','바른치과','영어교실','필라테스','한결내과','금곡 태권도','피아노 교실','헤어살롱','독서실','열린한의원','소리음악학원','스터디카페','칠보부동산','일상사진관','봄날미술학원','요가 스튜디오']
-export const publicNames=['금곡동 행정복지센터','서수원칠보체육관','호매실파출소','홈플러스 서수원점','수원칠보고등학교','수원중촌초등학교','칠보중학교','수원가온초등학교','수원청소년문화의집','상촌중학교','상촌초등학교','수원금곡초등학교']
+export const publicNames=['금곡동 행정복지센터','서수원칠보체육관','호매실지구대','홈플러스 서수원점','수원칠보고등학교','수원중촌초등학교','칠보중학교','수원가온초등학교','칠보청소년문화의집','상촌중학교','상촌초등학교','수원금곡초등학교']
 export const roads=[['금곡로','Geumgok-ro'],['금곡로196번길','Geumgok-ro 196beon-gil'],['금곡로212번길','Geumgok-ro 212beon-gil'],['서수원로','Seosuwon-ro'],['금곡로102번길','Geumgok-ro 102beon-gil'],['금곡로37번길','Geumgok-ro 37beon-gil'],['칠보로','Chilbo-ro'],['당수로','Dangsu-ro']]
 export async function makeAtlas(map){
   const img=new Image(),surface=new Image()
@@ -248,9 +248,11 @@ export async function makeAtlas(map){
     text(name,256,99,91,'#fff',312)
     text(en,256,179,34,'#fff',338,600)
   }))
-  map.bus.forEach((b,i)=>tile('stop'+i,(i%8)*512,2816+Math.floor(i/8)*128,512,128,()=>{
-    fill('#193848');fill('#59d8c2',0,116,512,12)
-    text(b[4],256,45,47,'#fff',475);text('SUWON    •    BUS   STOP',256,91,20,'#9ee6d5',460,700)
+  map.bus.forEach((b,i)=>tile('stop'+i,(i%8)*512,2816+Math.floor(i/8)*96,512,96,()=>{
+    const [title,...rest]=b[4].split('.')
+    fill('#26333a');fill('#479784',0,88,512,8)
+    text(title,256,rest.length?28:30,42,'#fff',486)
+    text(rest.join(' · ')||'SUWON    •    BUS   STOP',256,68,rest.length?32:20,'#e2f4ea',486,700)
   }))
   for(let i=0;i<6;i++)tile('ad'+i,i*256,3200,256,384,()=>{
     fill(['#ec7e48','#216366','#f5c557','#37739b','#b8cf90','#d75c41'][i])

@@ -118,7 +118,7 @@ export class CatWalk{
     this.fleeAt=t;this.attendUntil=0
     this.dashUntil=t+1.11;this.resumeAt=0;this.stopAt=t+2.33
     this.dodge=(x*v-z*u>-.11?1:-1)*.803
-    if(this.d>23&&this.d<27)this.dodge=.727
+    if(this.d>15.4&&this.d<28.2)this.dodge=.727
     this.lower=0
   }
   step(dt,player){

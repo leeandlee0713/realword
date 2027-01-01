@@ -1,3 +1,4 @@
+import {forSale,serviceType} from './specialties.js'
 import {goods} from './places.js'
 import {conversation,speak,intentLabel} from './society.js'
 import {places} from './motion.js'
@@ -10,7 +11,7 @@ const requested=['계절 엽서','소금빵','생수','프리지어','삼각김�
 const favorite=[5,0,4,7,2,1,3,6]
 const askWhy=['저수지 풍경을 편지로 보내고 싶어요.','갓 구운 빵을 먹고 싶었는데 줄을 놓쳤어요.','연습을 좀 오래 했더니 목이 마르네요.','창가가 허전해서 꽃을 좀 놓으려고요.','점심을 못 먹고 나왔어요.','오늘 읽은 문장을 적어 두려고요.','달리고 나면 목이 너무 말라요.','오늘은 커피 한 잔을 못 마셨네요.']
 const particle=(name,pair)=>name+pair[Number((name.charCodeAt(name.length-1)-44032)%28===0)]
-const kinds={bakery:'빵집',cafe:'카페',grocery:'편의점',health:'생활용품',flower:'꽃집',wear:'옷 가게',diner:'분식집',books:'서점',mart:'마트',arena:'체육관',center:'주민센터',school:'도서실',public:'안내소',apt:'아파트',house:'현관'}
+const kinds={bakery:'빵집',cafe:'카페',grocery:'편의점',health:'생활용품',flower:'꽃집',wear:'옷 가게',diner:'식당',books:'서점',mart:'마트',arena:'체육관',center:'주민센터',school:'도서실',public:'안내소',apt:'아파트',house:'현관'}
 const keys=['가위','바위','보']
 const dialog=()=>$('interaction')
 
@@ -84,7 +85,7 @@ export class Choices{
   }
   route(d,back=()=>this.directory()){
     const c=this.c
-    this.menu(d.name,kinds[d.kind]||'금곡동 산책',d.task==='enter'?'입구에서 E를 누르거나 화면의 들어가기 버튼을 눌러 보세요.':'이곳을 산책 목적지로 정할까요?',[
+    this.menu(d.name,d.address||kinds[d.kind]||'금곡동 산책',d.task==='enter'?'입구에서 E를 누르거나 화면의 들어가기 버튼을 눌러 보세요.':'이곳을 산책 목적지로 정할까요?',[
       ['방향 안내 받기',()=>c.guide(d),'걸어서 이동'],
       ['바로 이동',()=>{c.goal=d;c.toGoal()},'지도 이동'],
       ['돌아가기',back]
@@ -144,8 +145,8 @@ export class Choices{
   shop(note){
     const n=this.n,d=this.door
     if(!d||!goods[d.kind])return
-    this.menu(d.name,this.cash,note||'원하는 상품을 골라 보세요. 결제한 물건은 가방에 들어갑니다.',[
-      ...goods[d.kind].map(([item,cost,txt])=>[item,()=>this.menu(item,d.name+'  ·  '+this.cash,txt,[
+    this.menu(d.name,this.cash,note||'게임 속 상품과 가격이에요. 결제한 물건은 가방에 들어갑니다.',[
+      ...forSale(d,goods).map(([item,cost,txt])=>[item,()=>this.menu(item,d.name+'  ·  '+this.cash,txt,[
         ['구매하기',()=>{
           const error=n.buy(item)
           if(error)return this.shop(error)
@@ -153,7 +154,7 @@ export class Choices{
           if(staff){staff.pose=1;speak(staff,'고맙습니다. 좋은 하루 보내세요!',this.life.now)}
           this.menu(item+' 구매 완료',this.cash,'가방에 담았어요. 같은 물건을 '+n.items[item]+'개 갖고 있어요.',[
             edible(info(item).kind)&&['지금 먹기',()=>this.eat(item)],
-            d.kind==='wear'&&['바로 쓰기',()=>this.hat(item==='남색 모자'?1:2)],
+            info(item).kind==='wear'&&['바로 쓰기',()=>this.hat(item==='남색 모자'?1:2)],
             ['다른 상품 보기',()=>this.shop()],['가방 열기',()=>this.items()],['계속 둘러보기',()=>this.c.close()]
           ])
         },won(cost)],
@@ -179,8 +180,85 @@ export class Choices{
       ['동네 소식 읽기',()=>this.info()],['가방 열기',()=>this.bag()]
     ])
   }
+  play(counter=0){
+    const d=this.door
+    const symbols=['은행잎','버스','고양이','농구공']
+    const pattern=Array.from({length:Math.min(8,3+counter)},()=>Math.floor(Math.random()*symbols.length))
+    const attempt=(step=0)=>{
+      if(step===pattern.length){
+        const award=counter===2&&this.n.stamp('arcade-'+d.building,800)
+        return this.menu('성공!',d.name,award?'세 판을 맞혀 산책비 800원을 받았어요.':'이번 판의 순서를 모두 맞혔어요.',[
+          ['다음 판',()=>this.play(counter+1)],['일어나기',()=>this.c.close()]
+        ])
+      }
+      this.menu('순서 맞히기',d.name+'  ·  '+(counter+1)+'판',pattern.map((v,k)=>step<=k?'○':symbols[v]).join('   →   '),symbols.map((s,i)=>[s,()=>{
+        if(pattern[step]===i)return attempt(step+1)
+        this.menu('한 칸이 달라요',d.name,'정답은 '+pattern.map(v=>symbols[v]).join(' → ')+' 순서였어요.',[
+          ['다시 도전',()=>this.play(counter)],['그만하기',()=>this.c.close()]
+        ])
+      }]))
+    }
+    this.menu('순서 맞히기',d.name+'  ·  '+(counter+1)+'판','순서를 기억한 뒤 같은 순서로 눌러 보세요.\n\n'+pattern.map(v=>symbols[v]).join(' → '),[
+      ['준비됐어요',()=>attempt()],['그만하기',()=>this.c.close()]
+    ])
+  }
+  addressList(test,title,body){
+    const c=this.c,p=c.back||c.player,ids=new Set()
+    const doors=c.doors.filter(test).sort((a,b)=>dist(a,p)-dist(b,p)).filter(d=>{
+      const id=d.district||d.name
+      if(ids.has(id))return false
+      ids.add(id);return true
+    })
+    this.menu(title,this.door.name,body,[
+      ...doors.slice(0,6).map(d=>[d.name,()=>this.route(d,()=>this.info()),Math.round(dist(d,p))+'m']),
+      ['지도 열기',()=>c.showMap()]
+    ])
+  }
   info(){
-    this.menu('동네 소식',this.door.name,['햇살 좋은 오후예요. 금곡천을 따라 수변공원까지 걸어 보세요.','어울림공원 쪽으로 천천히 걸어가면 저녁빛을 볼 수 있어요.','늦은 산책이라면 가로등이 켜진 금곡로를 따라가 보세요.','오늘은 눈이 내려요. 칠보체육관에서 농구를 해 보면 어떨까요?'][this.life.time],[
+    const d=this.door
+    if(!d)return
+    const service=serviceType(d.name)
+    if(d.kind==='public'&&d.shop>=0){
+      if(service==='arcade')return this.play()
+      if(service==='gym')return this.menu('운동 기구',d.name,'덤벨 선반 앞에서 가벼운 동작을 해 보세요.',[
+        ['가볍게 몸 풀기',()=>{this.c.boostEnd=this.life.now+60;this.done('몸을 풀었어요. 1분 동안 더 빨리 움직여요.')}],
+        ['칠보체육관 가는 길',()=>this.route(this.c.doors.find(p=>p.kind==='arena'))]
+      ])
+      if(service==='photo')return this.menu('기념사진',d.name,'P로 화면을 정리하고 구도를 잡은 뒤 Enter로 사진을 저장할 수 있어요.',[
+        ['사진 모드 켜기',()=>this.c.setPhoto(true)],['촬영 위치 다시 잡기',()=>this.c.close()]
+      ])
+      if(service==='realty')return this.addressList(o=>o.district,'가까운 아파트','아파트를 고르면 산책 지도로 연결해 드려요. 단지마다 가장 가까운 동을 표시했어요.')
+      if(service==='mobile')return this.menu('위치 안내',d.name,'동네 지도에서 주소와 상호를 찾을 수 있어요.',[
+        ['동네 지도 열기',()=>this.c.showMap()],['가까운 곳 추천받기',()=>this.directory()]
+      ])
+      if(service==='salon')return this.menu('거울 앞에서',d.name,'모자를 바꿔 보거나 근처 옷 가게로 가 볼까요?',[
+        ...['주황색','남색','초록색'].map((name,k)=>[name+' 모자 써 보기',()=>{this.c.player.hat=k;this.done('가게를 나갈 때까지 '+name+' 모자를 써 봅니다.')}]),
+        ['원래대로',()=>this.hat(this.n.hat)]
+      ])
+      if(this.c.doors.some(o=>o.building===d.building&&o.name!==d.name))return this.addressList(o=>o.building===d.building&&o.name!==d.name,'건물 안내',d.address+'에서 함께 이용할 수 있는 가게입니다.')
+    }
+    if(d.name==='호매실119안전센터'||d.name==='호매실지구대'||d.kind==='center'){
+      const fire=d.name==='호매실119안전센터',station=d.name==='호매실지구대'
+      const question=fire?['소방차 차고 오른편 현관은 어떤 색이었나요?','빨간색','보라색','초록색']:
+        station?['지구대 옆에 나란히 서 있는 건물은 어디일까요?','호매실119안전센터','서수원칠보체육관','홈플러스 서수원점']:
+        ['행정복지센터 가까이 흐르는 하천은 어디일까요?','금곡천','황구지천','서호천']
+      const quiz=()=>{
+        const start=Math.floor(Math.random()*3)
+        this.menu('금곡동 관찰 퀴즈',d.name,question[0],Array.from({length:3},(_,i)=>{
+          const k=(start+i)%3
+          return [question[k+1],()=>{
+            if(k!==0)return this.done('다시 한 번 주변을 둘러보세요.')
+            const award=this.n.stamp('quiz-'+d.building,700)
+            this.done(award?'정답이에요! 산책비 700원을 받았어요.':'정답이에요. 이곳의 도장은 이미 모았어요.')
+          }]
+        }))
+      }
+      return this.menu('방문 안내',d.name,d.address+'  ·  '+(fire?'차고 왼쪽과 오른쪽에 소방차가 한 대씩 서 있어요.':station?'금곡로를 따라 동쪽으로 가면 소방서와 상가가 보여요.':'다리 건너 금곡천 산책로를 걸어 보세요.'),[
+        ['관찰 퀴즈 풀기',quiz],['동네 공공시설 찾기',()=>this.addressList(o=>o!==d&&['arena','center','school'].includes(o.kind)||o!==d&&/119|지구대|청소년/.test(o.name),'주변 시설','원하는 곳을 골라 길을 확인하세요.')],
+        ['산책 기록 보기',()=>this.journal()]
+      ])
+    }
+    this.menu('동네 소식',this.door.name,['햇살 좋은 오후예요. 금곡천을 따라 수변공원까지 걸어 보세요.','어울림공원 쪽으로 천천히 걸어가면 저녁빛을 볼 수 있어요.','늦은 산책이라면 가로등이 켜진 금곡로를 따라가 보세요.','오늘은 눈이 내려요. 칠보체육관에서 농구를 해 보면 어떨까요?','가로등이 하나둘 켜졌어요. 금곡천 산책길을 따라 걸어 보세요.'][this.life.time],[
       ['추천 산책지와 도장',()=>this.journal()],
       ['서수원칠보체육관 찾기',()=>this.route(this.c.doors.find(d=>d.kind==='arena'))],
       ['가게와 시설 찾기',()=>this.directory()]
@@ -278,9 +356,9 @@ export class Choices{
     this.talk(a,msg)
   }
   errand(a,remote=false){
-    const c=this.c,item=requested[a.hobby],kind=info(item).kind
+    const c=this.c,item=requested[a.hobby]
     const p=c.room?c.back:c.player
-    const shop=c.doors.filter(d=>d.kind===kind||d.kind==='grocery'&&kind==='mart').sort((a,b)=>dist(a,p)-dist(b,p))[0]
+    const shop=c.doors.filter(d=>forSale(d,goods)?.some(([name])=>name===item)).sort((a,b)=>dist(a,p)-dist(b,p))[0]
     const job=c.pending,active=job?.a===a
     if(job&&!active){
       this.menu('진행 중인 부탁',a.name,'먼저 '+job.a.name+'에게 '+particle(job.item,'을를')+' 전해 주세요.',[['부탁 확인',()=>this.errand(job.a,true)],['닫기',()=>c.close()]])

@@ -14,5 +14,44 @@ for(const file of ['walk.css','walk.js']){
 await writeFile('docs/index.html',html)
 await writeFile('docs/.nojekyll','')
 const licenses=await Promise.all(['three','cannon-es'].map(async name=>name+'\n\n'+await readFile('node_modules/'+name+'/LICENSE','utf8')))
-await writeFile('docs/NOTICE.txt','Map data © OpenStreetMap contributors, ODbL 1.0\nhttps://www.openstreetmap.org/copyright\nhttps://opendatacommons.org/licenses/odbl/1-0/\nhttps://github.com/leeandlee0713/realword/tree/main/data\n\n'+licenses.join('\n\n'))
+const notice=`Realword | 금곡동 산책
+
+공간 데이터 및 가공 내역
+https://github.com/leeandlee0713/realword/tree/main/data
+
+Roads, water, parks, bus stops and building footprints
+© OpenStreetMap contributors, ODbL 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Supplementary building outlines via Overture Maps Foundation (2026-12-16.0)
+Qian Shi, Jiajun Zhu, Zhengyu Liu, Haonan Guo, Mengxi Liu, Zihong Liu and
+Xiaoping Liu. A first high-quality vector data of buildings in East Asian
+countries based on a comprehensive large-scale mapping framework. Zenodo,
+22 July 2023. https://doi.org/10.5281/zenodo.8174931
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+https://docs.overturemaps.org/attribution/
+Selected, clipped, simplified, projected, de-duplicated and combined with
+other layers. The attribution and licence for source material are retained.
+The adapted database in data/geumgok.json is distributed under ODbL 1.0.
+
+건물 용도, 층수, 높이와 주소
+국토교통부 건축물대장 표제부, 2026년 11월
+https://www.data.go.kr/data/15044720/fileData.do
+
+상가 이름, 업종, 건물 위치
+소상공인시장진흥공단 상가(상권)정보, 2026년 9월
+https://www.data.go.kr/data/15083033/fileData.do
+
+건물 외관 참고
+카카오맵 로드뷰에서 확인한 거리 일부를 직접 모델링했습니다.
+원본 거리 사진이나 지도 타일은 이 게임에 들어 있지 않습니다.
+기준 시점에 따라 외관과 입점 현황이 다를 수 있습니다.
+건물 내부, 가상의 인물과 대화, 품목, 가격과 이동 경로는 게임 설정입니다.
+서비스 운영사나 실제 업소의 공식 안내가 아닙니다.
+
+Software licences
+
+`
+await writeFile('docs/NOTICE.txt',notice+licenses.join('\n\n'))
 

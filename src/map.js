@@ -1,4 +1,5 @@
 import {places} from './motion.js'
+import {createIndex,roadview,facadePosition,viewpoints} from './finder.js'
 import {clamp,TAU,nearLine,pointIn,wrap,rad} from './space.js'
 const $=k=>document.getElementById(k)
 const coords=(x,z)=>[(126.95+x/88600).toFixed(5),(37.274-z/111000).toFixed(5)]
@@ -46,7 +47,16 @@ export function placePins(points,player,w,h){
   }
   return pins
 }
-export function makeMap(data,walker,travel){
+export function makeMap(data,walker,travel,controls){
+  const find=createIndex(data,controls.c.doors,controls.plans)
+  let selected=null
+  const landmarks=[]
+  for(const [p,kind,,name,,address] of data.buildings){
+    const title=kind==='apt'&&/^\d+$/.test(name)?name+'동':name
+    if(!title||title===address||kind==='house'||/^[0-9]+$/.test(title))continue
+    const [x,z]=p.reduce(([x,z],[u,v])=>[x+u/p.length,z+v/p.length],[0,0])
+    landmarks.push([title,x,z,kind==='apt'])
+  }
   let player=walker
   const [l,t,r,b]=data.extent
   const mini=$('radar'),big=$('bigMap'),modal=$('mapPanel')
@@ -102,6 +112,21 @@ export function makeMap(data,walker,travel){
       ctx.strokeRect(X(l),Y(t),(r-l)*m.scale,(b-t)*m.scale)
       ctx.setLineDash([])
     }
+    if(large&&m.scale>1.19){
+      const used=[]
+      for(const [title,x,z,apt] of landmarks){
+        const a=X(x),b=Y(z),width=Math.min(84,5.5*title.length)
+        if(a<2||b<4||a>w-2||b>h-4||used.some(([x,y,v])=>Math.abs(x-a)<width+v+5&&Math.abs(y-b)<17))continue
+        if(selected&&Math.abs(X(selected.d.x)-a)<90&&Math.abs(Y(selected.d.z)-b)<36)continue
+        used.push([a,b,width])
+        label(ctx,a,b,title,apt?'#757d78':'#465963',apt?10.5:11.8)
+      }
+      for(const [x,z] of data.bus){
+        const a=X(x),b=Y(z)
+        ctx.fillStyle='#4277aa';ctx.fillRect(a-5,b-6,11,12)
+        ctx.fillStyle='white';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 9px Arial';ctx.fillText('B',a+.5,b+.5)
+      }
+    }
     if(!large||m.scale>.52){
       for(const [s,x,z] of labels){
         const dx=X(x),dy=Y(z)
@@ -138,6 +163,13 @@ export function makeMap(data,walker,travel){
       if(large)label(ctx,gx,gz+18,walker.goal.name,'#8d491f',12)
     }
     marker(ctx,X(player.x),Y(player.z),player.yaw,large?.94:1.07)
+    if(large&&selected){
+      const x=X(selected.d.x),y=Y(selected.d.z)
+      ctx.beginPath();ctx.arc(x,y,10,0,TAU);ctx.fillStyle='#cb4c29';ctx.fill()
+      ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke()
+      ctx.beginPath();ctx.arc(x,y,3,0,TAU);ctx.fillStyle='white';ctx.fill()
+      label(ctx,x,y-23,selected.title,'#9c3712',14)
+    }
     label(ctx,large?24:w/2,large?21:15,'N','#1c333a',13)
   }
   let down,overview=true
@@ -169,6 +201,7 @@ export function makeMap(data,walker,travel){
     if(!click)return
     const rect=big.getBoundingClientRect()
     const x=e.clientX-rect.left,y=e.clientY-rect.top,pin=pins.find(p=>Math.hypot(p.a-x,p.b-y)<15)
+    if(selected&&Math.hypot((selected.d.x-map.x)*map.scale+rect.width*.5-x,(selected.d.z-map.z)*map.scale+rect.height*.5-y)<18){enter(selected);return}
     if(pin){travel(places[pin.i]);return}
     const xx=map.x+(x-rect.width/2)/map.scale,zz=map.z+(y-rect.height/2)/map.scale
     if(xx<l||xx>r||zz<t||zz>b){$('mapNote').textContent='점선으로 표시한 산책 구역 안을 선택해 주세요.';return}
@@ -186,20 +219,104 @@ export function makeMap(data,walker,travel){
     btn.onclick=()=>travel(p)
     list.appendChild(btn)
   })
+  const input=$('address'),matches=$('matches'),results=$('addressList'),heading=$('matchesInfo')
+  const status=$('mapNote')
+  const compare=point=>{
+    const a=$('compare')
+    a.href=roadview(point)
+    a.textContent=point===player?'현재 위치 로드뷰 ↗':'선택한 위치 로드뷰 ↗'
+  }
+  const element=(tag,caption,action)=>{
+    const child=document.createElement(tag)
+    child.textContent=caption
+    if(action)child.onclick=action
+    return child
+  }
+  function visit(code){
+    if(!Object.hasOwn(viewpoints,code))return false
+    const shot=viewpoints[code]
+    travel(shot)
+    if(!walker.first)controls.viewMode()
+    walker.pitch=shot[4]
+    return true
+  }
+  function enter(result){
+    const place=facadePosition(result.d,walker.barriers)
+    travel(place)
+    controls.c.selected=result.d.id
+    if(result.d.task==='enter')walker.pitch=walker.first?-.117:.028
+  }
+  for(const [code,shot] of Object.entries(viewpoints)){
+    const btn=element('button',shot[0],()=>visit(code))
+    btn.append(element('small','1인칭'))
+    $('streetscape').appendChild(btn)
+  }
+  function choose(item,button,extra){
+    selected=item;overview=false
+    map.x=item.d.x;map.z=item.d.z;map.scale=2.12
+    compare(item.d)
+    status.textContent=item.title+' · '+item.sub
+    for(const b of results.querySelectorAll('.rowTitle'))b.setAttribute('aria-expanded',String(b===button))
+    for(const row of results.querySelectorAll('.rowActions'))row.hidden=row!==extra
+    draw()
+  }
+  function search(){
+    const term=input.value.trim()
+    selected=null;results.replaceChildren()
+    matches.hidden=!term;$('mapHome').hidden=!!term
+    compare(player)
+    if(!term){
+      status.textContent='지도를 누르면 이동합니다. 주소나 상호로 입구를 찾아보세요.'
+      overview=true;draw();return
+    }
+    const rows=find(term,player)
+    heading.textContent=rows.length?'검색 결과 '+rows.length+(rows.length===30?'개까지 표시':'개'):'일치하는 장소가 없어요'
+    for(const item of rows){
+      const row=document.createElement('section')
+      const btn=element('button','',()=>choose(item,btn,extra))
+      btn.className='rowTitle'
+      const distance=item.distance<1000?Math.round(item.distance)+' m':(item.distance/1000).toFixed(1)+' km'
+      btn.append(element('b',item.title),element('small',distance),element('span',item.sub))
+      const extra=element('div','')
+      extra.className='rowActions';extra.hidden=true
+      extra.append(element('button','바로 이동',()=>enter(item)),element('button','길 안내',()=>controls.c.guide(item.d)))
+      if(item.code)extra.append(element('button','거리 보기',()=>visit(item.code)))
+      row.append(btn,extra);results.appendChild(row)
+      if(item===rows[0])choose(item,btn,extra)
+    }
+    if(!rows.length){
+      status.textContent='짧은 이름으로 다시 검색해 보세요.'
+      for(const title of ['금곡로 205','서희스타힐스','이디야','소방서'])results.appendChild(element('button',title,()=>{input.value=title;search()}))
+    }
+    $('places').scrollTop=0;draw()
+  }
+  input.addEventListener('input',search)
+  input.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!e.isComposing&&selected){e.preventDefault();enter(selected)}
+    if(e.key==='Escape'&&input.value){e.preventDefault();input.value='';search()}
+  })
+  function land(query){
+    if(visit(query.get('view')))return true
+    const name=query.get('place'),result=name&&find(name,player,1)[0]
+    if(result){enter(result);return true}
+    return false
+  }
   new ResizeObserver(draw).observe(big)
   modal.addEventListener('close',()=>{player=walker})
   function open(position){
     player=position||walker
     down=null;overview=true
+    input.value=''
     modal.showModal()
-    $('mapNote').textContent='장소나 지도 위의 지점을 선택하면 그곳으로 이동합니다.'
+    search()
+    $('places').scrollTop=0
     places.forEach((p,i)=>{
       const d=Math.hypot(p[1]-player.x,p[2]-player.z)
       list.children[i].querySelector('small').textContent=d<8?'현재 위치':d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km'
     })
     draw()
   }
-  return {open,render:()=>render(false)}
+  return {open,land,render:()=>render(false)}
 }
 export function nearest(data,{x,z}){
   let closest=Infinity,name='금곡동'

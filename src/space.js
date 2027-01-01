@@ -51,7 +51,14 @@ export class Barriers{
   cells=new Map()
   constructor(map){
     this.bounds=map.extent
-    for(const [p] of map.buildings)this.polygon(p)
+    for(const [p,kind,,,height,address] of map.buildings){
+      if(kind==='center'&&address==='금곡로196번길 20'){
+        // The front of the municipal hall is raised above an open portico.
+        const [a,b]=p,n=Math.hypot(b[0]-a[0],b[1]-a[1])
+        const dx=(b[1]-a[1])/n,dz=(a[0]-b[0])/n
+        this.polygon(p.map(([x,z],i)=>i>1?[x,z]:[x+dx*4.91,z+dz*4.91]))
+      }else this.polygon(p)
+    }
     for(const p of map.banks)this.polygon(p,0)
     for(const [t,x,z] of map.objects)this.disc(x,z,[.2,.12,.19,.48][t])
     for(const [x,z] of map.forest)this.disc(x,z,.21)

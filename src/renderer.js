@@ -1,8 +1,10 @@
 import * as T from 'three'
+import {AutoDetail} from './performance.js'
 import {lightField} from './lighting.js'
 import {makeAtlas} from './art.js'
 import portraits from '../data/residents.webp'
 import {makeRetailAtlas} from './retailArt.js'
+import {makeDirectoryAtlas} from './localArt.js'
 import {vertex,fragment,depth,skyV,skyF} from './shaders.js'
 import {random,clamp} from './space.js'
 import {waterView} from './water.js'
@@ -38,6 +40,8 @@ export async function createRenderer(canvas,map){
   const target=shadowMap(small?1024:2048),mobile=shadowMap(small?512:768)
   const uniforms={atlas:{value:null},shadows:{value:target.depthTexture},movingShadows:{value:mobile.depthTexture},lightMatrix:{value:new T.Matrix4()},movingMatrix:{value:new T.Matrix4()},clockTime:{value:0},quality:{value:1},indoors:{value:0}}
   uniforms.retail={value:null}
+  uniforms.clockHands={value:new T.Vector2()}
+  uniforms.localSigns={value:makeDirectoryAtlas(map)}
   uniforms.faces={value:null}
   const lighting=lightField(map)
   uniforms.pools={value:lighting.tex}
@@ -45,15 +49,26 @@ export async function createRenderer(canvas,map){
   uniforms.dusk={value:0}
   for(const k of ['sunVector','ambient','direct','zenith','haze'])uniforms[k]={value:vec()}
   for(const k of ['night','snow'])uniforms[k]={value:0}
-  let weather=0,shadowAge=99,quality=1,ratio=small?.88:.84,transition=0
+  const angles=times.map(t=>{
+    const [hour,minute]=t.hour.split(':').map(Number)
+    return new T.Vector2((hour+minute/60)*Math.PI/6,minute*Math.PI/30)
+  })
+  const auto=new AutoDetail(small)
+  let weather=0,shadowAge=99,quality=1,transition=0,photo=false
+  function tune(){
+    const capture=photo||quality===2
+    uniforms.quality.value=capture?2:quality===0?0:auto.shadows
+    camera.far=capture?880:quality===0?412:auto.horizon
+  }
   function setTime(t,immediate=false){
     weather=t
-    if(immediate)updateTime(1)
+    if(immediate){transition=0;updateTime(1)}
     else transition=1.36
     shadowAge=99
   }
   function updateTime(rate){
     const time=times[weather]
+    uniforms.clockHands.value.copy(angles[weather])
     for(const k of ['sunVector','ambient','direct','zenith','haze']){
       const v=vec(...time[k])
       if(k==='sunVector')v.normalize()
@@ -71,7 +86,7 @@ export async function createRenderer(canvas,map){
     glass:mat({transparent:true,depthWrite:false,forceSinglePass:true}),
     shade:mat({transparent:true,depthWrite:false,forceSinglePass:true}),
     halo:mat({transparent:true,depthWrite:false,blending:T.AdditiveBlending,forceSinglePass:true}),
-    depth:mat({fragmentShader:depth,colorWrite:false,uniforms:{atlas:uniforms.atlas,retail:uniforms.retail,clockTime:uniforms.clockTime}}),
+    depth:mat({fragmentShader:depth,colorWrite:false,uniforms:{atlas:uniforms.atlas,localSigns:uniforms.localSigns,retail:uniforms.retail,clockTime:uniforms.clockTime}}),
   }
   const sky=new T.Mesh(new T.BoxGeometry(2,2,2),mat({vertexShader:skyV,fragmentShader:skyF,depthWrite:false,side:T.BackSide}))
   sky.frustumCulled=false;sky.renderOrder=100; scene.add(sky)
@@ -116,16 +131,24 @@ export async function createRenderer(canvas,map){
   function resize(){
     w=canvas.clientWidth;h=canvas.clientHeight
     camera.aspect=w/Math.max(h,1)
+    tune()
     camera.updateProjectionMatrix()
-    const cap=quality===0?650000:quality===2?4200000:1900000
-    renderer.setPixelRatio(Math.max(.52,Math.min(quality===2?2:1.5,devicePixelRatio,Math.sqrt(cap/w/h))*ratio))
+    const strong=photo||quality===2
+    const cap=strong?4200000:quality===0?365000:1760000
+    const ratio=strong||quality===0?1:auto.scale
+    const zoom=strong?Math.min(2,Math.max(1.45,devicePixelRatio)):Math.min(1.5,devicePixelRatio)
+    renderer.setPixelRatio(Math.max(.316,Math.min(zoom,Math.sqrt(cap/w/h))*ratio))
     renderer.setSize(w,h,false)
   }
   resize()
   function setQuality(v){
     quality=v
-    ratio=1
-    uniforms.quality.value=v
+    shadowAge=99
+    resize()
+  }
+  function photographic(enable){
+    if(photo===enable)return
+    photo=enable
     shadowAge=99;resize()
   }
   function add(mesh,shadow=true){
@@ -181,37 +204,34 @@ export async function createRenderer(canvas,map){
     renderer.setRenderTarget(null)
     scene.overrideMaterial=null
   }
-  let measure=0,frames=0
+  const lastView=vec()
+  let previousYaw=0,previousPitch=0,lite=false
   function render(player,dt,elapsed,wallDt){
-    if(canvas.clientWidth!==w||canvas.clientHeight!==h)resize()
+    const moving=lastView.distanceToSquared(camera.position)>.00019||
+      Math.abs(previousYaw-camera.rotation.y)+Math.abs(previousPitch-camera.rotation.x)>.0014
+    lastView.copy(camera.position)
+    previousYaw=camera.rotation.y;previousPitch=camera.rotation.x
+    const changed=!photo&&quality===1&&elapsed>1.04&&auto.observe(wallDt,moving)
+    if(changed||canvas.clientWidth!==w||canvas.clientHeight!==h)resize()
+    lite=uniforms.quality.value<.85
     uniforms.clockTime.value=elapsed
     updateTime(1-Math.exp(-dt*4))
     flakes.visible=outside.visible && uniforms.snow.value>.015
     shadowAge+=dt
     renderer.info.reset()
     transition-=dt
-    if(outside.visible&&quality>0&&uniforms.night.value<.975){
+    if(outside.visible&&uniforms.quality.value>0&&uniforms.night.value<.975){
       // Buildings and street furniture can reuse their depth map for several metres.
-      if(shadowAge>2.45||center.distanceToSquared(camera.position)>100||transition>0&&shadowAge>.115){
+      if(shadowAge>(lite?6.66:2.45)||center.distanceToSquared(camera.position)>(lite?155:100)||transition>0&&shadowAge>.115){
         center.copy(camera.position)
         shadows(shadowCamera,uniforms.lightMatrix,target,1)
         shadowAge=0
       }
-      shadows(moverCamera,uniforms.movingMatrix,mobile,2)
+      if(!lite)shadows(moverCamera,uniforms.movingMatrix,mobile,2)
     }
-    if(outside.visible)reflectWater(camera,renderer,scene,submit,quality,dt)
+    if(outside.visible)reflectWater(camera,renderer,scene,submit,lite?0:uniforms.quality.value,dt)
     submit(camera,0)
     renderer.render(scene,camera)
-    // Adjust the number of rendered pixels on slower integrated GPUs without changing the UI scale.
-    if(quality===1 && wallDt>0 && wallDt<.6 && elapsed>2){
-      measure+=wallDt;frames++
-      if(measure>2.8){
-        const fps=frames/measure
-        if(fps<31 && ratio>.66){ratio=clamp(ratio-.14,.65,1);resize()}
-        if(fps>56 && ratio<1){ratio=clamp(ratio+.045,.65,1);resize()}
-        frames=0;measure=0
-      }
-    }
   }
   function interior(enabled,kind){
     outside.visible=!enabled
@@ -221,7 +241,7 @@ export async function createRenderer(canvas,map){
       ['flower','wear','school'].includes(kind)?3:kind==='cafe'?4:1
     shadowAge=99
   }
-  return {renderer,camera,ready,scene,uniforms,materials,mesh,add,setTime,setQuality,render,resize,
+  return {renderer,camera,ready,scene,uniforms,materials,mesh,add,setTime,setQuality,photographic,get lite(){return uniforms.quality.value<.85},render,resize,
     interior,inside,outside,queues,tiles,group:g=>{targetGroup=g||scene}}
 }
 

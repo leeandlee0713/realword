@@ -325,7 +325,7 @@ export class Physics{
         }
       }
     }
-    this.sim.step(1/90,Math.max(dt,.00001),10)
+    this.sim.step(1/90,Math.max(dt,.00001),16)
     for(const q of this.loose){
       const {mesh,b,shadow}=q
       if(q===this.held){

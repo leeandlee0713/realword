@@ -1,3 +1,4 @@
+import {blockFixtures} from './boulevard.js'
 // Shared transforms keep visible outdoor furniture and physics in agreement.
 export const directions=[
   [227.9,10.04,.922,-.388,0,-1],[215,67,.391,.92,1,1],[-684,-6.6,-.998,-.052,0,1],
@@ -20,12 +21,14 @@ export function outdoorFurniture(barriers,map){
     }
     barriers.polygon(corners,h)
   }
+  blockFixtures(rectangle)
   for(const [i,obj] of map.objects.entries()){
     const rail=railing(...obj,i)
     if(rail)rectangle(...rail,2.78,.075,1.006)
   }
   for(const [x,z] of directions)barriers.disc(x,z,.136,5.613)
-  for(const [x,z,u,v] of map.bus){
+  for(const [x,z,u,v,name] of map.bus){
+    if(name?.startsWith('금곡동행정복지센터'))rectangle(x-3.53*u+.311*v,z-3.53*v-.311*u,u,v,.724,.172,2.694)
     rectangle(x-.42*v,z+.42*u,u,v,3.2,.516,.592)
     for(const a of [-2.77,2.77])for(const b of [-.66,.7]){
       barriers.disc(x-a*u+b*v,z-a*v-b*u,.094,2.91)

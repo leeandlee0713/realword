@@ -1,4 +1,6 @@
 import {MeshData,FX,Frame,origin as f} from './mesh.js'
+import {workStation,glasses,gear} from './fittings.js'
+import {serviceType} from './specialties.js'
 import {Barriers,TAU,random} from './space.js'
 import {shops,publicNames} from './art.js'
 import {goods,uniform} from './places.js'
@@ -16,8 +18,10 @@ export function room(world,door){
   const design=shop>=0?shops[shop][4]:book?7:kind==='diner'?6:2
   const cooler=['mart','grocery','health','center','public'].includes(kind)
   const cafe=kind==='cafe',noodles=kind==='diner'
+  const menu=door.sign?.menu,grill=menu?.name==='menu-grill',optical=menu?.name==='menu-optics'
+  const office=kind==='public'&&shop>=0?serviceType(name):null
   const half=arena?9.9:6.8,len=arena?15:8.7,h=arena?10.3:4.26
-  const p=paints[Math.floor(rng()*paints.length)],accent=shop>=0?Number.parseInt(shops[shop][2].slice(1),16):community?0x295674:apt?0x6e5642:p
+  const p=paints[Math.floor(rng()*paints.length)],accent=door.sign?.tint??(shop>=0?Number.parseInt(shops[shop][2].slice(1),16):community?0x295674:apt?0x6e5642:p)
   const m=new MeshData(),sm=new MeshData(),actions=[],fixed=[]
   const collision=new Barriers({extent:[-half+.26,-len+.28,half-.26,len-.28],buildings:[],banks:[],objects:[],forest:[],bus:[]})
   function obstacle(x,z,w,d,h){
@@ -62,7 +66,31 @@ export function room(world,door){
     if(!noodles)bouquet(m,f,x-.22,.87,z+.108,3,.397,true)
     const u=x+.27,v=z-.082
     m.lathe(f,[[.87,.128,.128,u,v],[.886,.182,.182,u,v],[.894,.174,.174,u,v],[.897,.001,.001,u,v]],white,20)
-    if(noodles){
+    if(grill){
+      line([x,4.213,z],[x,1.872,z],.093,iron)
+      m.lathe(f,[[1.712,.298,.298,x,z],[1.776,.3,.3,x,z],[2.043,.11,.11,x,z],[2.084,.105,.105,x,z]],0xb67238,18)
+      m.lathe(f,[[.861,.327,.327,x,z],[.891,.344,.344,x,z],[.897,.337,.337,x,z],[.899,.001,.001,x,z]],iron,24)
+      for(let i=-6;i<=6;i++){
+        const a=i*.046,l=Math.sqrt(.31**2-a*a)
+        line([x+a,.906,z-l],[x+a,.906,z+l],.006,0xaca594)
+      }
+      for(let i=0;i<5;i++)oval(x+.167*Math.cos(i*1.256),.931,z+.166*Math.sin(i*1.256),.121,.043,.094,i%2?0xb46031:0x874226)
+      for(let i=0;i<4;i++){
+        const u=x+.5*Math.cos(i*1.57+.32),v=z+.5*Math.sin(i*1.57+.32)
+        oval(u,.893,v,.223,.062,.223,porcelain)
+        oval(u,.923,v,.186,.029,.176,i%2?0x578345:0xb54728)
+      }
+    }else if(menu&&noodles){
+      const sandwich=/sandwich|burger/.test(menu.name)
+      m.lathe(f,[[.89,.234,.234,x,z],[.906,.246,.246,x,z],[.916,.001,.001,x,z]],porcelain,18)
+      if(sandwich){
+        for(let i=0;i<5;i++)oval(x,.928+i*.027,z,.283,.033+(i===4?.045:0),.22,[0xc37a3c,0x703a17,0xb93421,0x63894a,0xd69747][i])
+      }else{
+        oval(x,.929,z,.323,.049,.321,0xbc6a28)
+        if(menu.name==='menu-pizza')for(let i=0;i<6;i++)oval(x+.106*Math.cos(i),.953,z+.106*Math.sin(i),.067,.012,.067,0xaa3125)
+        else oval(x,.976,z,.268,.072,.261,0xf1dcc3)
+      }
+    }else if(noodles){
       m.lathe(f,[[.882,.088,.088,u,v],[.911,.122,.122,u,v],[1.051,.188,.188,u,v],[1.059,.182,.182,u,v]],porcelain,22)
       oval(u,1.04,v,.357,.023,.357,0x975227)
       for(let j=0;j<9;j++)oval(u+.078*Math.sin(j),1.053,v+.076*Math.cos(j),.113,.017,.033,0xf1d896)
@@ -100,7 +128,7 @@ export function room(world,door){
       m.box(loc,sign*(w*.5),.075,0,.052,H,.689,lateral)
       const end=loc.move(sign*(w*.5+.027),0,-sign*Math.PI*.5)
       m.wall(end,0,.159,0,.655,H-.113,white,cooler?'stone':'oak',FX.finish,.426,.92)
-      m.wall(end,0,.26,.003,.426,.756,white,'poster'+design,FX.brand)
+      m.wall(end,0,.26,.003,.426,.756,white,menu?.key||'poster'+design,menu?FX.local:FX.brand)
       const side=loc.move(0,0,sign===1?0:Math.PI)
       if(pastry)m.wall(side,0,.172,.343,w-.01,.377,white,'oak',FX.finish,1.62,.31)
       for(let j=0;j<rows;j++){
@@ -164,7 +192,7 @@ export function room(world,door){
             const W=k===0?1.96:1.61,H=k===0?2.01:1.64
             m.box(frame,k*1.83,1.954-H*.5,0,W,.072+H,.088,0x302a25)
             m.wall(frame,k*1.83,2.028-H*.5,.048,W-.144,H-.072,porcelain)
-            if(k===0)m.wall(frame,0,1.211,.051,1.288,1.575,white,'poster'+design,FX.brand)
+            if(k===0)m.wall(frame,0,1.211,.051,1.288,1.575,white,menu?.key||'poster'+design,menu?FX.local:FX.brand)
             else m.wall(frame,k*1.83,1.351,.051,1.289,1.257,white,'ad'+(j+(k===1?1:0))%6,FX.sign)
           }
           m.box(frame,0,.72,.024,5.9,.39,.226,accent)
@@ -257,19 +285,19 @@ export function room(world,door){
         const x=s*4.92
         m.wall(f,x,.101,-8.58,3.42,3.97,white,'stone',FX.finish,1,1.25)
         m.box(f,x,1.254,-8.43,1.311,2.017,.317,walnut)
-        if(s<0) m.wall(f,x,1.317,-8.254,1.189,1.89,white,'poster'+design,FX.brand)
+        if(s<0) m.wall(f,x,1.317,-8.254,1.189,1.89,white,menu?.key||'poster'+design,menu?FX.local:FX.brand)
         else{
-          m.wall(f,x,1.317,-8.254,1.189,1.89,white,'menu'+design,FX.brand)
+          m.wall(f,x,1.317,-8.254,1.189,1.89,white,menu?.key||'menu'+design,menu?FX.local:FX.brand)
         }
         m.box(f,s*3.26,.1,-8.328,.204,3.88,.312,walnut)
         m.box(f,s*3.15,.101,-8.281,.038,3.78,.069,0xffdda7)
       }
       m.box(f,0,3.031,-7.9,4.66,.947,.157,iron)
-      m.wall(f,0,3.067,-7.817,4.584,.866,white,shop>=0?'brand'+shop:tag,shop>=0?FX.brand:FX.sign)
+      m.wall(f,0,3.067,-7.817,4.584,.866,white,door.sign?.key||(shop>=0?'brand'+shop:tag),door.sign?FX.local:shop>=0?FX.brand:FX.sign)
       for(const s of [-1,1])line([s*1.755,3.89,-7.9],[s*1.755,4.26,-7.9],.019,iron)
     }else{
       m.box(f,0,2.34,-8.37,5.41,1.25,.23,walnut)
-      m.wall(f,0,2.39,-8.24,5.29,1.138,white,tag,FX.sign)
+      m.wall(f,0,2.39,-8.24,5.29,1.138,white,door.sign?.key||tag,door.sign?FX.local:FX.sign)
     }
     // Counter with a small screen, pin pad, lamps and merchandise.
     box(0,.076,-5.35,5.43,1.104,1.13,wood)
@@ -302,7 +330,7 @@ export function room(world,door){
     }
     if(store){
       box(2.15,1.24,-4.951,.573,.842,.073,iron)
-      m.wall(f,2.15,1.271,-4.909,.514,.781,white,'poster'+design,FX.brand)
+      m.wall(f,2.15,1.271,-4.909,.514,.781,white,menu?.key||'poster'+design,menu?FX.local:FX.brand)
       if(green)bouquet(m,f,-2.23,1.243,-5.084,4,.71)
       else if(food)for(let j=0;j<5;j++){
         const x=-2.486+.189*j
@@ -345,6 +373,28 @@ export function room(world,door){
           if(n===0) m.wall(f,u,.076+lift,v+.379,.26,.132,white,'price4',FX.photo)
         }
         act(x-s*.91,z,'꽃다발 고르기','browse')
+      }
+    }else if(optical||office==='arcade'||office==='gym'||office==='mobile'||office==='realty'){
+      for(const s of [-1,1]){
+        for(let j=0;j<3;j++){
+          const x=s*4.143,z=1.857+(j-1)*3.711,base=f.move(x,z)
+          if(office==='gym'){
+            gear(m,base,0,.086,0,1.282)
+            obstacle(x,z,2.06,.354,1.25)
+          }else{
+            box(x,.09,z,2.517,.706,.827,office==='arcade'?iron:wood)
+            box(x,.788,z,2.625,.086,.938,office==='arcade'?walnut:porcelain)
+            obstacle(x,z,2.611,.955,1.36)
+            if(optical){
+              for(let k=-4;k<=4;k++)for(const q of [-1,1])glasses(m,base,k*.266,.879,q*.168,k%2?iron:0x98552e)
+            }else{
+              for(let i=-1;i<=1;i+=2)workStation(m,base,.592*i,.876,0,office,j)
+              seat(x,z+.848,Math.PI)
+            }
+          }
+          scatter(x,z,3.48,1.19)
+          act(x-s*.859,z-.553,optical?'안경 소품 살펴보기':office==='gym'?'가볍게 운동하기':office==='arcade'?'게임 시작':'안내 화면',optical?'browse':'info')
+        }
       }
     }else if(store||book){
       for(const s of [-1,1]){

@@ -1,4 +1,6 @@
 import {origin as o,MeshData,FX,Frame,shade} from './mesh.js'
+import {directory} from './directory.js'
+import {boulevardStreet} from './boulevard.js'
 import {Instances} from './instances.js'
 import {random,TAU,nearLine} from './space.js'
 import {roads} from './art.js'
@@ -92,8 +94,10 @@ function routeSign(m,x,z,u,v,id,dir=1){
   m.wall(f.move(0,0,Math.PI),-c,4.15,.023,3.25,1.43,white,'road'+id,FX.sign)
   m.wall(f,0,2.825,.103,.93,.93,white,'road30')
 }
-function busStop(m,b,index){
-  const [x,z,u,v]=b,f=new Frame(x,z,-u,-v)
+function busStop(m,b,index,signs){
+  const [x,z,u,v,name]=b,f=new Frame(x,z,-u,-v)
+  const central=name.startsWith('금곡동행정복지센터')
+  const stopId=u<0?signs.westbound:signs.eastbound
   for(let sign of [-1,1]){
     m.box(f,sign*2.77,0,-.66,.129,2.91,.142,iron)
     m.box(f,sign*2.77,0,.7,.084,2.91,.084,iron)
@@ -101,18 +105,32 @@ function busStop(m,b,index){
     m.box(f,sign*1.63,0,-.87,.082,2.65,.086,steel)
   }
   m.box(f,0,2.775,0,6.27,.186,2.51,iron)
-  m.box(f,0,2.963,0,6.37,.078,2.58,0x468c8b)
+  m.box(f,0,2.963,0,6.37,.078,2.58,central?0x232e37:0x468c8b)
   m.box(f,0,2.562,1.09,6.21,.32,.16,0x29455b)
   for(const sign of [1,-1]){
     const face=sign===1?f:f.move(0,0,Math.PI)
+    if(central){
+      m.wall(face,-2.22,2.57,1.193,1.144,.435,white,stopId.key,FX.local)
+      m.wall(face,0,2.19,1.19,2.311,.316,white,signs.busList.key,FX.local)
+      m.box(face,0,2.501,1.181,6.11,.045,.054,0x98b6ae)
+    }else m.wall(face,0,2.23,1.19,2.21,.31,white,'busLine',FX.sign)
     m.wall(face,0,2.54,1.19,3.19,.51,white,'stop'+index,FX.sign)
-    m.wall(face,0,2.23,1.19,2.21,.31,white,'busLine',FX.sign)
     m.wall(face,2.2*sign,.4,-.75*sign,1.02,1.77,white,'ad'+index%6,FX.sign)
   }
   m.box(f,0,.43,-.42,3.21,.113,.51,0xbd8757)
   for(let j=0;j<5;j++)m.box(f,j*.668-1.33,.47,-.42,.053,.235,.46,steel)
   for(const j of [-1,0,1])m.box(f,j*1.4,.047,-.42,.083,.36,.374,iron)
   m.box(f,-2.17,.125,-.82,.95,2.34,.095,0xe9ece6)
+  if(central){
+    const pole=f.move(3.53,.311)
+    m.beam(pole.point(0,0,0),pole.point(0,2.617,0),.093,iron,.078,8)
+    m.box(pole,0,1.15,0,.741,1.533,.161,iron)
+    for(const a of [0,Math.PI]){
+      const face=pole.move(0,0,a)
+      m.wall(face,0,2.247,.092,.709,.367,white,stopId.key,FX.local)
+      m.wall(face,0,1.264,.094,.686,.971,white,signs.busList.key,FX.local)
+    }
+  }
   m.wall(f,-2.17,.21,-.747,.85,2.19,white,'ad1')
 }
 export function streets(world,map){
@@ -122,7 +140,9 @@ export function streets(world,map){
   bikesAtStreet(m,bikeShade)
   world.mesh(bikeShade,false,world.materials.shade)
   for(const a of directions)routeSign(m,...a)
-  map.bus.forEach((b,i)=>busStop(m,b,i))
+  const signs=directory(map).street
+  boulevardStreet(m,signs)
+  map.bus.forEach((b,i)=>busStop(m,b,i,signs))
   // Korean horizontal traffic lights, signal arms and corner guide signs.
   for(const [x,z,u,v,w] of map.cross){
     if(w<11)continue

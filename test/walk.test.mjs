@@ -11,7 +11,6 @@ import {Barriers,random} from '../src/space.js'
 import {Society,conversation,citizen,gesture} from '../src/society.js'
 import {Navigation} from '../src/navigation.js'
 import {Physics,vehicleHit,kickOff} from '../src/physics.js'
-import {traffic} from '../src/traffic.js'
 import {Instances} from '../src/instances.js'
 import {CatWalk} from '../src/catWalk.js'
 import {Cadence} from '../src/cadence.js'
@@ -23,6 +22,7 @@ import {lightField} from '../src/lighting.js'
 registerHooks({load(url,context,next){
   return url.endsWith('.webp')?{format:'module',source:'export default ""',shortCircuit:true}:next(url,context)
 }})
+const {traffic}=await import('../src/traffic.js')
 const {doorsFor,entrance,vicinity,types,goods}=await import('../src/places.js')
 const {room}=await import('../src/rooms.js')
 const {Notebook}=await import('../src/notebook.js')
@@ -52,10 +52,38 @@ function grid(w=128,h=128){
 test('all map destinations and doors are clear and inside the play area',()=>{
   assert.equal(places.length,9)
   for(const [name,x,z] of places)assert.ok(!barriers.check(x,z,.355),name)
-  assert.ok(new Set(doors.map(d=>d.building)).size>=380)
+  assert.ok(new Set(doors.map(d=>d.building)).size>=610)
   assert.equal(new Set(doors.map(d=>d.id)).size,doors.length)
   for(const d of doors)assert.ok(!barriers.check(d.x,d.z,.41),d.name)
   assert.ok(near(places[0][1],places[0][2],5.65).some(o=>o.task==='enter'))
+})
+
+test('all new street fixtures, civic elevations and parking rows build complete meshes',async()=>{
+  const {boulevardStreet,carParks}=await import('../src/boulevard.js')
+  const {directory}=await import('../src/directory.js')
+  const {districtBuilding}=await import('../src/civic.js')
+  const {hypermarket}=await import('../src/hypermarket.js')
+  const plans=directory(map)
+  const mesh=new MeshData()
+  boulevardStreet(mesh,plans.street)
+  assert.ok(mesh.indices.length>6000)
+  for(const [index,plan] of plans.buildings.entries()){
+    if(!plan.civic)continue
+    const row=map.buildings[index]
+    const before=mesh.indices.length
+    ;(row[1]==='mart'?hypermarket:districtBuilding)(mesh,row,plan,plans.street)
+    assert.ok(mesh.indices.length>before+150,row[5])
+    for(const [k,u,side] of plan.civic){
+      const {w,f}=plan.faces[k]
+      const [x,,z]=f.point(u*w,0,side)
+      assert.ok(doors.some(d=>d.building===index&&Math.hypot(d.x-x,d.z-z)<.02),row[5]+' entrance '+k)
+    }
+  }
+  assert.ok(mesh.indices.every(i=>i>=0&&i<mesh.p.length/3))
+  for(const attribute of ['p','n','uv','c'])assert.ok(mesh[attribute].every(Number.isFinite),attribute)
+  const parked=carParks.filter(a=>a.id>=0)
+  assert.ok(parked.length>=20)
+  for(const {f} of parked)assert.ok(barriers.check(f.x,f.z,.21,1.14))
 })
 
 test('map pins remain distinct from the player and lead to the original location on mobile',()=>{
@@ -585,13 +613,14 @@ test('street and shop texture rectangles stay inside their atlases and never ove
   const {atlas}=await import('../src/mesh.js')
   const {makeAtlas}=await import('../src/art.js')
   const {makeRetailAtlas}=await import('../src/retailArt.js')
+  const {makeDirectoryAtlas}=await import('../src/localArt.js')
   const ctx=new Proxy({getImageData:()=>({data:new Uint8Array(4)})},{get:(t,k)=>k in t?t[k]:()=>ctx})
   const initial={...atlas},globals={document:globalThis.document,Image:globalThis.Image,Path2D:globalThis.Path2D}
   try{
     globalThis.document={createElement:()=>({getContext:()=>ctx})}
     globalThis.Image=class{width=1024;height=1024;async decode(){}}
     globalThis.Path2D=class{}
-    for(const [fn,count] of [[()=>makeAtlas(map),120],[makeRetailAtlas,80]]){
+    for(const [fn,count] of [[()=>makeAtlas(map),120],[makeRetailAtlas,80],[()=>makeDirectoryAtlas(map),690]]){
       const prior=new Set(Object.keys(atlas))
       const bitmap=await fn()
       const rects=Object.entries(atlas).filter(([k])=>!prior.has(k))
@@ -693,5 +722,113 @@ test('camera culling drops hidden shop bays, restores light-facing surfaces and 
   assert.deepEqual(Array.from(mesh.geometry.index.array),master)
   mesh.geometry.dispose()
   assert.equal(q.length,0)
+})
+
+test('the source flags, registry heights, eastbound stops and estate names survive the bake',async()=>{
+  const {heightOf}=await import('../src/directory.js')
+  assert.ok(map.buildings.length>=650)
+  assert.ok(map.buildings.filter(b=>b[7].endsWith('R')).length>=290)
+  assert.ok(map.buildings.filter(b=>b[6]&&b[1]==='apt').length>=210)
+  assert.ok(new Set(map.buildings.filter(b=>b[1]==='apt'&&b[6]).map(b=>b[6])).size>=25)
+  assert.ok(map.buildings.every(b=>Number.isFinite(heightOf(b))&&heightOf(b)>3&&b[2]>0))
+  assert.ok(map.buildings.every(b=>b[1]!=='house'||!b[3]&&!b[5]))
+  for(const [no,l,h] of [[201,10,51.125],[236,6,35.12],['196번길 20',4,19.3]]){
+    const b=map.buildings.find(row=>row[5]==='금곡로 '+no||row[5]==='금곡로'+no)
+    assert.equal(heightOf(b),h)
+    assert.equal(b[2],l)
+  }
+  assert.ok(map.bus.length>=26)
+  const stop=map.bus.filter(b=>b[4].startsWith('금곡동행정'))
+  assert.equal(stop.length,2)
+  assert.ok(stop[0][2]*stop[1][2]<0)
+})
+
+test('every named ground-floor sign has its own unobstructed entrance on the same wall',async()=>{
+  const {directory}=await import('../src/directory.js')
+  let entries=0,addresses=0
+  for(const [i,plan] of directory(map).buildings.entries()){
+    if(!plan.info)continue
+    addresses++
+    for(const face of plan.faces){
+      for(const bay of face.bays){
+        const d=doors.find(d=>d.building===i&&d.face===face.k&&d.sign===bay.sign)
+        assert.ok(d,map.buildings[i][5]+' '+bay.sign.name)
+        const [x,,z]=face.f.point(bay.x+entrance(bay.w,bay.id),0,d.side)
+        assert.ok(Math.hypot(d.x-x,d.z-z)<.001)
+        assert.ok(!barriers.check(x,z,.42))
+        entries++
+      }
+    }
+  }
+  assert.ok(addresses>=65)
+  assert.ok(entries>=370)
+})
+
+test('street views, address priority, store search and destination heading',async()=>{
+  const {directory}=await import('../src/directory.js')
+  const {createIndex,viewpoints,facadePosition,roadview}=await import('../src/finder.js')
+  const search=createIndex(map,doors,directory(map))
+  const p={x:212,z:6.7}
+  for(const [s,name] of [['경기도 수원시 권선구 금곡동 금곡로 205','해피라움'],['소방서','호매실119안전센터'],
+    ['주민센터','금곡동 행정복지센터'],['금곡로204','세종타운721'],['다비치','다비치안경'],['이디야','이디야커피']]){
+    const list=search(s,p)
+    assert.equal(list[0].title,name)
+    const d=list[0].d
+    const [,x,z,angle]=facadePosition(d,barriers)
+    assert.ok(!barriers.check(x,z,.401))
+    assert.ok(Math.cos(angle*Math.PI/180+d.angle)>.999)
+  }
+  assert.equal(search('없는가게임을확인합니다',p).length,0)
+  assert.ok(search('서희스타힐스',p).length>=5)
+  assert.ok(search('02913',p).some(a=>a.d.task==='bus'&&a.sub.includes('02913')))
+  assert.equal(roadview({x:0,z:0}),'https://map.kakao.com/link/roadview/37.274000,126.950000')
+  for(const [key,[name,x,z,yaw,pitch]] of Object.entries(viewpoints)){
+    assert.ok(!barriers.check(x,z,.521),key)
+    assert.ok(Number.isFinite(yaw)&&Number.isFinite(pitch))
+    assert.ok(pitch<0&&pitch>-.88)
+    assert.ok(name.length>1)
+  }
+})
+
+test('two simulated bus liveries approach the municipal stop on the proper side, dwell, then leave',()=>{
+  const [road]=map.roads.filter(([n,w,s,p])=>n==='금곡로'&&w>18&&p.at(-1)[0]>1000)
+  const {world}=fixture()
+  const advance=traffic(world,{buildings:[],roads:[road],cross:map.cross,bus:map.bus})
+  const sides=new Set(),seen=new Set(),waiting=new Set(),left=new Set()
+  const p={x:254,z:0,vulnerable:false}
+  for(let tick=0;tick<2460;tick++){
+    const t=tick*.1
+    for(const q of advance(p,.1,t)){
+      const car=q.car
+      if(car.id<7)continue
+      seen.add(car.id)
+      assert.ok(Number.isFinite(q.x)&&Number.isFinite(q.speed))
+      if(waiting.has(car)&&q.speed>1.4)left.add(car)
+      if(car.departAt>t&&q.speed<.03){
+        const nearest=map.bus.some(([x,z,u,v,n])=>n.startsWith('금곡동행정')&&Math.hypot(x-q.x,z-q.z)<10&&u*q.dx+v*q.dz>.91)
+        assert.ok(nearest)
+        waiting.add(car);sides.add(Math.sign(q.dx))
+      }
+    }
+  }
+  assert.equal(sides.size,2)
+  assert.deepEqual([...seen].sort((a,b)=>a-b),[7,8,9,10])
+  assert.ok(left.size>=2)
+})
+
+test('adaptive detail ignores pauses and improves stationary clarity without dropping close interaction',async()=>{
+  const {AutoDetail}=await import('../src/performance.js')
+  const auto=new AutoDetail()
+  for(let k=0;k<30;k++)auto.observe(1.1,true)
+  assert.equal(auto.level,1)
+  for(let k=0;k<40;k++)auto.observe(.118,true)
+  assert.ok(auto.lite)
+  const busy=auto.scale
+  for(let k=0;k<12;k++)auto.observe(.13,false)
+  assert.ok(auto.scale>busy)
+  assert.ok(auto.shadows>0)
+  for(let k=0;k<980;k++)auto.observe(.015,false)
+  assert.ok(!auto.lite)
+  assert.equal(auto.scale,1)
 })
 

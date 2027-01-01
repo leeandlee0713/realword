@@ -15,6 +15,7 @@ import {Walker,places} from './motion.js'
 import {Barriers,clamp} from './space.js'
 import {icon,setIcons} from './icons.js'
 import {makeMap,drawCompass,nearest} from './map.js'
+import {directory} from './directory.js'
 const $=id=>document.getElementById(id)
 const canvas=$('view'),hud=$('hud')
 const next=()=>new Promise(resolve=>{
@@ -64,7 +65,7 @@ async function start(){
     const el=$('toast');el.textContent=text;el.classList.add('show')
     toastTimer=setTimeout(()=>el.classList.remove('show'),duration)
   }
-  const c=new Interaction({world,player,map,barriers,toast,close,unlock,resetKeys,travel,showMap,redraw:()=>{lastUpdate=lastMap=lastLabel=-1}})
+  const c=new Interaction({world,player,map,barriers,toast,close,unlock,resetKeys,travel,showMap,setPhoto,redraw:()=>{lastUpdate=lastMap=lastLabel=-1}})
   world.group(world.outside)
   const shopDoors=slidingDoors(world,c.doors)
   const cat=new CatWalk(world)
@@ -89,7 +90,7 @@ async function start(){
   $('watchCat').onclick=()=>catMode(!cat.active)
   const windowPeople=[]
   world.group()
-  const atlas=makeMap(map,player,travel)
+  const atlas=makeMap(map,player,travel,{c,viewMode,plans:directory(map)})
   const diagnostics=document.createElement('output')
   diagnostics.id='stats'
   diagnostics.hidden=!new URLSearchParams(location.search).has('stats')
@@ -118,7 +119,7 @@ async function start(){
     if(!player.go(...place.slice(1,4))){toast('이동할 공간을 찾지 못했어요.');return}
     c.boxes()
     lastUpdate=lastMap=lastLabel=-1
-    player.camDist=undefined;world.setTime(time)
+    player.camDist=undefined;world.setTime(time,true)
     toast(place[0])
   }
   function viewMode(){
@@ -137,9 +138,11 @@ async function start(){
   }
   function setPhoto(value){
     photo=value;unlock();hide=false;hud.hidden=value;$('photo').hidden=!value;close()
+    world.photographic(value)
+    lastUpdate=-1
   }
   function shot(){
-    world.renderer.render(world.scene,world.camera)
+    world.render(cat.active?cat.center:player,0,elapsed,0)
     const c=document.createElement('canvas')
     c.width=canvas.width;c.height=canvas.height
     const ctx=c.getContext('2d')
@@ -186,6 +189,7 @@ async function start(){
     const k=e.code
     if(e.metaKey||e.ctrlKey||e.altKey)return
     if(modal()){
+      if(e.target===$('address')||e.isComposing)return
       if(e.repeat)return
       if($('interaction').open){
         if(/Digit[1-9]/.test(k))c.choices.select(Number(k.slice(-1))-1)
@@ -215,7 +219,7 @@ async function start(){
     }
     if(k==='KeyV')viewMode()
     if(k==='KeyT')weather((time+1)%times.length)
-    if(k==='KeyM'&&!photo)showMap()
+    if(k==='KeyM'&&!photo){e.preventDefault();showMap()}
     if(k==='KeyF')$('full').click()
     if(k==='KeyP')setPhoto(!photo)
     if(k==='Enter'&&photo)shot()
@@ -281,10 +285,16 @@ async function start(){
   $('stick').onpointermove=joystick
   $('stick').onpointerup=$('stick').onpointercancel=e=>{if(e.pointerId===joyGrab){joyGrab=null;stick.fill(0);$('stick').firstElementChild.style.transform=''}}
   const key=(...a)=>Number(a.some(s=>keys.has(s)))
-  if(new URLSearchParams(location.search).has('cat'))catMode(true)
+  const query=new URLSearchParams(location.search)
+  if(query.has('cat'))catMode(true)
+  else{
+    if(time!==0)weather(0)
+    world.setTime(0,true)
+    if(!atlas.land(query))player.pitch=.095
+  }
   function frame(now,fallback=false){
     if(!diagnostics.hidden)probe()
-    const wall=lastFrame?(now-lastFrame)/1000:0,dt=clamp(wall,0,.09)
+    const wall=lastFrame?(now-lastFrame)/1000:0,dt=clamp(wall,0,.167)
     lastFrame=now
     elapsed+=dt
     const fast=key('ShiftLeft','ShiftRight')||$('sprint').getAttribute('aria-pressed')==='true'
@@ -295,7 +305,11 @@ async function start(){
     const center=cat.step(dt,player)
     const focus=cat.active?center:player
     if(cat.active&&turn)cat.turn(turn*dt*1.7,0)
-    const d=cat.active||c.ph.ragdoll||c.stool?0:player.stepInput(dt,strafe,fwd,turn,fast,locked())
+    let d=0
+    if(!cat.active&&!c.ph.ragdoll&&!c.stool){
+      const count=dt>.081?Math.ceil(dt/.055):1
+      for(let j=0;j<count;j++)d+=player.stepInput(dt/count,strafe,fwd,turn,fast,locked())
+    }
     if(!cat.active&&c.stool&&turn)player.look(turn*dt*1.98,0)
     let agents
     if(cat.active){
@@ -321,20 +335,21 @@ async function start(){
     else c.ph.camera(world.camera)
     if(!c.room&&(elapsed-lastUpdate>.41 || lastUpdate<0)){
       world.group(world.outside)
-      blocks(focus.x,focus.z);street(focus.x,focus.z,quality===0);lastUpdate=elapsed
+      blocks(focus.x,focus.z,world.lite);street(focus.x,focus.z,world.lite);lastUpdate=elapsed
       world.group()
     }
     const visible=!c.room&&windowPeople.length?agents.concat(windowPeople):agents
-    crowd(focus,visible,first||!!c.ph.ragdoll,quality===0,c.room)
+    crowd(focus,visible,first||!!c.ph.ragdoll,world.lite,c.room)
     if(!diagnostics.hidden)cpu+=probe()
     world.render(focus,dt,elapsed,wall)
+    if(hud.classList.contains('economy')!==world.lite)hud.classList.toggle('economy',world.lite)
     if(!diagnostics.hidden){
       count++
       paint+=probe()
       if(wall>.85)slow++
       if(now-lastSample>980){
         const {calls,triangles}=world.renderer.info.render
-        diagnostics.textContent=Math.round(count*1000/(now-lastSample))+(fallback?' Hz (보조)':' fps')+'  ·  '+calls+' draws  ·  '+Math.round(triangles/1000)+'k tris  ·  '+canvas.width+'×'+canvas.height+'  ·  '+player.x.toFixed(1)+', '+player.z.toFixed(1)+'  ·  '+agents.length+'명'+
+        diagnostics.textContent=Math.round(count*1000/(now-lastSample))+(fallback?' Hz (보조)':' fps')+(world.lite?' L':'')+'  ·  '+calls+' draws  ·  '+Math.round(triangles/1000)+'k tris  ·  '+canvas.width+'×'+canvas.height+'  ·  '+player.x.toFixed(1)+', '+player.z.toFixed(1)+'  ·  '+agents.length+'명'+
           ' · '+(cpu/count).toFixed(1)+' + '+(paint/count).toFixed(1)+'ms · '+(document.hasFocus()?'화면':'배경')+(slow?' · '+slow+' 지연':'')
         cpu=paint=slow=0
         count=0;lastSample=now

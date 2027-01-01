@@ -1,0 +1,121 @@
+import {counters,specialty} from './specialties.js'
+import {boulevard} from './frontages.js'
+import {shops} from './art.js'
+import {edges} from './mesh.js'
+
+const cache=new WeakMap()
+const servicePalette=['304256','363335','2d4b47','393c47','523c30']
+const code=s=>[...s].reduce((a,b)=>a+b.charCodeAt(0),0)
+// One physical floor plan for the street, door triggers, map and rooms.
+// Shop names are not part of a modulo sequence on surveyed streets.
+export function directory(map){
+  if(cache.has(map))return cache.get(map)
+  const panels=new Map()
+  function panel(name,background='284050',ink='fff9ed',second='',title=name,style='',size=1){
+    const id=[name,background,ink,second,title,style].join('|')
+    let v=panels.get(id)
+    if(!v){
+      const bg='#'+background,fg='#'+ink
+      v={key:'local'+panels.size,name,title,bg,fg,second,style,size,tint:parseInt(background,16)}
+      panels.set(id,v)
+    }else v.size=Math.max(size,v.size)
+    return v
+  }
+  const menus=new Map(counters.map(([id,,,title,items])=>{
+    const board=panel('menu-'+id,'362928','fff1da','',title,'menu',3)
+    board.items=items
+    return [id,board]
+  }))
+  const buildings=map.buildings.map(([p,type,l,name,h,address,estate])=>{
+    const info=boulevard[address],faces=[],label=estate||name
+    const main=info?.main??(type==='mart'?0:type==='center'?0:undefined)
+    let longest=0
+    edges(p,(f,w,k)=>{
+      const bays=[],list=info?.sides[k]||[]
+      longest=Math.max(w,longest)
+      const weight=list.reduce((s,a)=>s+(a[4]||7),0)
+      let x=-w*.5
+      for(const [name,id,bg,fg,width=7,second,title,style] of list){
+        const n=w*width/weight
+        const ground=main===k&&['palace','sejong','happy','medical','blue','cinema','hotel'].includes(info.form)
+        const fill=bg||(id<0?servicePalette[code(name)%5]:shops[id][2].slice(1))
+        const ink=fg||(id<0||bg?'fff9ed':shops[id][3].slice(1))
+        const sign=panel(name,fill,ink,second,title,style,ground?2:1)
+        const counter=specialty(name)
+        if(counter&&[0,1,5,6].includes(shops[id]?.[4]))sign.menu=menus.get(counter[0])
+        bays.push({id:id<0?7:id,service:id<0,sign,x:x+n*.5,w:n})
+        x+=n
+      }
+      faces[k]={bays,f,w,k}
+    })
+    const bands=(info?.bands||[]).map(([floor,left,width,name,bg,ink,second,scale=.373])=>({
+      floor,left:left*.01,width:width*.01,scale,sign:panel(name,bg,ink,second,name,'strip',info.form==='happy'||info.form==='palace'?2:1)
+    }))
+    const identity=label&&label!==address&&!/^\d+$/.test(label)?
+      panel(label,type==='apt'?'e4e2dc':'38424a',type==='apt'?'344b60':'fffaea','',''+label,type==='apt'?'estate':'title',type==='apt'?1:0):null
+    const plate=address?panel(address,'134687','ffffff',address.split(' ')[0],address.split(' ')[1],'address',-1):null
+    const civic={
+      '금곡로 194':[[2,.299,1.93]],
+      '금곡로 236':[[0,-.414,2.35],[7,.27,2.3],[1,-.39,2.43]],
+      '금곡로196번길 20':[[0,.223,-3.586]],
+      '금곡로 190':[[1,.03,1.96]],
+      '금곡로196번길 10':[[0,-.28,1.76]],
+    }[address]
+    return {faces,info,main,form:info?.form,bands,identity,plate,longest,civic}
+  })
+  const street={}
+  function add(key,...data){street[key]=panel(...data)}
+  add('sejong','세종타운721','cbcaca','434546','','세  종  타  운   7 2 1','title',2)
+  add('hotel','아리테호텔타워','4d5259','fff6df','','아리테호텔타워','title',2)
+  add('prime','로얄프라임호텔','3c3835','f5dcad','','ROYAL PRIME HOTEL','title',2)
+  add('palace','로얄팰리스 1차','35353a','f5f1ed','','ROYAL  PALACE   1차','title',2)
+  add('fire','호매실119안전센터','e8e9e7','163a81','수원남부소방서','호매실119안전센터','fire',2)
+  add('fireEmblem','119','c1201d','fff8ea','경기도소방','119','badge')
+  add('station','호매실119안전센터','faf7ee','24355a','수원남부소방서')
+  add('fireLane','소방차 전용','636465','e6b53e','','소    방    차    전    용','paint')
+  add('accessible','전용주차','236991','fcfbf6','','♿','access')
+  add('garage','삼인자동차공업사','f3f6f5','31548e','자 동 차 정 비')
+  add('engine','119','a72422','ffebbc','경 기 소 방')
+  add('coach','7800','18191a','ffdf57','','7800    사당역','stop')
+  add('coachSide','7800','f6f6ed','bd172a','','경기직행    7800','stop')
+  add('coachLogo','R BUS','1c252c','fffcfa','','R BUS','stop')
+  add('coachBack','호매실동 방면','18191a','ffb144','','7800    호매실동','stop')
+  add('greenBack','능실마을 방면','18191a','ffcf68','','13-4   능실마을','stop')
+  add('eastbound','02913','20323a','f9f8eb','홈플러스서수원점 방면','02913','stop')
+  add('westbound','02914','20323a','f9f8eb','가온마을4단지 방면','02914','stop')
+  add('police','호매실지구대','163e72','fffbdd','경 기 남 부 경 찰','호매실지구대','title',2)
+  add('center','금곡동 행정복지센터','50565c','f0dab7','','금곡동 행정복지센터','title',2)
+  add('child','시립금곡동어린이집','464d55','fff9e9','','시립금곡동어린이집','daycare',1)
+  add('welcome','민원실','184455','fffbec','','민원실     ｜     종합안내','title')
+  add('citizens','휴먼시티 수원','e3e5e4','315a94','','휴먼시티 수원','city',1)
+  add('visitors','민원인 전용 주차장','eaeae2','294274','외부 차량 주차 금지','민원인 전용 주차장')
+  add('parkChild','어린이보호구역','47484b','f6f6f6','','어린이 보호구역','slow')
+  add('flag','태극기','f8f9f8','233039','','태극기','flag',2)
+  add('youth','칠보청소년문화의집','f0e7d5','355464')
+  add('home','홈플러스 서수원점','f3eeec','d31b2e','','Homeplus','home',2)
+  add('homeEntry','홈플러스','b21a2a','fffdfa','','홈플러스 서수원점','title',2)
+  add('rest','매장 입구','f6f5ed','383638','','매  장  입  구','title')
+  add('ramp','주차장','303a46','ffffff','','P      주 차 장     ↑','stop')
+  add('sonic','수원 KT 소닉붐 아레나','1c252c','f5f5ee','SUWON    kt    SONICBOOM','수원 KT 소닉붐 아레나','arena',2)
+  add('parking','주차장','274d7d','f6f6f2','PARKING','P    주차장 입구')
+  add('exit','출 차','26313e','e1e0dc','EXIT')
+  add('underground','호매실지하차도','13594c','f1faf6','Homaesil Underpass')
+  add('work','공사중','f1eee3','423a37','보행자 통로   →','공 사 중')
+  add('train','신분당선','f9faf4','34538c','광교 ~ 호매실','신분당선 건설공사')
+  add('bus','금곡동행정복지센터','2a3038','fbf7eb','호매실지구대',undefined,'stop',2)
+  add('busList','수원시 버스노선','e6e8e6','1d4449','13-4    19    99    7800    9100',undefined,'routes',2)
+  add('creek','금곡천','155450','ffffff','Geumgokcheon')
+  add('lake','금곡저수지','5d4028','fff2da','Geumgok Reservoir')
+  add('park','어울림공원','4a513f','eff3e9','Eoullim Park')
+  add('nurim','누림공원','435d46','fafaea','Nurim Park')
+  add('walking','금곡천 산책로','704831','ffeddf','보행자 우선    •    천천히')
+  add('chilbo','칠보산','325e3b','eef4de','Chilbosan')
+  const result={buildings,panels:[...panels.values()],street}
+  cache.set(map,result)
+  return result
+}
+export function heightOf([,type,l,,h]){
+  const approx=type==='school'?l*3.68:type==='shop'?l*3.48+1.24:l*(type==='apt'?2.91:3.25)
+  return Math.max(type==='shop'?4.65:type==='apt'?3.31:3.35,h||approx)
+}
+

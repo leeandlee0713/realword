@@ -1,6 +1,6 @@
-"""Bake a small, attributed OSM extract into a walkable scene. No network at runtime.
-Usage from repo root: python tools/geo.py path/to/map.osm   (shapely 2.1)
-Source bbox 126.921,37.257,126.966,37.299.  Coordinates are local metres, +z south.
+"""Bake Geumgok-dong for the walk. No geodata requests are made at runtime.
+Usage: python tools/geo.py map.osm register.txt business.csv footprints.geojson
+Source bbox 126.921,37.257,126.966,37.299. Coordinates in metres, +z south.
 """
 import json, math, random, sys
 from pathlib import Path
@@ -11,6 +11,7 @@ from shapely import (Point, Polygon, LineString, box, unary_union, line_merge,
 from shapely.geometry.polygon import orient
 from shapely.affinity import rotate
 from shapely.ops import substring
+from survey import combine
 
 rng=random.Random(313)
 root=ET.parse(sys.argv[1]).getroot()
@@ -38,11 +39,12 @@ def sample(g,gap,margin):
     while d<g.length-margin+.1:
         yield pos(g,d)
         d+=gap
-boundary=[-1590,-557,847,726]
+boundary=[-1790,-878,955,808]
 zone=box(*boundary)
 area=zone.buffer(220,join_style=2)
-data=dict(license="© OpenStreetMap contributors, ODbL 1.0",origin=[126.95,37.274],extent=boundary)
+data=dict(license="© OpenStreetMap contributors · ODbL 1.0 | 국토교통부 건축HUB 2026.11 | 소상공인시장진흥공단 2026.09 | Overture 2026-12-16 · East Asian Buildings, CC BY 4.0",origin=[126.95,37.274],extent=boundary)
 buildings=[]; greens=[]; lots=[]; roads=[]; paths=[]; water=[]; stream=[]; overhead=[]
+keys=[];titles={}
 streets=defaultdict(list); crosses=[]; stops=[]; pitches=[]; footbridges=[]
 for w in root.findall("way"):
     t=tags(w); wid=int(w.get("id")); name=t.get("name","")
@@ -95,6 +97,7 @@ for w in root.findall("way"):
             if typ=="apt" and not lev and g.area<210:typ="house"
             lev=lev or dict(apt=rng.randint(13,22),school=4,house=rng.randint(2,4),shop=rng.randint(4,9),mart=5,arena=5,public=3,center=3)[typ]
             buildings.append((g,typ,lev,name))
+            keys.append(wid);titles[wid]=t
         elif t.get("natural")=="water":water.append(g)
         elif t.get("leisure")=="pitch":pitches.append(g)
         elif t.get("leisure") in ("park","playground") or t.get("natural")=="wood" or t.get("landuse") in ("forest","village_green"):
@@ -110,21 +113,16 @@ for n in root.findall("node"):
     t=tags(n)
     if t.get("highway")=="bus_stop" and zone.contains(Point(coord(n))):
         stops.append((Point(coord(n)),t.get("name","정류장")))
-# A few unrecorded gaps in the commercial blocks are dressed as fictional shopfronts.
-basecount=len(buildings)
 asphalt=unary_union([g.buffer(w/2,quad_segs=4) for g,_,w,s in roads])
-for x,z,w,h,a in [(110,18,51,32,-23),(322,-53,33,25,-23),(380,-73,54,22,-23),(163,-122,41,24,-22),(231,-112,37,24,-22),(123,-19,46,18,-22),(467,-148,26,40,-22),(331,-201,30,28,-23),(303,-190,24,21,-23),(139,-155,34,23,-22),(227,-189,31,29,-23),(390,79,44,24,-24),(450,51,40,21,-24),(556,-198,31,61,-22),(260, -71,18,15,-22)]:
-    g=rotate(box(x-w/2,z-h/2,x+w/2,z+h/2),a)
-    if g.distance(asphalt)>3.3 and all(g.distance(p)>1 for p,*_ in buildings):
-        buildings.append((g,"shop",rng.randint(5,9),""))
-data["surveyed"]=basecount
+buildings,metadata=combine(buildings,keys,titles,*sys.argv[2:5],asphalt,zone,water+[p.buffer(w+1) for p,w in stream],pitches,greens)
+data["surveyed"]=sum(row[3][0]!='P' for row in metadata)
 # Prefer a recognisable named use to the area-only fallback for large buildings.
 def use_for(t,n):
     if n.endswith('마트'):return 'mart'
     if n in ('청춘면가','버거킹'):return 'diner'
     if n.endswith(('성당','취급국','지점','환경연구원','어린이집','유치원','경로당','시험소','정보센터','한증막')):return 'public'
     return t
-data["buildings"]=[[points(g),use_for(t,n),l,n] for g,t,l,n in buildings]
+data["buildings"]=[[points(g),use_for(t,n),l,n,*row] for (g,t,l,n),row in zip(buildings,metadata)]
 data["green"]=[points(p,.5) for p in greens]
 data["lots"]=[[points(g,.55),k] for g,k in lots]
 data["pitches"]=[points(p) for p in pitches]
@@ -164,7 +162,16 @@ data["water"]=[points(g) for g in polys(wet)]
 data["banks"]=[points(g) for g in polys(wet.difference(crosswater)) if g.area>1]
 data["bridges"]=[points(p) for p in footbridges]
 pathmask=unary_union([solid.buffer(.35,quad_segs=2),wet.difference(crosswater)])
-paths=[q.simplify(.32) for p in paths for q in parts(p.difference(pathmask)) if q.length>2.5]
+def spatial_diff(mask):
+    sections=get_parts(mask)
+    grid=STRtree(sections)
+    def clip(line):
+        for i in grid.query(line,predicate="intersects"):
+            line=line.difference(sections[i])
+        return line
+    return clip
+clipPath=spatial_diff(pathmask)
+paths=[q.simplify(.32) for p in paths for q in parts(clipPath(p)) if q.length>2.5]
 data["paths"]=[points(p) for p in paths]
 # Cut the road markings and sidewalks at junctions.
 marks=[]; curbs=[]; walks=[]; objects=[]; crossings=[]; bus=[]
@@ -172,6 +179,7 @@ centres=[p for p,n,w,s in roads]
 idx=STRtree(centres)
 obstructions=unary_union([solid.buffer(.95,quad_segs=2),wet])
 walkmask=unary_union([solid.buffer(1.55,quad_segs=2),wet.difference(crosswater)])
+clipWalk=spatial_diff(walkmask); clipCurb=spatial_diff(obstructions)
 for j,(g,n,w,s) in enumerate(roads):
     if w<5:continue
     others=[roads[i] for i in idx.query(g.buffer(33)) if i!=j and roads[i][2]>=5.7]
@@ -193,10 +201,10 @@ for j,(g,n,w,s) in enumerate(roads):
         for p in parts(g.difference(unary_union(cut+segments))):
             if p.length>3:marks.append([w,points(p,.12)])
     if s<2:continue
-    curbmask=unary_union(cut+[obstructions])
+    curbmask=unary_union(cut)
     for sign in (-1,1):
         line=g.offset_curve(sign*(w*.5+.18),quad_segs=4)
-        for p in parts(line.difference(curbmask)):
+        for p in parts(clipCurb(line).difference(curbmask)):
             if p.length<2:continue
             if sign<0:p=p.reverse()
             curbs.append([round(s,1),points(p,.16)])
@@ -206,18 +214,18 @@ for j,(g,n,w,s) in enumerate(roads):
                     if s<4 and k%2==1 and x>-1050 and not n:continue
                     objects.append([typ,round(x-dz*.9,2),round(z+dx*.9,2),dx,dz])
         start=g.offset_curve(sign*(w/2+s*.72),quad_segs=3)
-        for p in parts(start.difference(walkmask)):
+        for p in parts(clipWalk(start)):
             if p.length>18:walks.append(points(p,.2))
     if w>11:
         for pt,title in stops:
-            if not w*.26<pt.distance(g)<w/2+9:continue
+            if not w*.12<pt.distance(g)<w/2+11:continue
             d=g.project(pt)
             if d<4 or d>g.length-4:continue
             x,z,dx,dz=pos(g,d)
             if (pt.x-x)*(-dz)+(pt.y-z)*dx<0:dx=-dx;dz=-dz
             x-=dz*(w*.5+1.9);z+=dx*(w*.5+1.9)
             if Point(x,z).distance(solid)<3 or Point(x,z).distance(asphalt)<1:continue
-            if all(math.hypot(x-a,z-b)>12 for a,b,*_ in bus):bus.append([round(x,1),round(z,1),dx,dz,title.split('.')[0].split(',')[0].strip()])
+            if all(math.hypot(x-a,z-b)>12 for a,b,*_ in bus):bus.append([round(x,1),round(z,1),dx,dz,title.replace(',','.').replace('철보마을','칠보마을').replace('중촌고교','중촌초교')])
 for p in paths:
     if p.length>28:
         walks.append(points(p,.4))
@@ -229,9 +237,12 @@ for p,rw in stream:
 keep=[]; taken=set()
 keepout=unary_union([obstructions,asphalt]+[Point(x,z).buffer(4.6) for x,z,*_ in bus]+[Point(x-zd*w*.5,z+xd*w*.5).buffer(3.1) for x,z,xd,zd,w in crossings])
 prepare(keepout)
+outer=zone.buffer(65);prepare(outer)
 for item in objects:
     t,x,z,dx,dz=item
-    if not zone.buffer(65).contains(Point(x,z)) or contains_xy(keepout,x,z):continue
+    if not contains_xy(outer,x,z) or contains_xy(keepout,x,z):continue
+    # Keep the fire-engine apron and accessible parking clear.
+    if 105<x*.9205-z*.39073<146 and 115<x*.39073+z*.9205<131:continue
     cell=round(x/5),round(z/5)
     if cell in taken:continue
     taken.add(cell);keep.append(item)
@@ -242,8 +253,8 @@ prepare(avoid)
 grass=unary_union(greens)
 prepare(grass)
 forest=[]
-for _ in range(6500):
-    x=rng.uniform(-1720,1010);z=rng.uniform(-690,880)
+for _ in range(7900):
+    x=rng.uniform(boundary[0]-77,boundary[2]+80);z=rng.uniform(boundary[1]-80,boundary[3]+80)
     if contains_xy(avoid,x,z):continue
     if not contains_xy(grass,x,z) and rng.random()>.21:continue
     cell=round(x/6),round(z/6)

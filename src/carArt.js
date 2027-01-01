@@ -24,6 +24,35 @@ function shell(m,rows,col,fx,steps=40){
     }
   }
 }
+// Distant cars use the same rounded metal silhouette and window reflections
+// as the close mesh. Door gaps, wheel spokes and grille inserts fade first.
+export function farBody(m,id,body){
+  const suv=id===1||id===4
+  const w=suv?.972:.906,z=suv?2.3:2.23,h=suv?1.75:1.469,q=suv?.078:0
+  const line=[.884+q,w*.958,1.266,suv?2.111:1.688]
+  const crown=[h-.079,w*.807,.479,suv?1.688:1.179]
+  shell(m,[[.155,w*.837,z*.903,z*.935],[.295,w*.983,z,z*.992]],shade(body,.57),FX.paint,16)
+  shell(m,[[.293,w*.983,z,z*.992],[.662+q,w,z*.986,z],[.794+q,w*.985,z*.918,z*.97],line],body,FX.paint,16)
+  shell(m,[line,[.95+q,w*.94,1.159,suv?2.056:1.624],crown],glass,FX.carWindow,16)
+  shell(m,[crown,[h-.027,w*.701,.345,suv?1.557:1.051],[h,.005,.005,.005,-.48]],body,FX.paint,16)
+  for(const s of [-1,1]){
+    const a=(u,y,z)=>[u*w*s,y,z]
+    const wind=(u,v,k,r=.041,c=body)=>m.beam(a(.962,.89+q,u),a(.815,h-.061,v),r,c,r,k)
+    wind(-.231,-.291,4,.052,dark)
+    wind(1.103,.418,4,.043)
+    wind(suv?-1.895:-1.564,suv?-1.546:-1.048,5,.054)
+    m.box(f,w*1.049*s,.968+q,.756,.229,.095,.174,body)
+    const side=f.move(s*w*.976,0,s*Math.PI*.5)
+    m.wall(side,0,.277,.01,2.147,.066,shade(body,.52))
+    for(const j of [-1.074,.051])m.wall(side,j*s,.713+q,.034,.229,.035,chrome)
+    const rear=f.move(0,0,Math.PI)
+    m.wall(rear,s*.389,.694,z+.018,.776,.044,0x9a171b,null,FX.tail)
+  }
+  if(id===6){
+    m.box(f,0,h-.019,-.05,.617,.143,.26,0xe6b339)
+    for(const s of [-1,1])m.box(f,s*w,.54,0,.02,.104,2.41,0xef921a)
+  }
+}
 function wheel(m,s,z,w,r){
   const q=(x,a=0,rr=0)=>[s*x,r+rr*cos(a),z+rr*sin(a)]
   const spindle=(x,y,ra,rb,c,fx=0,n=20)=>m.beam(q(x),q(y),ra,c,rb,n,null,fx)
