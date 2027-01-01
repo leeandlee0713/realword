@@ -404,6 +404,57 @@ test('a walking cat turns, pauses and blinks without moving the player or taking
   assert.deepEqual(origin,[pal.x,pal.z])
 })
 
+test('the cat answers an intentional tap or a nearby call and makes room for a runner',()=>{
+  const {world,p}=fixture()
+  world.outside=new T.Group();world.uniforms={}
+  const cat=new CatWalk(world),camera=new T.PerspectiveCamera(52,1.6,.1,880)
+  assert.equal(cat.signal(p),false)
+  cat.set(true);cat.camera(camera,barriers);camera.updateMatrixWorld()
+  const cheek=new T.Vector3(0,.343,.264).applyMatrix4(cat.rig.bones[1])
+  cat.group.updateMatrixWorld()
+  cheek.applyMatrix4(cat.group.matrixWorld).project(camera)
+  assert.ok(cat.tapped(camera,cheek.x,cheek.y))
+  assert.ok(!cat.tapped(camera,-.97,.95))
+  assert.ok(cat.signal(p));assert.ok(!cat.signal(p))
+  for(let i=0;i<92;i++)cat.step(1/60,p)
+  assert.ok(cat.engaged>.98&&cat.speed<.01&&cat.rig.uniforms.blink.value<.12)
+  cat.set(false)
+  for(let i=0;i<226;i++)cat.step(1/60,p)
+  const spot=cat.meeting(barriers)
+  assert.ok(spot&&!barriers.check(spot[1],spot[2],.55))
+  p.barriers=barriers
+  assert.ok(p.go(...spot.slice(1)))
+  assert.ok(cat.signal(p))
+  for(let i=0;i<50;i++)cat.step(1/60,p)
+  assert.ok(cat.attention<-.38)
+  p.vx=6*Math.sin(p.yaw);p.vz=-6*Math.cos(p.yaw)
+  p.x+=p.vx*.161;p.z+=p.vz*.161
+  for(let i=0;i<38;i++)cat.step(1/60,p)
+  assert.ok(cat.dashUntil>cat.t&&Math.abs(cat.avoid)>.49)
+  assert.ok(!barriers.check(cat.center.x,cat.center.z,.14))
+  assert.equal(cat.signal(p),false)
+})
+
+test('the cat stays beside the third-person avatar at each meeting point',()=>{
+  const {world}=fixture()
+  world.outside=new T.Group();world.uniforms={}
+  const cat=new CatWalk(world),player=new Walker(barriers),camera=new T.PerspectiveCamera(55,1.55,.14,880)
+  for(const sign of [-1,1])for(let d=7.8;d<46;d+=1.41){
+    cat.d=d;cat.sign=sign;cat.step(0,player)
+    const spot=cat.meeting(barriers)
+    assert.ok(spot&&player.go(...spot.slice(1)))
+    cat.frameMeeting(player)
+    for(const aspect of [.426,1,1.5,1.81]){
+      camera.aspect=aspect
+      player.camera(camera,0,true);camera.updateMatrixWorld()
+      const middle=new T.Vector3(cat.center.x,.32,cat.center.z).project(camera)
+      const shoulder=new T.Vector3(player.x+.314*Math.cos(player.yaw),1.32,player.z+.314*Math.sin(player.yaw)).project(camera)
+      assert.ok(Math.abs(middle.x)>Math.abs(shoulder.x)+.03&&Math.abs(middle.x)<.96&&Math.abs(middle.y)<.79,
+        JSON.stringify({d,aspect,sign,middle,shoulder}))
+    }
+  }
+})
+
 test('orbit framing keeps the walking cat in frame in portrait, square and landscape views',()=>{
   const {world,p}=fixture()
   world.outside=new T.Group();world.uniforms={}

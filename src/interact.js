@@ -11,6 +11,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const angle=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z)
 const nameFor=o=>({
   enter:o.name+' 들어가기',talk:o.name+'에게 말 걸기',carry:o.name+' 들기',
+  cat:'길고양이 부르기',
   sit:o.name+'에 앉기',bus:'버스 타기',tree:o.name+' 흔들기',throw:o.name+' 던지기',drop:'내려놓기'
 })[o.task]||o.name
 const node=()=>document.createElement('span')
@@ -141,6 +142,14 @@ export class Interaction{
   toGoal(){
     const o=this.goal
     if(!o)return
+    if(o.task==='cat'){
+      const place=this.cat.meeting(this.barriers)
+      if(!place){this.toast('고양이가 자리를 옮기면 다시 눌러 보세요.');return}
+      this.travel(place)
+      this.cat.frameMeeting(this.player)
+      this.selected=o.id;this.guide(null)
+      return
+    }
     const yaw=o.task==='enter'?-o.angle/rad:o.yaw??0
     this.travel([o.name,o.x,o.z,yaw])
     this.selected=o.id
@@ -168,6 +177,7 @@ export class Interaction{
     if(ph.held)return [{id:'throw',task:'throw',name:ph.held.name},floor]
     const outer=this.room?this.room.actions:this.near(p.x,p.z,8)
     const candidates=[...outer,...ph.loose]
+    if(!this.room&&this.cat&&this.cat.t>=this.cat.dashUntil&&this.cat.t-this.cat.called>=2.25)candidates.push(this.cat.center)
     const possible=[]
     for(const o of candidates){
       if(o.cellar||o.b?.position.y>2.35)continue
@@ -245,6 +255,7 @@ export class Interaction{
       case 'throw': ph.release(1);break
       case 'drop': ph.release(0);break
       case 'tree': this.shake(o);break
+      case 'cat': this.cat.signal(this.player);break
 
       case 'order': case 'browse': this.choices.shop();break
       case 'bus': this.choices.bus(o);break

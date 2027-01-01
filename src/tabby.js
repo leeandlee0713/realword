@@ -228,18 +228,19 @@ function catPose({bones,uniforms}){
   const skullScale=new T.Matrix4().makeScale(.897,.923,.973)
   skullScale.setPosition(0,.343*(1-.923),.246*(1-.973))
   const stance=.607
-  return function pose(t,phase,stride,interest=0,sniff=0){
+  return function pose(t,phase,stride,interest=0,sniff=0,attention=0,raise=0,sinceCall=20){
     const phi=TAU*phase,bodyBob=-.0057*cos(phi*2)*stride+.0013*sin(t*2.93)
     const side=.009*sin(phi+.87)*stride+.0014*cos(t*1.44)
     rise.set(side,bodyBob,.002*sin(phi*2)*stride)
     rotate(0,pivot.set(0,.23,0),rise,sin(phi*2)*stride*.019+.29*sniff,side*2.49,-side*2.47)
     const look=.072*sin(.82*t)+.024*sin(1.32*t)+interest
-    neck.set(side*1.23,bodyBob*.73-.055*sniff,-.005*sniff)
-    rotate(1,pivot.set(0,.311,.235),neck,.125+.014*sin(phi*2)*stride+sniff*.72+.038*sin(1.8*t),look,-side*.86+.025*sin(.91*t)-interest*.124)
+    neck.set(side*1.23,bodyBob*.73-.055*sniff+.009*attention,-.005*sniff+.012*attention)
+    rotate(1,pivot.set(0,.311,.235),neck,.125+raise+.014*sin(phi*2)*stride+sniff*.72+.038*sin(1.8*t),look,-side*.86+.025*sin(.91*t)-interest*.124+.156*attention*Math.sin(sinceCall*2.38))
     bones[1].multiply(skullScale)
     for(let j=0;j<2;j++){
       const t0=(t+.229*j)%5.132,flap=.15*hill(t0-.62,.093)*sin(27*t0)
-      rotate(22+j,pivot.set(j?.055:-.055,.393,.236),rise.set(0,0,0),flap,.09*flap,(j?1:-1)*flap*1.62)
+      const flick=attention*(.124+.154*hill(sinceCall-.49-.14*j,.123))
+      rotate(22+j,pivot.set(j?.055:-.055,.393,.236),rise.set(0,0,0),flap-flick,(j?1:-1)*flick*.47,(j?1:-1)*(flap*1.62+flick*.65))
       bones[22+j].premultiply(bones[1])
     }
     for(let i=0;i<4;i++){
@@ -253,10 +254,11 @@ function catPose({bones,uniforms}){
     }
     for(let i=0;i<=7;i++){
       const q=i/7
-      bones[i+14].makeTranslation(-side*.19+(sin(t*2.05-q*1.73)*.055+.023*stride*sin(phi-q)) *q,
-        bodyBob*(1-q)+q*(.027*cos(t*1.61+q*1.81)-.076*sniff),q*.019*sin(t*1.18+q))
+      bones[i+14].makeTranslation(-side*.19+(sin(t*2.05-q*1.73)*(.055+.03*attention)+.023*stride*sin(phi-q)) *q,
+        bodyBob*(1-q)+q*(.027*cos(t*1.61+q*1.81)-.076*sniff+.042*attention),q*.019*sin(t*1.18+q))
     }
     const blink=t%5.09
-    uniforms.blink.value=1-.991*hill(blink-2.83,.082)-.91*hill(t%13.2-4.63,.068)
+    const slow=1-.951*attention*hill(sinceCall-1.53,.319)
+    uniforms.blink.value=Math.min(slow,Math.max(.012,1-.991*hill(blink-2.83,.082)-.91*hill(t%13.2-4.63,.068)))
   }
 }

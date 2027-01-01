@@ -419,6 +419,15 @@ export class Society{
               vx+=vz*move;vz-=dx/len*move
             }
           }
+          if(!this.room&&this.cat&&!player.observer){
+            const cat=this.cat,cx=cat.x-a.x,cz=cat.z-a.z
+            const ahead=cx*vx+cz*vz
+            if(ahead>0&&ahead<1.69){
+              const gap=cx*vz-cz*vx
+              const evade=(gap>0?-1:1)*Math.max(0,.88-Math.abs(gap))*(1.71-ahead)
+              vx+=vz*evade;vz-=dx/len*evade
+            }
+          }
           for(const b of this.active){
             if(b===a||b.cellar||Math.abs(b.x-a.x)>1.02||Math.abs(b.z-a.z)>1.02)continue
             const sep=dist(a,b)

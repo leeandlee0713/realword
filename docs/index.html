@@ -16,7 +16,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <title>금곡동 산책 · 수원시 권선구 | Realword</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%23143036'/%3E%3Cpath d='M20 5L34 33L20 27L6 33Z' fill='%2375f0c1'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="./walk.css?v=0c1300a4ab0c">
+<link rel="stylesheet" href="./walk.css?v=cd893822f11f">
 </head>
 <body>
 <main id="stage">
@@ -86,6 +86,7 @@
         <p><span>좌우 둘러보기</span><span><kbd>Q</kbd> <kbd>R</kbd></span></p>
         <p><span>1인칭 · 3인칭 전환</span><kbd>V</kbd></p>
         <p><span>길고양이 따라가기 · 돌아오기</span><kbd>C</kbd></p>
+        <p><span>고양이를 따라가며 부르기</span><kbd>G</kbd></p>
         <p><span>지도 · 장소 이동</span><kbd>M</kbd></p>
         <p><span>시간과 날씨</span><kbd>T</kbd></p>
         <p><span>사진 모드</span><kbd>P</kbd></p>
@@ -94,6 +95,7 @@
       <p class="tip desktop">화면을 드래그하면 시선을 돌릴 수 있어요. 클릭하면 마우스가 화면에 고정되고, Esc를 누르면 풀립니다. 3인칭에서는 휠로 거리를 조절하세요.</p>
       <p class="tip touch">왼쪽 스틱을 밀어 이동하고 빈 화면을 쓸어 시선을 조절하세요. 달리기 버튼을 누르면 속도가 바뀝니다.</p>
       <p class="tip">이웃과 이야기하려면 가까이에서 사람을 직접 누르거나, 바라본 채 G를 누르세요. 가방에서는 가까운 가게를 찾을 수 있어요.</p>
+      <p class="tip">길고양이 화면에서는 고양이를 가볍게 눌러 보세요. 산책 중에는 가방에서 길고양이 찾기를 선택하고 가까이 가서 부를 수 있어요.</p>
       <div class="pref"><label for="auto">3인칭 시점 자동 회전</label><input id="auto" type="checkbox" role="switch"></div>
       <div class="pref"><label for="quality">그래픽 품질</label><select id="quality"><option value="0">가볍게</option><option value="1" selected>자동</option><option value="2">높게</option></select></div>
       <div class="pref"><label for="sensitivity">시선 감도</label><input id="sensitivity" type="range" min="0.4" max="2" step="0.1" value="1"></div>
@@ -113,11 +115,17 @@
     </div>
     <p id="mapNote">장소나 지도 위의 지점을 선택하면 그곳으로 이동합니다.</p>
   </dialog>
-  <div id="loading">
-    <div><div class="loaderIcon" data-icon="pin"></div><small>수원시 권선구</small><h1>금곡동</h1>
-    <div class="line"><i></i></div><p id="loadText">동네를 불러오고 있어요</p><button id="retry" hidden>다시 시도</button></div>
+  <div id="loading" role="status">
+    <img src="./preview.jpg" alt="" width="1272" height="814" fetchpriority="high">
+    <div class="loadPlace"><small><span data-icon="pin"></span>수원시 권선구</small><h1>금곡동 산책</h1></div>
+    <div class="loadStatus">
+      <div><p id="loadText">동네를 불러오고 있어요</p><span id="loadValue">5%</span></div>
+      <div class="line"><i></i></div>
+      <button id="retry" hidden>다시 시도</button>
+    </div>
+    <a class="loadCredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
   </div>
   <noscript>이 산책을 시작하려면 JavaScript를 사용해 주세요.</noscript>
 </main>
-<script defer src="./walk.js?v=38e246fa7c99"></script>
+<script defer src="./walk.js?v=3e5889adb0bb"></script>
 </body></html>

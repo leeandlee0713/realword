@@ -62,7 +62,8 @@ export class Choices{
       this.life.pal&&['함께 걷기 마치기',()=>this.part(),this.life.pal.name],
       ['소지품 열기',()=>this.items(),items.length+'종'+(n.book?' · 대출 도서':'')],
       ['산책 기록',()=>this.journal(),'도장과 이웃'],
-      ['동네 지도',()=>c.showMap(),'M']
+      ['동네 지도',()=>c.showMap(),'M'],
+      !this.door&&c.cat&&['길고양이 찾기',()=>c.guide(c.cat.center),'길 안내']
     ])
   }
   directory(){

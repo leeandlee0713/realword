@@ -21,11 +21,17 @@ const next=()=>new Promise(resolve=>{
   const id=setTimeout(resolve,155)
   requestAnimationFrame(()=>{clearTimeout(id);resolve()})
 })
-const progress=async (text,n)=>{$('loadText').textContent=text;document.querySelector('.line i').style.width=n+'%';await next()}
+const progress=async(text,n)=>{
+  $('loadText').textContent=text
+  $('loadValue').textContent=n+'%'
+  document.querySelector('.line i').style.width=n+'%'
+  await next()
+}
 function fail(e){
   console.error(e)
   $('loading').classList.remove('done')
   $('loading').hidden=false;$('retry').hidden=false
+  $('loadValue').hidden=true;document.querySelector('.line').hidden=true
   $('loadText').textContent='3D 화면을 시작하지 못했습니다. WebGL 2가 켜진 최신 브라우저에서 다시 열어주세요.'
 }
 $('retry').onclick=()=>location.reload()
@@ -62,6 +68,8 @@ async function start(){
   world.group(world.outside)
   const shopDoors=slidingDoors(world,c.doors)
   const cat=new CatWalk(world)
+  c.cat=cat
+  c.life.cat=cat.center
   function catMode(enabled){
     if(enabled && (c.room||c.ph.ragdoll)){
       toast(c.room?'밖으로 나가면 길고양이를 볼 수 있어요.':'일어선 뒤 고양이를 따라갈 수 있어요.')
@@ -189,7 +197,8 @@ async function start(){
     }
     if(!e.repeat&&k==='KeyC'){catMode(!cat.active);return}
     if(cat.active && k==='Escape'&&!photo&&!hide){catMode(false);return}
-    if(cat.active && (k.startsWith('Arrow')||['KeyW','KeyS','KeyA','KeyD','KeyI','KeyG','KeyE','KeyB','Space'].includes(k)))catMode(false)
+    if(cat.active&&(k==='KeyG'||k==='KeyE')){if(!e.repeat)cat.signal(player);return}
+    if(cat.active && (k.startsWith('Arrow')||['KeyW','KeyS','KeyA','KeyD','KeyI','KeyB','Space'].includes(k)))catMode(false)
     if(cat.active&&k==='Tab')return
     if(k==='Tab'&&!photo&&c.candidates.length>1){e.preventDefault();if(!e.repeat)c.cycle();return}
     if(handled.has(k)){e.preventDefault();keys.add(k);return}
@@ -243,6 +252,12 @@ async function start(){
   canvas.onpointerup=async e=>{
     if(camGrab?.id!==e.pointerId)return
     const grab=camGrab;camGrab=null
+    if(grab.d<5&&!c.room&&!locked()&&!c.ph.ragdoll&&(cat.active||
+      Math.hypot(player.x-cat.center.x,player.z-cat.center.z)<=cat.center.radius)){
+      const rect=canvas.getBoundingClientRect()
+      const u=(e.clientX-rect.left)/rect.width*2-1,v=1-(e.clientY-rect.top)/rect.height*2
+      if(cat.tapped(world.camera,u,v)){cat.signal(player);return}
+    }
     if(cat.active)return
     if(grab.d<5&&!photo&&!locked()&&c.greet(e.clientX,e.clientY))return
     if(grab.d<4&&e.pointerType==='mouse'&&!photo&&!locked()){
@@ -337,6 +352,10 @@ async function start(){
       lastLabel=elapsed
     }
   }
+  await progress('거리의 빛과 그림자를 맞추고 있어요',95)
+  await world.ready
+  $('loadValue').textContent='100%'
+  document.querySelector('.line i').style.width='100%'
   drive(frame,modal)
   $('loading').classList.add('done')
   setTimeout(()=>$('loading').hidden=true,520)

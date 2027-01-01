@@ -22,9 +22,7 @@ export async function createRenderer(canvas,map){
   inside.visible=false
   let targetGroup=outside
   camera.rotation.order='YXZ'
-  const [atlas,retail,faces]=await Promise.all([makeAtlas(map),makeRetailAtlas(),new T.TextureLoader().loadAsync(portraits)])
-  faces.flipY=false
-  faces.anisotropy=2
+  const textures=Promise.all([makeAtlas(map),makeRetailAtlas(),new T.TextureLoader().loadAsync(portraits)])
   const shadowCamera=new T.OrthographicCamera(-49,49,49,-49,.15,260)
   shadowCamera.layers.set(1)
   const small=matchMedia('(pointer:coarse)').matches
@@ -38,9 +36,9 @@ export async function createRenderer(canvas,map){
     return new T.WebGLRenderTarget(size,size,{depthTexture,depthBuffer:true})
   }
   const target=shadowMap(small?1024:2048),mobile=shadowMap(small?512:768)
-  const uniforms={atlas:{value:atlas},shadows:{value:target.depthTexture},movingShadows:{value:mobile.depthTexture},lightMatrix:{value:new T.Matrix4()},movingMatrix:{value:new T.Matrix4()},clockTime:{value:0},quality:{value:1},indoors:{value:0}}
-  uniforms.retail={value:retail}
-  uniforms.faces={value:faces}
+  const uniforms={atlas:{value:null},shadows:{value:target.depthTexture},movingShadows:{value:mobile.depthTexture},lightMatrix:{value:new T.Matrix4()},movingMatrix:{value:new T.Matrix4()},clockTime:{value:0},quality:{value:1},indoors:{value:0}}
+  uniforms.retail={value:null}
+  uniforms.faces={value:null}
   const lighting=lightField(map)
   uniforms.pools={value:lighting.tex}
   uniforms.poolUV={value:lighting.uv}
@@ -98,6 +96,22 @@ export async function createRenderer(canvas,map){
     fragmentShader:`varying float a;void main(){gl_FragColor=vec4(.98,.99,1.,a*(1.-smoothstep(.17,.5,length(gl_PointCoord-.5))));}`
   }))
   flakes.frustumCulled=false;flakes.renderOrder=200;scene.add(flakes)
+  // Begin linking both static and instanced programs while the image banks
+  // decode and the simulation constructs its geometry. No placeholder draws.
+  const warmup=new T.Group(),preview=new T.PlaneGeometry(1,1)
+  for(const material of Object.values(materials)){
+    warmup.add(new T.InstancedMesh(preview,material,1))
+    if(material!==materials.person&&material!==materials.drive)warmup.add(new T.Mesh(preview,material))
+  }
+  scene.add(warmup)
+  const ready=renderer.compileAsync(scene,camera).finally(()=>{
+    for(const mesh of warmup.children)if(mesh.isInstancedMesh)mesh.dispose()
+    preview.dispose()
+  })
+  warmup.removeFromParent()
+  const [atlas,retail,faces]=await textures
+  faces.flipY=false;faces.anisotropy=2
+  uniforms.atlas.value=atlas;uniforms.retail.value=retail;uniforms.faces.value=faces
   let w=0,h=0
   function resize(){
     w=canvas.clientWidth;h=canvas.clientHeight
@@ -207,7 +221,7 @@ export async function createRenderer(canvas,map){
       ['flower','wear','school'].includes(kind)?3:kind==='cafe'?4:1
     shadowAge=99
   }
-  return {renderer,camera,scene,uniforms,materials,mesh,add,setTime,setQuality,render,resize,
+  return {renderer,camera,ready,scene,uniforms,materials,mesh,add,setTime,setQuality,render,resize,
     interior,inside,outside,queues,tiles,group:g=>{targetGroup=g||scene}}
 }
 
