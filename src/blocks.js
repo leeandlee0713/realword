@@ -1,7 +1,7 @@
-import {FX,shade,Frame} from './mesh.js'
+import {FX,shade,Frame,signFx} from './mesh.js'
 import {mainArcade} from './village.js'
 import {beginBay} from './facadeVisibility.js'
-import {recess,signBand} from './storefront.js'
+import {recess,signBand,upperFront} from './storefront.js'
 import {gapFront} from './frontGaps.js'
 import {shops} from './art.js'
 import {heightOf} from './directory.js'
@@ -16,7 +16,7 @@ const skin=(m,f,x,y,z,w,h,c,s=1.15,r=.68)=>{
 }
 function fascia(m,f,x,y,z,w,h,sign,detail){
   if(detail)m.box(f,x,y-.042,z-.117,w+.072,h+.079,.172,shade(sign.tint,.68),shade(sign.tint,1.06))
-  m.wall(f,x,y,z,w,h,white,sign.key,FX.signbox)
+  m.wall(f,x,y,z,w,h,white,sign.key,signFx(sign.key))
 }
 function lip(m,f,y,z,w,h,c,detail){
   if(detail)m.box(f,0,y,z/2,w,h,z,c,shade(c,1.05))
@@ -543,6 +543,7 @@ export function addressBlock(m,glass,row,index,plan,detail,street){
       const z=form==='palace'?.519:form==='hotel'?.554:.419
       if(y<top-.53)fascia(m,f,a,y,z,w*b.width,Math.min(top-y,scale*step),b.sign,detail)
     }
+    for(const bay of bays)if(bay.sign.parts?.length)upperFront(m,f.move(bay.x,0),bay.w,bay.sign,detail)
     if(form!=='sejong')lip(m,f,top-.045,.147,w,.176,0xd6d4ce,detail)
     if(done)done()
   }

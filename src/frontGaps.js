@@ -10,7 +10,7 @@ export const bedLength=w=>Math.max(0,w-BED.path*2)
 
 // Frontage between surveyed shops that has nothing to enter.
 export function gapFront(m,glass,f,w,gap,detail,street){
-  if(gap.kind==='drive')drive(m,f,w,detail,street)
+  if(gap.kind==='drive')drive(m,f,w,detail,street,gap.sign)
   else if(gap.kind==='terra')terra(m,glass,f,w,detail)
   else vacant(m,glass,f,w,detail)
   if(gap.planter)bed(m,f,w,detail)
@@ -59,12 +59,22 @@ function terra(m,glass,f,w,detail){
 
 // Way in to the car park through the building: a dark throat between
 // striped guards, a lifting barrier and the sign over the opening.
-function drive(m,f,w,detail,street){
+function drive(m,f,w,detail,street,sign){
   const a=Math.min(w-1.1,4.6)
   m.wall(f,0,.02,0,w,4.6,0xb9b2a4)
   m.wall(f,0,.02,.02,a,3,0x121516)
   m.wall(f,0,.02,.025,a,.42,0x1d2021)
-  if(street?.parking)signBand(m,f,0,3.14,.05,Math.min(a,3.6),.6,street.parking.key)
+  if(sign){
+    // The board seen over this particular drive, and the small boards of
+    // the shops reached through it on the pier beside.
+    const bw=Math.min(a-.3,4.2)
+    signBand(m,f,0,3.12,.13,bw,bw/4.4,sign.key)
+    const pier=sign.parts?.[0],x=Math.min(w/2-.36,a/2+.5)
+    if(pier){
+      m.box(f,x,1.18,.04,.66,2.04,.06,0x77736c)
+      m.wall(f,x,1.2,.1,.6,1.98,white,pier.key,FX.board)
+    }
+  }else if(street?.parking)signBand(m,f,0,3.14,.05,Math.min(a,3.6),.6,street.parking.key)
   for(const s of [-1,1]){
     const x=s*(a/2+.17)
     m.box(f,x,.02,.16,.3,1.1,.3,0xf2c230)

@@ -2,7 +2,8 @@ import {counters,specialty} from './specialties.js'
 import {boulevard} from './frontages.js'
 import {podia} from './westEnd.js'
 import {shops} from './art.js'
-import {edges} from './mesh.js'
+import {edges,boards} from './mesh.js'
+import {boardShape,attached,boardStyles} from './survey.js'
 
 const cache=new WeakMap()
 const servicePalette=['304256','363335','2d4b47','393c47','523c30']
@@ -19,6 +20,9 @@ export function directory(map){
       const bg='#'+background,fg='#'+ink
       v={key:'local'+panels.size,name,title,bg,fg,second,style,size,tint:parseInt(background,16)}
       panels.set(id,v)
+      // A board redrawn from the road view is kept on the fine page.
+      const shape=boardStyles.includes(style)&&boardShape[name]
+      if(shape){v.hd=shape;boards.set(v.key,shape[0]/shape[1])}
     }else v.size=Math.max(size,v.size)
     return v
   }
@@ -40,12 +44,18 @@ export function directory(map){
       for(const [name,id,bg,fg,width=7,second,title,style] of list){
         const n=w*width/weight
         // A nameless entry is frontage with no door or sign of its own.
-        if(!name){gaps.push({x:x+n*.5,w:n,kind:style||'vacant',planter:second==='planter'});x+=n;continue}
+        if(!name){
+          const sign=title?panel(title,bg||'f4f6f8',fg||'1c5fb4'):null
+          if(sign)sign.parts=(attached[title]||[]).map(part=>panel(part,'f4f6f8','1c1d1f'))
+          gaps.push({x:x+n*.5,w:n,kind:style||'vacant',planter:second==='planter',sign})
+          x+=n;continue
+        }
         // A long fascia shows its print at full size, so it needs the larger tile.
         const ground=style==='galbi'||n>11||main===k&&['palace','sejong','happy','medical','blue','cinema','hotel','chilbo','woosung','biz','lg'].includes(info.form)
         const fill=bg||(id<0?servicePalette[code(name)%5]:shops[id][2].slice(1))
         const ink=fg||(id<0||bg?'fff9ed':shops[id][3].slice(1))
         const sign=panel(name,fill,ink,second,title,style,ground?2:1)
+        sign.parts=(attached[name]||[]).map(part=>panel(part,fill,ink))
         const counter=specialty(name)
         if(counter&&[0,1,5,6].includes(shops[id]?.[4]))sign.menu=menus.get(counter[0])
         bays.push({id:id<0?7:id,service:id<0,sign,x:x+n*.5,w:n})

@@ -1,6 +1,6 @@
 import {Instances} from './instances.js'
 import {officeWindow,glasses} from './fittings.js'
-import {Frame,FX,origin,shade} from './mesh.js'
+import {Frame,FX,origin,shade,boards,signFx} from './mesh.js'
 import {shops} from './art.js'
 import {entrance,uniform} from './places.js'
 import {clamp,pointIn,random,TAU} from './space.js'
@@ -16,11 +16,13 @@ const bayKey=(x,z)=>Math.round(x*100)+','+Math.round(z*100)
 // continues in its own background instead of stretching the letters.
 export const signWidth=(w,h)=>Math.min(w,h*6.5)
 export function signBand(m,f,x,y,z,w,h,key){
-  const print=signWidth(w,h),side=(w-print)/2
-  m.wall(f,x,y,z,print,h,white,key,FX.signbox)
+  // A surveyed board keeps the shape it was drawn in.
+  const ratio=boards.get(key),fx=ratio?FX.board:FX.signbox
+  const print=ratio?Math.min(w,h*ratio):signWidth(w,h),side=(w-print)/2
+  m.wall(f,x,y,z,print,h,white,key,fx)
   if(side>=.01)for(const s of [-1,1]){
     const a=x+s*print/2,b=x+s*w/2,l=Math.min(a,b),r=Math.max(a,b)
-    m.quad(f.point(l,y,z),f.point(r,y,z),f.point(r,y+h,z),f.point(l,y+h,z),f.normal(0,0,1),white,key,FX.signbox,.003,1,.006)
+    m.quad(f.point(l,y,z),f.point(r,y,z),f.point(r,y+h,z),f.point(l,y+h,z),f.normal(0,0,1),white,key,fx,.003,1,.006)
   }
   // The face is held in an aluminium box, which shows as a dark trim round
   // the print and as the depth of the sign seen from the side.
@@ -29,8 +31,84 @@ export function signBand(m,f,x,y,z,w,h,key){
   m.box(f,x,y-signTrim,z-.075,w+2*signTrim,h+2*signTrim,.09,0x33383c,0x4b5156)
 }
 export const signTrim=.028
+// A print stands 3 cm proud of whatever carries it (see signBand).
+const proud=.03
+function plate(m,f,x,y,z,w,h,key,back,d=.06){
+  m.box(f,x,y-.03,z-proud-d/2,w+.06,h+.06,d,back,shade(back,.8))
+  m.wall(f,x,y,z,w,h,white,key,FX.board)
+}
+const lantern=(m,f,x,y,z)=>{
+  m.beam(f.point(x,y+.13,z),f.point(x,y+.34,z),.008,black)
+  m.oval(f,x,y,z,.2,.24,.2,0xffd9a2,8,4,FX.light)
+}
+// The band over the glass of a surveyed front.
+function customFascia(m,f,w,door,label,kind){
+  const span=w/2,[first,second,third]=label.parts||[]
+  if(kind==='hall'){
+    // Dark cladding, a white board taller than the band and globe lamps.
+    m.box(f,0,3.286,.147,w-.023,1.272,.385,0x2d3033,chrome)
+    const h=1.6,bw=Math.min(w-.5,h*boards.get(label.key))
+    plate(m,f,0,3.33,.49,bw,h,label.key,0xdcddd6,.1)
+    for(let j=0;j<5;j++){
+      const a=(j-2)*.52
+      m.box(f,a,4.96,.3,.05,.05,.24,0x2d3033)
+      m.oval(f,a,5.08,.42,.23,.23,.23,0xfff6dc,10,5,FX.light)
+    }
+  }else if(kind==='estate9'){
+    m.box(f,0,3.286,.147,w-.023,1.272,.385,0xcfc4ad,chrome)
+    // Red sheets over the door, a yellow pier and a standing banner.
+    const gh=2.02,gw=gh*boards.get(first.key)
+    const gx=clamp(door,-span+gw/2+.1,span-gw/2-.74)
+    plate(m,f,gx,2.49,.47,gw,gh,first.key,0xe9e6df,.08)
+    m.box(f,span-.36,.1,.3,.66,3.36,.3,0xe8b91c)
+    m.wall(f,span-.36,.13,.48,.64,3.3,white,second.key,FX.board)
+    plate(m,f,-span+.42,.14,.37,.6,2.3,third.key,0xb01763)
+  }else{
+    // 배부장찌개: stained timber with a narrow plate and a row of lanterns.
+    m.box(f,0,3.286,.147,w-.023,1.45,.385,0x1d1b1a,0x14110f)
+    const pw=Math.min(w*.4,3.9)
+    plate(m,f,0,3.62,.42,pw,pw/boards.get(third.key),third.key,0x2a211b)
+    const n=Math.max(4,Math.round(w/1.5))
+    for(let j=0;j<n;j++)lantern(m,f,w*((j+.5)/n-.5),4.12,.78)
+  }
+}
+// What a surveyed front carries on the wall of the floor above.
+export function upperFront(m,f,w,sign,detail){
+  if(sign.style==='estate9'){
+    // Channel letters on the stone band.
+    const h=.66,bw=Math.min(w-.3,h*boards.get(sign.key))
+    plate(m,f,0,4.8,.5,bw,h,sign.key,0xd9cfba,.05)
+    return
+  }
+  if(sign.style!=='tavern')return
+  const [first,second]=sign.parts,timber=0x1d1b1a,tile=0x9b907d
+  m.box(f,0,4.74,.25,w-.02,2.72,.5,timber,0x14110f)
+  const eave=y=>{
+    m.quad(f.point(-w/2,y,1.02),f.point(w/2,y,1.02),f.point(w/2,y+.34,.5),f.point(-w/2,y+.34,.5),null,tile)
+    m.wall(f,0,y-.07,1.02,w,.07,shade(tile,.62))
+    if(!detail)return
+    // Ribs of the roll tiles.
+    const ribs=Math.round(w/.23)
+    for(let j=0;j<=ribs;j++){
+      const a=w*(j/ribs-.5)
+      m.beam(f.point(a,y+.01,1.02),f.point(a,y+.35,.5),.022,shade(tile,.8))
+    }
+  }
+  eave(4.5)
+  const pw=Math.min(w*.3,2.7),ph=pw/boards.get(first.key)
+  plate(m,f,-w*.24,5.06,.56,pw,ph,first.key,0x2a211b)
+  plate(m,f,w*.2,5.06,.56,pw,ph,second.key,0x2a211b)
+  eave(5.74)
+  const h=1.3,bw=Math.min(w-.3,h*boards.get(sign.key))
+  signBand(m,f,0,6.1,.62,bw,h,sign.key)
+  if(!detail)return
+  const n=Math.max(4,Math.round(w/1.5))
+  for(let j=0;j<n;j++)lantern(m,f,w*((j+.5)/n-.5),5.36,.8)
+}
 // Canvas colours seen over surveyed shopfronts.
-const awnings={빽다방:0x172f54,보영만두:0xb3262b,깡우동:0x9c3f38,YUM:0x2a66ad,해물포차:0xd98a2b}
+const awnings={빽다방:0x172f54,보영만두:0xb3262b,깡우동:0x9c3f38,YUM:0x2a66ad,해물포차:0xd98a2b,상록회관:0x1c9a58,배부장찌개:0xb5373b}
+// Shop fronts rebuilt piece by piece from the road view.
+const fronts=['hall','estate9','tavern']
 
 // A recessed shop bay. Near corners we taper the returns so an adjoining
 // frontage on the next wall still fits into the actual building footprint.
@@ -39,6 +117,7 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
   const tint=label?.tint??Number.parseInt(hex.slice(1),16)
   const office=!!label&&id===7,board=label?.menu
   const galbi=label?.style==='galbi'
+  const custom=fronts.includes(label?.style)?label.style:''
   const frame=galbi?0x1b1f20:t===0||t===6?0x44312b:t===4?0x3d5348:t===2||t===3?0x59636b:black
   const wall=t===3||t===2?0xe3e9ec:t===1?0x514b3d:0xead9ba
   const rng=random(8113+id*413+Math.floor(f.x*13))
@@ -164,7 +243,8 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
     m.wall(f,0,3.905,.3415,w-.06,.018,0xa7aaa8)
     m.box(f,0,3.33,.345,plate+.14,1.184,.19,shade(tint,.58),shade(tint,.8))
     signBand(m,f,0,3.352,.442,plate,1.14,label.key)
-  }else{
+  }else if(custom)customFascia(m,f,w,x,label,custom)
+  else{
     m.box(f,0,3.286,.147,w-.023,1.272,.385,shade(tint,.61),chrome)
     if(label)signBand(m,f,0,3.317,.402,w-.114,1.201,label.key)
     else m.wall(f,0,3.317,.402,w-.114,1.201,white,'brand'+id,FX.brand)
@@ -176,7 +256,7 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
   }
   m.box(f,0,3.296,.384,w-.038,.039,.119,frame)
   m.box(f,0,4.513,.384,w-.038,.039,.118,shade(frame,1.4))
-  if(t!==2&&t!==3&&id%3!==1)for(let k=-1;k<=1;k++){
+  if(t!==2&&t!==3&&id%3!==1&&!custom)for(let k=-1;k<=1;k++){
     const a=w*k*.3
     m.beam(f.point(a,4.489,.326),f.point(a,4.66,.848),.021,frame)
     m.box(f,a,4.585,.82,.276,.093,.169,frame)
@@ -192,9 +272,11 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
     for(const dir of [-1,1])m.box(f,dir*(span-.164),.066,.154,.317,4.49,.454,0x1544a6)
     m.box(f,0,3.192,.433,w,.127,.769,0x1649b9)
     for(let k=0;k<9;k++)m.box(f,w*(k-4)/9,3.18,.676,.372,.025,.058,white)
-  }else if(['awning','paris','sim','fruit'].includes(label?.style)||[0,1,4,6].includes(t)&&id%5!==2&&!['sub','lobby'].includes(label?.style)){
-    const aw=label?.style==='fruit'?0xab3331:label?.style==='paris'?0x13274f:label?.style==='sim'?tint:label?.style==='awning'?(awnings[label.name]??0x1c4935):t===0?0x9e4230:t===1?0x263f39:t===6?0x5e3a2c:0x69765f
-    const panels=!label&&id%2===0&&t!==1?Math.max(10,Math.floor(w/.307)):6
+  }else if(custom==='estate9'){
+    // No canopy: the sheets on the glass are the whole front.
+  }else if(['awning','paris','sim','fruit','hall','tavern'].includes(label?.style)||[0,1,4,6].includes(t)&&id%5!==2&&!['sub','lobby'].includes(label?.style)){
+    const aw=label?.style==='fruit'?0xab3331:label?.style==='paris'?0x13274f:label?.style==='sim'?tint:label?.style==='awning'||custom?(awnings[label.name]??0x1c4935):t===0?0x9e4230:t===1?0x263f39:t===6?0x5e3a2c:0x69765f
+    const panels=custom==='tavern'?2*Math.round(w/.84):!label&&id%2===0&&t!==1?Math.max(10,Math.floor(w/.307)):6
     for(let j=0;j<panels;j++){
       const a=-span+w*j/panels,b=-span+w*(j+1)/panels
       const c=j%2===1?(panels>6?cream:shade(aw,1.08)):aw
@@ -251,10 +333,10 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
       m.wall(face,0,3.401,.107,1.032,.286,0xdb3024,null,FX.light)
       m.wall(face,0,3.03,.114,.281,1.036,0xdb3024,null,FX.light)
     }
-  }else if(label&&w>6&&id!==7&&id%3&&!galbi){
+  }else if(label&&w>6&&id!==7&&id%3&&!galbi&&!custom){
     const hang=f.move(span-.161,1.085,Math.PI*.5)
     m.box(hang,0,3.491,0,1.45,.59,.126,shade(tint,.52))
-    for(const angle of [0,Math.PI])m.wall(hang.move(0,0,angle),0,3.519,.073,1.401,.533,white,label.key,FX.signbox)
+    for(const angle of [0,Math.PI])m.wall(hang.move(0,0,angle),0,3.519,.073,1.401,.533,white,label.key,signFx(label.key))
     for(const y of [3.56,3.96])m.box(hang,.813,y,0,.51,.053,.053,frame)
   }else if(!label&&id%4!==2){
     const sign=f.move((id%3===0?-1:1)*(span-.147),.918,Math.PI*.5)

@@ -2,6 +2,7 @@ import {mark} from './startup.js'
 import * as T from 'three'
 import {atlas} from './mesh.js'
 import {directory} from './directory.js'
+import {boardShape} from './survey.js'
 import rosterArt from '../data/roster.webp'
 
 const regular='"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",Arial,sans-serif'
@@ -88,6 +89,155 @@ const surveyed={
   '생각의 힘'({fill,text}){
     fill('#f6d31c',0,0,512,100)
     text('생각의 힘',256,53,74,'#161616',440,calli)
+  },
+  // 금곡로197번길 18-37 as it stood in September 2026, west to east.
+  // Words that could not be read on the road view are left off the board
+  // instead of being made up: see the notes in data/README.md.
+  상록회관({fill,text}){
+    fill('#f5f5ef',0,0,300,190)
+    fill('#dfe1d9',0,0,300,3);fill('#dfe1d9',0,187,300,3)
+    text('상록회관',150,86,84,'#1f9b4e',272,head)
+  },
+  미소부동산({ctx,fill,text}){
+    // Channel letters stand on the stone band of the building.
+    fill('#d9cfba',0,0,560,100)
+    for(const u of [140,280,420])fill('#c6bba5',u,0,1.4,100)
+    fill('#c6bba5',0,50,560,1.2)
+    ctx.save();ctx.transform(1,0,-.16,1,9,0)
+    ctx.lineJoin='round';ctx.font='900 64px '+block;ctx.textAlign='center';ctx.textBaseline='middle'
+    ctx.strokeStyle='#f6d532';ctx.lineWidth=7;ctx.strokeText('미소부동산',178,50,318)
+    text('미소부동산',178,50,64,'#d5207a',318,block)
+    ctx.restore()
+    ctx.fillStyle='#1c4fa9';ctx.beginPath();ctx.roundRect(356,10,192,36,5);ctx.fill()
+    text('공인중개사사무소',452,29,25,'#ffe23a',180,block)
+    ctx.font='italic 900 33px '+grot;ctx.textAlign='center';ctx.textBaseline='middle'
+    ctx.strokeStyle='#ffffff';ctx.lineWidth=4;ctx.strokeText('T.295-8945',452,69,186)
+    text('T.295-8945',452,69,33,'#1c4fa9',186,grot,'italic 900')
+  },
+  '미소부동산 창'({ctx,fill,text}){
+    // Six red sheets fill the lights over the door, split by white joints.
+    fill('#f4f1ea',0,0,300,210)
+    const red='#d3222b'
+    for(const [u,v,a,b] of [[0,0,76,102],[80,0,118,102],[202,0,98,102],[0,106,76,104],[80,106,118,104],[202,106,98,104]])fill(red,u,v,a,b)
+    text('상가',38,52,38,'#ffffff',66,block)
+    text('아파트',139,52,40,'#ffffff',106,block)
+    text('토지',251,52,44,'#ffffff',86,block)
+    text('오피',38,138,34,'#ffffff',66,block)
+    text('스텔',38,178,34,'#ffffff',66,block)
+    text('재 테 크',139,124,17,'#ffe9a8',100,block)
+    text('T.295-8945',139,157,22,'#ffffff',108,grot)
+    text('투자상담',139,190,21,'#ffe9a8',104,block)
+    text('상가',231,141,30,'#ffffff',52,block)
+    text('주택',251,182,36,'#ffffff',86,block)
+    ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(280,133,16,0,7);ctx.fill()
+    ctx.strokeStyle=red;ctx.lineWidth=2;ctx.beginPath();ctx.arc(280,133,12.8,0,7);ctx.stroke()
+    text('미소',280,129,9.5,red,22,block)
+    text('부동산',280,140,7,red,22,block)
+  },
+  '미소부동산 기둥'({fill,text}){
+    fill('#f1c21e',0,0,64,330)
+    ;[...'미소부동산'].forEach((c,i)=>text(c,32,40+i*62,52,'#c8242b',56,block))
+  },
+  '미소부동산 세로'({fill,text}){
+    fill('#d61d79',0,0,60,230)
+    ;[...'미소부동산'].forEach((c,i)=>text(c,30,25+i*38,36,'#ffffff',52,block))
+    fill('#ffffff',5,204,50,1.5)
+    text('T.295-8945',30,217,10.5,'#ffffff',52,grot)
+  },
+  굿프라임({fill,text}){
+    fill('#d8cdb7',0,0,330,100)
+    for(const u of [110,220])fill('#c5b9a2',u,0,1.4,100)
+    text('굿프라임',165,52,66,'#5b5249',292,block)
+    text('굿프라임',164,51,66,'#6d635a',292,block)
+  },
+  배부장찌개({ctx,fill,text}){
+    // Stained boards, the name brushed in white round a red seal.
+    fill('#1a1918',0,0,760,100)
+    for(let i=1;i<8;i++)fill('#0d0d0d',i*95+((i*37)%9),0,1.3,100)
+    fill('#2b2826',0,0,760,4);fill('#090909',0,95,760,5)
+    const tag=(s,u,v,w,turn)=>{
+      ctx.save();ctx.translate(u,v);ctx.rotate(turn)
+      fill('#efe9dc',-w/2,-10,w,20);fill('#00000022',-w/2,8,w,2)
+      text(s,0,.5,14.5,'#1b1a19',w-8,calli)
+      ctx.restore()
+    }
+    tag('김치찌개',64,30,66,-.05);tag('동태탕',136,37,56,.035)
+    tag('닭볶음탕',58,62,68,.04);tag('꼬막무침',132,70,66,-.03)
+    text('배부장',282,52,70,'#f7f4ed',196,calli)
+    fill('#c3353a',392,22,56,56)
+    // The four small characters in the seal cannot be read: four pale blocks.
+    for(const [u,v] of [[400,30],[424,30],[400,54],[424,54]]){
+      fill('#f3e4dd',u+3,v+2,14,3);fill('#f3e4dd',u+8,v+2,3,15);fill('#f3e4dd',u+2,v+11,16,2.5)
+    }
+    text('찌개家',556,52,70,'#f7f4ed',200,calli)
+    // Two small plates at the right end; their print is too fine to read.
+    for(const v of [24,55]){
+      fill('#ece6d8',672,v,64,22);fill('#1b1a19',674,v+2,60,18);fill('#ece6d8',676,v+4,56,14)
+      for(let j=0;j<3;j++)fill('#3a3735',682+j*17,v+8,11,6)
+    }
+  },
+  '배부장찌개 현판1'({fill,text}){
+    fill('#2a211b',0,0,420,84);fill('#e8dec6',7,7,406,70)
+    text('대한민국 대표밥집',210,43,43,'#1a1716',380,calli)
+  },
+  '배부장찌개 현판2'({fill,text}){
+    fill('#2a211b',0,0,420,84);fill('#e8dec6',7,7,406,70)
+    text('당신의 단골밥집',210,43,45,'#1a1716',380,calli)
+  },
+  '배부장찌개 현판3'({fill,text}){
+    fill('#2a211b',0,0,560,64);fill('#e6dbc1',6,6,548,52)
+    fill('#b7332f',30,20,24,24);fill('#e6dbc1',36,26,12,12)
+    text('배부장찌개',300,33,36,'#1a1716',420,calli)
+  },
+  '굿프라임 주차장'({ctx,fill,text}){
+    fill('#eef1f3',0,0,440,100)
+    fill('#d5dade',0,0,440,3)
+    ctx.fillStyle='#1b74d3';ctx.beginPath();ctx.roundRect(22,18,64,64,10);ctx.fill()
+    text('P',54,52,56,'#ffffff',50,grot)
+    text('주차장',196,45,62,'#1f6fcf',196,block)
+    text('Parking',196,86,17,'#8fb4de',120,sans,700)
+    text('IN/OUT',356,52,30,'#7f97b2',96,narrow,700)
+    ctx.fillStyle='#d23b3b';ctx.beginPath();ctx.moveTo(407,42);ctx.lineTo(429,42);ctx.lineTo(418,62);ctx.fill()
+    ctx.fillStyle='#ffffff';ctx.beginPath();ctx.moveTo(413,46);ctx.lineTo(423,46);ctx.lineTo(418,55);ctx.fill()
+  },
+  '굿프라임 기둥간판'({ctx,fill,text}){
+    // Three small boards fixed one over another to the pier of the drive.
+    fill('#8d887f',0,0,100,330)
+    fill('#f3f3f0',4,4,92,100)
+    fill('#17181a',30,12,40,40);text('n5',50,33,26,'#f3f3f0',34,grot)
+    text('HAIR ROOM',50,66,12.5,'#17181a',84,sans,700)
+    text('2F',50,86,15,'#17181a',40,grot)
+    fill('#f6f5f0',4,112,92,104)
+    ctx.save();ctx.beginPath();ctx.rect(4,112,92,104);ctx.clip()
+    for(const [c,o] of [['#d9342d',0],['#f2c326',9],['#2458b3',18]]){
+      ctx.fillStyle=c
+      ctx.beginPath();ctx.moveTo(58+o,112);ctx.lineTo(67+o,112);ctx.lineTo(96,141-o);ctx.lineTo(96,150-o);ctx.fill()
+      ctx.beginPath();ctx.moveTo(4,178+o);ctx.lineTo(4,187+o);ctx.lineTo(42-o,216);ctx.lineTo(33-o,216);ctx.fill()
+    }
+    ctx.restore()
+    text('해태',50,150,34,'#d9342d',70,block)
+    text('식육점',50,183,19,'#d9342d',66,block)
+    fill('#c7332c',4,224,92,102)
+    text('마사지',50,244,21,'#ffe23a',82,block)
+    ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(50,274,11,0,7);ctx.fill()
+    text('2F',50,275,13,'#c7332c',20,grot)
+    text('주차장',50,305,22,'#ffffff',82,block)
+  }
+}
+
+// A sign face is lit unevenly by the tubes behind it, and rain leaves faint
+// runs below the cap of its box.
+function weathered(ctx,name,w,h){
+  ctx.shadowColor='transparent'
+  const glow=ctx.createLinearGradient(0,0,0,h)
+  glow.addColorStop(0,'#00000026');glow.addColorStop(.2,'#00000000')
+  glow.addColorStop(.78,'#00000000');glow.addColorStop(1,'#00000030')
+  ctx.fillStyle=glow;ctx.fillRect(0,0,w,h)
+  const seed=code(name)
+  ctx.fillStyle='#1a1a1a10'
+  for(let j=0;j<5;j++){
+    const u=(seed*(37+j*29)+j*113)%(w-12)+6
+    ctx.fillRect(u,0,3+(seed+j)%5,(22+(seed*(j+3))%52)*h/100)
   }
 }
 
@@ -121,7 +271,7 @@ export async function makeDirectoryAtlas(map){
   await roster.decode()
   mark('labelsStart')
   const canvas=document.createElement('canvas')
-  const {entries,rects,width,height}=signLayout(directory(map).panels)
+  const {entries,rects,width,height}=signLayout(directory(map).panels.filter(p=>!p.hd))
   canvas.width=width;canvas.height=height
   const ctx=canvas.getContext('2d',{alpha:false})
   entries.forEach(({key,bg,fg,title,second,style,name},i)=>{
@@ -140,22 +290,8 @@ export async function makeDirectoryAtlas(map){
     const fill=(color,u,v,a,b)=>{ctx.fillStyle=color;ctx.fillRect(u,v,a,b)}
     // A sign face is lit unevenly by the tubes behind it, and rain leaves
     // faint runs below the cap of its box.
-    const weather=()=>{
-      ctx.shadowColor='transparent'
-      const glow=ctx.createLinearGradient(0,0,0,100)
-      glow.addColorStop(0,'#00000026');glow.addColorStop(.2,'#00000000')
-      glow.addColorStop(.78,'#00000000');glow.addColorStop(1,'#00000030')
-      ctx.fillStyle=glow;ctx.fillRect(0,0,512,100)
-      const seed=code(name)
-      for(let j=0;j<5;j++){
-        const u=(seed*(37+j*29)+j*113)%500+6
-        fill('#1a1a1a10',u,0,3+(seed+j)%5,22+(seed*(j+3))%52)
-      }
-    }
-    if(surveyed[name]&&['','lobby','strip','poster'].includes(style)){
-      surveyed[name]({ctx,fill,text})
-      weather()
-    }else if(style==='flag'){
+    const weather=()=>weathered(ctx,name,512,100)
+    if(style==='flag'){
       // 3:2 field. Draw the taegeuk and the four trigrams along the diagonals.
       ctx.translate(256,50);ctx.scale(512/150,1)
       const angle=Math.atan2(2,3)
@@ -403,6 +539,64 @@ export async function makeDirectoryAtlas(map){
   const tex=new T.CanvasTexture(canvas)
   mark('labels')
   tex.anisotropy=4
+  tex.flipY=false
+  return tex
+}
+
+// The fine page: each surveyed board at its own shape, tallest first, in
+// rows. A board keeps a solid edge of its own colour against bleeding.
+const fine=2.25,edge=4
+export function boardLayout(panels,limit=4096){
+  const entries=panels.filter(p=>p.hd).sort((a,b)=>b.hd[1]-a.hd[1]||b.hd[0]-a.hd[0])
+  const shelves=[]
+  let bottom=0
+  const rects=entries.map(({hd:[w,h]})=>{
+    const a=2*Math.ceil(w*fine/2)+2*edge,b=2*Math.ceil(h*fine/2)+2*edge
+    let line=shelves.find(r=>r.x+a<=limit&&r.h>=b)
+    if(!line){line={x:0,y:bottom,h:b};shelves.push(line);bottom+=b}
+    const rect=[line.x,line.y,a,b]
+    line.x+=a
+    return rect
+  })
+  const height=Math.max(16,Math.ceil(bottom/16)*16)
+  if(height>limit||rects.some(r=>r[2]>limit))throw Error('Board page overflow')
+  return {entries,rects,width:limit,height}
+}
+export async function makeBoardAtlas(map){
+  const {entries,rects,width,height}=boardLayout(directory(map).panels)
+  const canvas=document.createElement('canvas')
+  canvas.width=width;canvas.height=height
+  const ctx=canvas.getContext('2d',{alpha:false})
+  ctx.fillStyle='#202224';ctx.fillRect(0,0,width,height)
+  entries.forEach(({key,bg,fg,name,hd:[w,h]},i)=>{
+    const [x,y,a,b]=rects[i]
+    atlas[key]=[x+edge+.5,y+edge+.5,a-2*edge-1,b-2*edge-1].map((n,j)=>Math.round(n*65535/(j%2?height:width)))
+    const text=(s,u,v,size,ink=fg,max=w-40,font=regular,weight=900)=>{
+      ctx.font=weight+' '+size+'px '+font;ctx.fillStyle=ink
+      ctx.textAlign='center';ctx.textBaseline='middle'
+      ctx.fillText(s,u,v,max)
+    }
+    const fill=(color,u,v,c,d)=>{ctx.fillStyle=color;ctx.fillRect(u,v,c,d)}
+    ctx.save();ctx.translate(x,y)
+    ctx.beginPath();ctx.rect(0,0,a,b);ctx.clip()
+    // Paint past the board into its margin, then keep the drawing inside.
+    ctx.translate(edge,edge);ctx.scale((a-2*edge)/w,(b-2*edge)/h)
+    ctx.save()
+    if(surveyed[name])surveyed[name]({ctx,fill,text})
+    else{fill(bg,0,0,w,h);text(name,w/2,h/2,h*.6)}
+    ctx.restore()
+    weathered(ctx,name,w,h)
+    // Carry the outermost pixels of the drawing into the margin.
+    ctx.restore()
+    for(const [sx,sy,sw,sh,dx,dy,dw,dh] of [
+      [x+edge,y+edge,a-2*edge,1,x+edge,y,a-2*edge,edge],
+      [x+edge,y+b-edge-1,a-2*edge,1,x+edge,y+b-edge,a-2*edge,edge],
+      [x+edge,y,1,b,x,y,edge,b],
+      [x+a-edge-1,y,1,b,x+a-edge,y,edge,b]])ctx.drawImage(canvas,sx,sy,sw,sh,dx,dy,dw,dh)
+  })
+  const tex=new T.CanvasTexture(canvas)
+  mark('boards')
+  tex.anisotropy=8
   tex.flipY=false
   return tex
 }

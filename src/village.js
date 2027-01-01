@@ -1,8 +1,8 @@
-import {FX,shade} from './mesh.js'
+import {FX,shade,signFx} from './mesh.js'
 
 const white=0xffffff,cream=0xeeeae0,black=0x273336,steel=0x556061
 const glass=0x396071,grout=0xc9c6be,pink=0xc6a4a0,brick=0x9b5845,bronze=0x467570
-const panel=(m,f,x,y,z,w,h,tile)=>m.wall(f,x,y,z,w,h,white,tile.key,FX.signbox)
+const panel=(m,f,x,y,z,w,h,tile)=>m.wall(f,x,y,z,w,h,white,tile.key,signFx(tile.key))
 const wall=(m,f,x,y,z,w,h,c)=>m.wall(f,x,y,z,w,h,c,null,FX.panel,Math.round(w/.814),Math.round(h/.425))
 const brickwork=(m,f,x,y,z,w,h)=>m.wall(f,x,y,z,w,h,brick,null,FX.brick,Math.round(w/.247),Math.round(h/.086))
 function roundel(m,f,x,y,z,r,c,n=20){

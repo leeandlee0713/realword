@@ -7,7 +7,7 @@ export function bakedTextures(){
   Object.assign(atlas,manifest.rects)
   const banks=globalThis.realwordBanks
   delete globalThis.realwordBanks
-  return ['surfaces','stores','signs'].map(async key=>{
+  return ['surfaces','stores','signs','boards'].map(async key=>{
     const image=banks?.[key]
     if(!image)throw Error('Missing texture bank '+key)
     await image.decode()

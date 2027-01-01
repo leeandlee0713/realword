@@ -1,6 +1,6 @@
 // Seosuwon-ro 617beon-gil. Local frames follow the turn between the
 // elementary school and the old high-rise estate, with north at -z.
-import {FX,Frame} from './mesh.js'
+import {FX,Frame,signFx} from './mesh.js'
 export const northGate=new Frame(198.462,-588.822,.86725,-.49786)
 export const gangnamEntry=new Frame(400.513,-551.709,-.356,-.93448)
 const road=new Frame(417.89,-556.88,.356,.93448)
@@ -10,7 +10,7 @@ const course=new Frame(301.739,-657.52,Math.cos(.989),Math.sin(.989))
 const chalk=0xe9e7da,canary=0xf6bf3d,steel=0x8a8e86,wall=0xa5634a
 const route=[[165.1,-524.9],[170.5,-540.3],[191.1,-577.1],[238.5,-604.3],[306.1,-617.7],[330.041,-629.869]]
 const tactile=[[171.44,-541.978],[190.83,-577.15],[238.47,-604.25],[306.315,-617.63]]
-const label=(m,f,x,y,z,w,h,sign)=>m.wall(f,x,y,z,w,h,0xffffff,sign.key,FX.signbox)
+const label=(m,f,x,y,z,w,h,sign)=>m.wall(f,x,y,z,w,h,0xffffff,sign.key,signFx(sign.key))
 function hump(m,f,w,d,y){
   m.floor(f,0,y,0,d,w,0xf3eddf)
   const n=Math.max(7,Math.round(w/.62)),h=w/n

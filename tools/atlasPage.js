@@ -2,7 +2,7 @@
 import map from '../data/geumgok.json'
 import {makeAtlas} from '../src/art.js'
 import {makeRetailAtlas} from '../src/retailArt.js'
-import {makeDirectoryAtlas} from '../src/localArt.js'
+import {makeDirectoryAtlas,makeBoardAtlas} from '../src/localArt.js'
 import {atlas} from '../src/mesh.js'
 const item=document.querySelector('output')
 async function send(name,body){
@@ -11,7 +11,7 @@ async function send(name,body){
 }
 async function bake(){
   document.querySelector('button').disabled=true
-  const stages=[['surfaces',makeAtlas,.852],['stores',makeRetailAtlas,.839],['signs',makeDirectoryAtlas,1]]
+  const stages=[['surfaces',makeAtlas,.852],['stores',makeRetailAtlas,.839],['signs',makeDirectoryAtlas,1],['boards',makeBoardAtlas,.93]]
   const done=[]
   for(const [key,draw,q] of stages){
     item.textContent=done.join('\n')+'\n'+key+' 준비 중'

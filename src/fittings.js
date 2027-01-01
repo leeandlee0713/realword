@@ -1,4 +1,4 @@
-import {FX,shade} from './mesh.js'
+import {FX,shade,signFx} from './mesh.js'
 import {serviceType} from './specialties.js'
 
 const walnut=0x674935,iron=0x24272b,warm=0xf6ebe0,metal=0xadb3b3
@@ -74,11 +74,11 @@ export function officeWindow(m,f,w,depth,left,right,x,label){
     m.wall(lift,.957,1.16,.118,.144,.381,iron)
     for(const y of [1.252,1.421])m.wall(lift,.959,y,.124,.045,.052,0xe5bb76,null,FX.light)
     m.box(base,-order*span*.272,1.248,.074,Math.min(2.28,span*.388),1.017,.079,label.tint)
-    m.wall(base,-order*span*.272,1.413,.121,Math.min(2.22,span*.377),.702,warm,label.key,FX.local)
+    m.wall(base,-order*span*.272,1.413,.121,Math.min(2.22,span*.377),.702,warm,label.key,signFx(label.key,FX.local))
   }else if(style==='gym'){
     m.wall(base,0,.491,.038,span*.91,2.192,0x48555e,'street',FX.ribbon,3,1)
     gear(m,base,0,.136,.414)
-    m.wall(base,0,2.678,.046,span*.54,.452,warm,label.key,FX.local)
+    m.wall(base,0,2.678,.046,span*.54,.452,warm,label.key,signFx(label.key,FX.local))
   }else if(style==='realty'){
     listings(m,base,0,.85,.183,Math.min(4.7,span*.79),1.591,4)
     const u=(w*.5-1.047)*order

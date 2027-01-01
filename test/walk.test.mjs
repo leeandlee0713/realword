@@ -1439,6 +1439,65 @@ test('the lanes behind 금곡로 keep the shop order and car park entries seen o
     assert.ok(doors.some(d=>d.name===name),name)
 })
 
+test('surveyed boards keep their own shape on a fine page and 18-37 follows the road view',async()=>{
+  const {directory}=await import('../src/directory.js')
+  const {addressBlock}=await import('../src/blocks.js')
+  const {boardLayout,signLayout}=await import('../src/localArt.js')
+  const {boardShape,attached}=await import('../src/survey.js')
+  const {boards,FX}=await import('../src/mesh.js')
+  const {signBand,signTrim}=await import('../src/storefront.js')
+  const plans=directory(map)
+  const fine=plans.panels.filter(p=>p.hd)
+  // Every drawn board is hung somewhere, and none is left in the coarse atlas.
+  for(const name of Object.keys(boardShape))assert.ok(fine.some(p=>p.name===name),name)
+  for(const p of fine)assert.equal(boards.get(p.key),p.hd[0]/p.hd[1])
+  const {rects,entries,width,height}=boardLayout(plans.panels)
+  assert.equal(entries.length,fine.length)
+  assert.ok(height<=4096&&width<=4096)
+  rects.forEach(([x,y,w,h],i)=>{
+    assert.ok(x>=0&&y>=0&&x+w<=width&&y+h<=height)
+    // At least twice the linear detail of a large tile in the shared atlas.
+    // The print inside its 4 px edge keeps the drawn shape to within 1 %.
+    const shape=entries[i].hd[0]/entries[i].hd[1]
+    assert.ok(h>=2*entries[i].hd[1]&&Math.abs((w-8)/(h-8)/shape-1)<.01)
+    for(let j=0;j<i;j++){
+      const [a,b,c,d]=rects[j]
+      assert.ok(x>=a+c||a>=x+w||y>=b+d||b>=y+h,'boards overlap')
+    }
+  })
+  // A board print is as long as its own drawing, not the usual five to one.
+  const wide=fine.find(p=>p.name==='배부장찌개'),band=new MeshData()
+  signBand(band,new Frame(0,0,1,0),0,0,0,30,1,wide.key)
+  const xs=[]
+  for(let i=0;i<12;i+=3)xs.push(band.p[i])
+  assert.ok(Math.abs(Math.max(...xs)-Math.min(...xs)-7.6)<1e-6)
+  assert.ok(signTrim>0)
+  const index=map.buildings.findIndex(row=>row[5]==='금곡로197번길 18-37'),plan=plans.buildings[index]
+  const face=plan.faces[0]
+  const run=[...face.bays.map(b=>[b.x,b.sign.name]),...face.gaps.map(g=>[g.x,'('+g.kind+')'])].sort((a,b)=>a[0]-b[0]).map(r=>r[1])
+  assert.deepEqual(run,['상록회관','미소부동산','굿프라임','배부장찌개','(drive)'])
+  assert.equal(face.gaps[0].sign.name,'굿프라임 주차장')
+  for(const [name,parts] of Object.entries(attached)){
+    const owner=name==='굿프라임 주차장'?face.gaps[0].sign:face.bays.find(b=>b.sign.name===name).sign
+    assert.deepEqual(owner.parts.map(p=>p.name),parts)
+    assert.ok(owner.parts.every(p=>p.hd))
+  }
+  assert.ok(Math.abs([...face.bays,...face.gaps].reduce((s,b)=>s+b.w,0)-face.w)<1e-6)
+  assert.equal(doors.filter(d=>d.building===index&&d.face===0).length,face.bays.length)
+  for(const name of ['한신우동','해태식육점','배부장찌개','상록회관'])assert.ok(doors.some(d=>d.name===name),name)
+  for(const detail of [true,false]){
+    const m=new MeshData(),glass=new MeshData()
+    addressBlock(m,glass,map.buildings[index],index,plan,detail,plans.street)
+    assert.ok(m.p.every(Number.isFinite)&&glass.p.every(Number.isFinite))
+    assert.ok(m.indices.every(i=>i>=0&&i<m.p.length/3))
+    // The front carries prints from the fine page.
+    let fineQuads=0
+    for(let i=3;i<m.c.length;i+=4)if(m.c[i]===FX.board)fineQuads++
+    assert.ok(fineQuads>=(detail?36:12),'fine prints '+fineQuads)
+  }
+  assert.ok(signLayout(plans.panels.filter(p=>!p.hd)).entries.every(e=>!e.hd))
+})
+
 test('a planted foot stays where it lands at every walking pace and height',async()=>{
   const {SWING,RUN_SWING,LEG,footfall,cycle}=await import('../src/gait.js')
   const {readFile}=await import('node:fs/promises')

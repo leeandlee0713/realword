@@ -166,7 +166,11 @@ const locations=[
   // Names on a back face come from the shop register and were not seen.
   ['금곡로197번길 18-23',0,[['숯불집',23,'','',9],['호매실스포마트',2,'','',5],['보영만두',20,'f5f3ee','c4232b',8,'','보영만두','awning'],['해피라움블루',-1,'3b3d40','f4f3ee',5],['깡우동',6,'9a9c99','ffffff',11,'','깡우동','awning']],[[2,'포차천국'],[3,'더메이커짐']],'ribbon',2,[['명품수제어묵고로케',8],['쏘삼208',14]]],
   ['금곡로197번길 18-24',2,[['해물포차',14,'','',10,'','해물포차','awning'],['호매실 애비뉴 8번가',-1,'e2d8c2','9c2a23',4.5,'','애비뉴8번가'],['YUM',17,'3fc4ae','ffffff',7,'','YUM','awning'],['세븐일레븐',10,'f4f3f1','19634e',7,'','7-ELEVEN','seven'],['',0,'','',5,'','','drive']],[[2,'Whisky on the Rock'],[2,'명륜진사갈비'],[3,'하우스짐'],[4,'수원센트럴요양병원']],'ribbon',1,[['홍천맛소',23],['동네포차주민',22]]],
-  ['금곡로197번길 18-37',0,[['배부장찌개',14],['한신우동',6],['해태식육점',18],['미소부동산',-1]],[[2,'엔오헤어룸'],[4,'코드뮤직']]],
+  // Face 0 from the west: 상록회관, 미소부동산, the hall of the building,
+  // 배부장찌개 and the way in to the car park. 한신우동 and 해태식육점 are
+  // registered here but stand off this face (해태식육점 is signed on the pier
+  // of the drive), so they are kept on the back.
+  ['금곡로197번길 18-37',0,[['상록회관',23,'f5f5ef','1f9b4e',4.2,'','상록회관','hall'],['미소부동산',-1,'d9cfba','d5207a',4.2,'','미소부동산','estate9'],['굿프라임',-1,'d8cdb7','5b5249',3],['배부장찌개',14,'1a1918','f7f4ed',10.5,'','배부장찌개','tavern'],['',0,'','',6.7,'','굿프라임 주차장','drive']],[],'ribbon',2,[['한신우동',6],['해태식육점',18]]],
   ['금곡로197번길 18-39',0,[['라라약국',3],['초밥본연',22],['가보칼국수',6],['대성유통과일',18]],[],'medical',3,[['타코의정석',20],['무인치즈실내복',13],['미상주먹김밥',21]]],
   // Face 3 looks across 금곡로197번길 to 우주선공원. Widths are metres
   // measured from the road view at (449,-233): a brick-red corner unit, two
@@ -215,6 +219,14 @@ for(const [address,main,list,signs=[],form='ribbon',back,more] of locations){
   boulevard[address]={main,sides,bands,form}
   // Registered at this address but not on either surveyed face.
   if(address==='금곡로197번길 78')sides[3]=[['김바비네',20]]
+  // Letters on the dark cladding over 상록회관 and the hair salon signed on
+  // the pier; 코드뮤직 is from the register and was not seen.
+  if(address==='금곡로197번길 18-37')bands.push(
+    [2,2,25,'H-BAR','33373a','f3f3ef','',.42,0,.4],
+    [3,2,25,'Modern-Bar','33373a','f3f3ef','',.3,0,.18],
+    [2,77,21,'엔오헤어룸','f3f3f0','17181a','n5 HAIR ROOM  2F',.373,0,.1],
+    [4,60,30,'코드뮤직','28617d','fffdf2'],
+  )
   if(address==='금곡로 193')bands.push(
     [2,22,33,'BLUE MOON','12203c','d9dce6','블루문    2F',.426],
     [3,23,36,'SECRET ROOM  3F','171e27','eae2c7','',.285],

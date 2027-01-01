@@ -8,7 +8,7 @@ import {makeAtlas} from './art.js'
 import portraits from '../data/residents.webp'
 import treeArt from '../data/branches.webp'
 import {makeRetailAtlas} from './retailArt.js'
-import {makeDirectoryAtlas} from './localArt.js'
+import {makeDirectoryAtlas,makeBoardAtlas} from './localArt.js'
 import {bakedTextures} from './baked.js'
 import {vertex,fragment,depth,skyV,skyF} from './shaders.js'
 import {random,clamp} from './space.js'
@@ -34,8 +34,8 @@ export async function createRenderer(canvas,map){
   let targetGroup=outside
   camera.rotation.order='YXZ'
   const loader=new T.TextureLoader()
-  const [streetTextures,stores,letteringTexture]=BAKED_TEXTURES?bakedTextures():[makeAtlas(map),makeRetailAtlas(),makeDirectoryAtlas(map)]
-  const textures=Promise.all([streetTextures,stores,loader.loadAsync(portraits),loader.loadAsync(balconyArt),loader.loadAsync(rearArt),letteringTexture,loader.loadAsync(treeArt)])
+  const [streetTextures,stores,letteringTexture,boardTexture]=BAKED_TEXTURES?bakedTextures():[makeAtlas(map),makeRetailAtlas(),makeDirectoryAtlas(map),makeBoardAtlas(map)]
+  const textures=Promise.all([streetTextures,stores,loader.loadAsync(portraits),loader.loadAsync(balconyArt),loader.loadAsync(rearArt),letteringTexture,loader.loadAsync(treeArt),boardTexture])
   const shadowCamera=new T.OrthographicCamera(-49,49,49,-49,.15,260)
   shadowCamera.layers.set(1)
   const small=matchMedia('(pointer:coarse)').matches
@@ -54,6 +54,7 @@ export async function createRenderer(canvas,map){
   uniforms.boughs={value:null}
   uniforms.clockHands={value:new T.Vector2()}
   uniforms.localSigns={value:null}
+  uniforms.surveyBoards={value:null}
   uniforms.faces={value:null}
   uniforms.balconies={value:null};uniforms.rearWindows={value:null}
   const lighting=lightField(map)
@@ -111,7 +112,7 @@ export async function createRenderer(canvas,map){
     glass:mat({defines:{OVERLAY:1},transparent:true,depthWrite:false,forceSinglePass:true}),
     shade:mat({defines:{OVERLAY:1},transparent:true,depthWrite:false,forceSinglePass:true}),
     halo:mat({defines:{OVERLAY:1},transparent:true,depthWrite:false,blending:T.AdditiveBlending,forceSinglePass:true}),
-    depth:mat({defines:{ZONLY:1},fragmentShader:depth,colorWrite:false,uniforms:{boughs:uniforms.boughs,atlas:uniforms.atlas,localSigns:uniforms.localSigns,retail:uniforms.retail,clockTime:uniforms.clockTime}}),
+    depth:mat({defines:{ZONLY:1},fragmentShader:depth,colorWrite:false,uniforms:{boughs:uniforms.boughs,atlas:uniforms.atlas,localSigns:uniforms.localSigns,surveyBoards:uniforms.surveyBoards,retail:uniforms.retail,clockTime:uniforms.clockTime}}),
   }
   const sky=new T.Mesh(new T.BoxGeometry(2,2,2),mat({vertexShader:skyV,fragmentShader:skyF,depthWrite:false,side:T.BackSide}))
   sky.frustumCulled=false;sky.renderOrder=100; scene.add(sky)
@@ -151,9 +152,10 @@ export async function createRenderer(canvas,map){
   })
   warmup.removeFromParent()
   mark('compile')
-  const [atlas,retail,faces,balconies,rearWindows,lettering,branches]=await textures
+  const [atlas,retail,faces,balconies,rearWindows,lettering,branches,surveyBoards]=await textures
   mark('textures')
   uniforms.localSigns.value=lettering
+  uniforms.surveyBoards.value=surveyBoards
   branches.flipY=false
   branches.anisotropy=2
   uniforms.boughs.value=branches
