@@ -1,5 +1,6 @@
 import {walkSpan,underDeck} from './overpass.js'
 import {angleDiff,clamp,rad,lerp} from './space.js'
+import {cycle} from './gait.js'
 export const places=[
   ['금곡로 상가거리',212.2,6.7,65,'금곡로'],
   ['금곡동 행정복지센터',179.8,108.5,155,'금곡로196번길'],
@@ -65,7 +66,7 @@ export class Walker{
     this.travel+=d
     this.step=lerp(this.step,Math.min(1,speed*.62),1-Math.exp(-dt*14))
     this.run=lerp(this.run,clamp((speed-2.6)/3.2,0,1),1-Math.exp(-dt*8))
-    this.phase+=d*(3.85-1.07*this.run)
+    this.phase+=cycle(d,this.step,this.run)
     return d
   }
   camera(camera,dt,reduceMotion=false){

@@ -50,7 +50,7 @@ void main(){
     float wave=sin(phase)*stride;
     float side=mod(joint,2.)<.5?-1.:1.;
     float angle=wave*side;
-    float swing=.43+.25*run;
+    float swing=.5+.25*run; // gait.js paces the walk cycle from these two numbers
     float bob=(.016*cos(phase*2.)-.018)*stride+.019*run;
     if(joint>0.5 && joint<4.5){
       float knee=stride*(.10+(.49+.7*run)*pow(max(0.,cos(phase)*side),2.));

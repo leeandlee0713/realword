@@ -240,8 +240,11 @@ export function streets(world,map){
   },291)
   const glow=make(m=>{for(let i=0;i<2;i++)m.wall(o.move(0,0,i*Math.PI/2),0,-1.79,0,3.58,3.58,white,'glow',FX.glow)},365,world.materials.halo,false)
   const rand=random(93448)
+  // Six models stand for every tree, so each one also gets its own crown
+  // proportions. A separate sequence leaves the planted species as they were.
+  const vary=random(51977)
   const items=[...map.objects,...map.forest.map(([x,z])=>[4,x,z,1,0 ]),...campusTrees].map(([t,x,z,dx,dz,growth],i)=>({
-    t,x,z,dx,dz,i,yaw:-Math.atan2(dz,dx),a:rand()*TAU,
+    t,x,z,dx,dz,i,yaw:-Math.atan2(dz,dx),a:rand()*TAU,wide:.82+vary()*.36,deep:.82+vary()*.36,tall:.93+vary()*.16,
     rail:railing(t,x,z,dx,dz,i),
     type:t===2?2:t===4&&x>334&&x<475&&z<-205&&z> -280&&i%5<2?5:t===4&&i%5===0?5:[0,1,3,4,0,3][Math.floor(rand()*6)],
     scale:growth||(t===4?.75+rand()*.84:.86+rand()*.29)
@@ -250,7 +253,7 @@ export function streets(world,map){
     shore(px,pz,low)
     for(const p of pools)p.reset()
     parkHedges(hedge,px,pz)
-    for(const {t,x,z,dx,dz,yaw,type,scale,a,i,rail} of items){
+    for(const {t,x,z,dx,dz,yaw,type,scale,a,i,rail,wide,deep,tall} of items){
       const d2=(x-px)**2+(z-pz)**2
       if(d2>(low?240:390)**2)continue
       if(t===1){
@@ -263,7 +266,7 @@ export function streets(world,map){
         if(d2<106**2)seats.place(x,z,yaw)
       }else{
         const close=d2<(low?38:77)**2
-        ;(close?nearTrees:farTrees)[type].place(x,z,a,scale,.04)
+        ;(close?nearTrees:farTrees)[type].place(x,z,a,scale*tall,.04,wide/tall,deep/tall)
         if(d2>111**2)continue
         if(t!==4)bed.place(x,z,yaw,1,.052)
         if(d2<79**2){

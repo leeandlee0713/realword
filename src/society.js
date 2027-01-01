@@ -3,6 +3,7 @@ import {pedestrianSignal} from './signals.js'
 import {Navigation} from './navigation.js'
 import {random,Track,TAU,angleDiff,clamp,distance,lerp} from './space.js'
 import {places} from './motion.js'
+import {cycle} from './gait.js'
 const given='지민 지안 지우 윤서 하린 준호 태윤 민서 현주 소윤 도윤 가온 민준 수빈 민경 정민 지훈 동현 태호 이현 서우 예슬 정우 지은 정호 소리 서준 은호 단비 찬영 하늘 소영 민수 시은 다솔 수현 현수 정윤 지석 민지 한별 정훈 승우 재희 수아 주혁 지후 경호 현정 연우 선우 채원 은정 혜원 준서 다원 동욱 정아 승현 서연 주원 우진 미정 상우 서진 유진'.split(' ')
 const family='김이박최정한장임유홍나오고문배강서양조권강조송진신류'
 const hobbies=[
@@ -491,7 +492,7 @@ export class Society{
       const moved=Math.hypot(a.x-oldX,a.z-oldZ)
       a.move=lerp(a.move,Math.min(1,moved/Math.max(.001,dt)*.69),1-Math.exp(-dt*11))
       a.effort=lerp(a.effort,moved>dt*2.2?1:0,1-Math.exp(-dt*7))
-      a.phase+=Math.min(.37,moved)*4.31
+      a.phase+=cycle(Math.min(.37,moved),a.move,a.effort,a.scale)
       a.renderPose=gesture(a,dt)
       if(d<1.3&&player.vulnerable!==false&&player.pose!==2&&!(player.lift>.57)){
         const dx=player.x-a.x,dz=player.z-a.z,range=Math.hypot(dx,dz)

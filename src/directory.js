@@ -39,8 +39,8 @@ export function directory(map){
       let x=-w*.5
       for(const [name,id,bg,fg,width=7,second,title,style] of list){
         const n=w*width/weight
-        // A nameless entry is a closed stretch of wall with no door or sign.
-        if(!name){gaps.push({x:x+n*.5,w:n});x+=n;continue}
+        // A nameless entry is frontage with no door or sign of its own.
+        if(!name){gaps.push({x:x+n*.5,w:n,kind:style||'vacant',planter:second==='planter'});x+=n;continue}
         // A long fascia shows its print at full size, so it needs the larger tile.
         const ground=style==='galbi'||n>11||main===k&&['palace','sejong','happy','medical','blue','cinema','hotel','chilbo','woosung','biz','lg'].includes(info.form)
         const fill=bg||(id<0?servicePalette[code(name)%5]:shops[id][2].slice(1))

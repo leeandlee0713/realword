@@ -159,18 +159,25 @@ const locations=[
   ['금곡로197번길 17-10',0,[['로얄프라임호텔',-1,'242426','eddebd',16,'ROYAL PRIME HOTEL','로얄프라임호텔','lobby']],[],'hotel'],
   ['금곡로197번길 70',2,[['새봄약국',11],['세인트마리 여성병원',-1],['카페왈츠',17]],[[2,'세인트마리 여성병원']],'medical'],
   ['금곡로197번길 18-20',1,[['동광부동산',-1],['동광뷰웰',-1],['인생닭발',21],['프롬데이',13]],[],'towers'],
-  ['금곡로197번길 18-23',0,[['깡우동',6],['호매실스포마트',2],['숯불집',23],['명품수제어묵고로케',8],['쏘삼208',14]],[[2,'포차천국'],[3,'더메이커짐']]],
-  ['금곡로197번길 18-24',2,[['세븐일레븐',2],['해물포차',14],['홍천맛소',23],['동네포차주민',22]],[[2,'명륜진사갈비'],[3,'하우스짐'],[4,'수원센트럴요양병원']]],
+  // Walked on the September 2026 road view, listed left to right as seen
+  // from the street. A nameless entry is frontage without a shop to enter:
+  // its eighth field says what stands there ('vacant', 'terra' or 'drive')
+  // and 'planter' in the sixth puts a raised timber bed in front of it.
+  // Names on a back face come from the shop register and were not seen.
+  ['금곡로197번길 18-23',0,[['숯불집',23,'','',9],['호매실스포마트',2,'','',5],['보영만두',20,'f5f3ee','c4232b',8,'','보영만두','awning'],['해피라움블루',-1,'3b3d40','f4f3ee',5],['깡우동',6,'9a9c99','ffffff',11,'','깡우동','awning']],[[2,'포차천국'],[3,'더메이커짐']],'ribbon',2,[['명품수제어묵고로케',8],['쏘삼208',14]]],
+  ['금곡로197번길 18-24',2,[['해물포차',14,'','',10,'','해물포차','awning'],['호매실 애비뉴 8번가',-1,'e2d8c2','9c2a23',4.5,'','애비뉴8번가'],['YUM',17,'3fc4ae','ffffff',7,'','YUM','awning'],['세븐일레븐',10,'f4f3f1','19634e',7,'','7-ELEVEN','seven'],['',0,'','',5,'','','drive']],[[2,'Whisky on the Rock'],[2,'명륜진사갈비'],[3,'하우스짐'],[4,'수원센트럴요양병원']],'ribbon',1,[['홍천맛소',23],['동네포차주민',22]]],
   ['금곡로197번길 18-37',0,[['배부장찌개',14],['한신우동',6],['해태식육점',18],['미소부동산',-1]],[[2,'엔오헤어룸'],[4,'코드뮤직']]],
   ['금곡로197번길 18-39',0,[['라라약국',3],['초밥본연',22],['가보칼국수',6],['대성유통과일',18]],[],'medical',3,[['타코의정석',20],['무인치즈실내복',13],['미상주먹김밥',21]]],
-  // Face 3 looks across 금곡로197번길 to 우주선공원. An empty name is a
-  // closed podium wall; only unit 115 is surveyed there, and its position
-  // along the wall is estimated from the road view standpoint.
-  ['금곡로197번길 18-73',1,[['밀가든',6],['LOFT 153',-1]],[],'towers',3,[['',0,'','',19.5],['화춘연가',6,'6a2a20','f7e6c8',15,'호 매 실 본 점','화 춘 연 가','galbi'],['',0,'','',19.5]]],
+  // Face 3 looks across 금곡로197번길 to 우주선공원. Widths are metres
+  // measured from the road view at (449,-233): a brick-red corner unit, two
+  // glazed units with nothing let, 화춘연가, then one more glazed unit.
+  ['금곡로197번길 18-73',1,[['밀가든',6],['LOFT 153',-1]],[],'towers',3,[['',0,'','',12.5,'planter','','terra'],['',0,'','',20.9,'planter','','vacant'],['화춘연가',6,'8f2d2b','ffffff',12.4,'','화춘연가','galbi'],['',0,'','',8.2,'planter','','vacant']]],
   ['금곡로197번길 18-82',1,[['요거트월드',17],['아이스가챠',2],['제릿',13],['아주리센 테라스파크',-1],['네일라벨',-1]],[],'towers'],
   ['금곡로197번길 23',4,[['스카이시티',-1]],[[2,'수 풀']],'garage'],
   ['금곡로197번길 28',3,[['달리는커피',1],['천해수산',6],['에이스카운티부동산',-1],['그냥포차',22]],[],'towers'],
-  ['금곡로197번길 78',0,[['갈비꽃',14],['김바비네',20],['카페더온',9]],[[2,'롤링파스타'],[2,'사계진미']]],
+  // South face from the west: 갈비꽃, the stair hall, an unlet unit and the
+  // car park ramp. The park side is listed from the east.
+  ['금곡로197번길 78',0,[['갈비꽃',14,'ece3cf','2b2422',10],['세인트폴프라자',-1,'4a4744','f3eee2',3.5],['',0,'','',8.3,'','','vacant'],['',0,'','',5.5,'','','drive']],[[2,'하비맥주'],[2,'롤링파스타'],[3,'사계진미']],'ribbon',2,[['',0,'','',7,'','','vacant'],['카페더온',9,'f3e7b5','3b3a33',5.5,'','cafe theonn'],['',0,'','',13.5,'','','vacant']]],
   ['금곡로196번길 15',2,[['열두달달',17],['헬로블룸',4],['커피브라더',9],['노가리앤비어',14],['유어미에스테틱',-1]],[],'towers'],
   ['금곡로196번길 35',0,[['미스트짐',-1],['참조은약국',3],['호매실 더리브 스타일',-1],['모크몽',13]],[[2,'바디키 필라테스']],'towers'],
   ['금곡로196번길 61',0,[['메가MGC커피',9,'ffce2c','2a211c'],['안경을부탁해',5],['팡드슈',0],['본도시락',6]],[[2,'하얀모자 명인뷔페'],[3,'메카코딩학원']]],
@@ -206,6 +213,8 @@ for(const [address,main,list,signs=[],form='ribbon',back,more] of locations){
     return [floor,offset,count===1?Math.min(75,17+title.length*4):37,title,bg,ink]
   })
   boulevard[address]={main,sides,bands,form}
+  // Registered at this address but not on either surveyed face.
+  if(address==='금곡로197번길 78')sides[3]=[['김바비네',20]]
   if(address==='금곡로 193')bands.push(
     [2,22,33,'BLUE MOON','12203c','d9dce6','블루문    2F',.426],
     [3,23,36,'SECRET ROOM  3F','171e27','eae2c7','',.285],

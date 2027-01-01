@@ -2,6 +2,7 @@ import {FX,shade,Frame} from './mesh.js'
 import {mainArcade} from './village.js'
 import {beginBay} from './facadeVisibility.js'
 import {recess,signBand} from './storefront.js'
+import {gapFront} from './frontGaps.js'
 import {shops} from './art.js'
 import {heightOf} from './directory.js'
 
@@ -287,38 +288,12 @@ function service(m,f,w,id,detail,street,garage){
   }
 }
 
-// Closed podium frontage with no shop: pale cladding over a dark plinth,
-// slim black-framed fixed lights with a row of top-hung vents, and every
-// third module a grey panel with a louvred plant-room grille.
-function podiumWall(m,f,w,detail){
-  const pale=0xe6e5e0,grey=0xa4a8a8,ink=0x1b1f20,louvre=0x24292b
-  skin(m,f,0,.01,0,w,4.6,pale,1.21,.575)
-  m.wall(f,0,.02,.03,w,.36,0x4a4c4d)
-  const n=Math.max(1,Math.round(w/3.25)),bay=w/n
-  for(let i=0;i<n;i++){
-    const x=bay*(i-(n-1)*.5),a=bay-.56
-    if(i%3===1){
-      skin(m,f,x,.38,.018,bay-.04,4.16,grey,(bay-.04)/2,1.04)
-      m.wall(f,x,.46,.05,a,1.62,louvre)
-      const slats=detail?12:4
-      for(let j=0;j<slats;j++){
-        const y=.5+j*1.54/slats
-        if(detail)m.box(f,x,y,.075,a,.046,.06,0x3d4447)
-        else m.wall(f,x,y,.056,a,.046,0x3d4447)
-      }
-      continue
-    }
-    m.wall(f,x,.46,.05,a,.56,louvre)
-    if(detail)for(let j=0;j<5;j++)m.box(f,x,.49+j*.103,.075,a,.038,.055,0x3d4447)
-    ribbon(m,f,x,1.1,.04,a,1.8,0x4f6d75,2)
-    ribbon(m,f,x,2.97,.04,a,.52,0x587980,3)
-    if(!detail)continue
-    for(const y of [1.07,2.9,2.96,3.49])m.box(f,x,y,.07,a+.06,.032,.08,ink)
-    for(const s of [-1,0,1])m.box(f,x+s*a*.5,1.07,.07,.032,s?2.45:1.83,.08,ink)
-    for(const s of [-1,1])m.box(f,x+s*a/6,2.96,.07,.024,.53,.07,ink)
-    m.box(f,x,1.04,.09,a+.1,.03,.14,0xc9cac6)
-  }
-  m.wall(f,0,3.86,.02,w,.02,0x9a9d9b)
+// The storey over the shops on the park side of LOFT 153 is one run of
+// dark horizontal siding under a pale string course.
+function sidingBand(m,f,w,y,h,detail){
+  m.wall(f,0,y+.02,.4,w,h-.02,0x4b5053)
+  m.wall(f,0,y+h,.4,w,.5,0xe8e7e3)
+  if(detail)for(let j=1;j*.24<h;j++)m.wall(f,0,y+j*.24,.405,w,.034,0x363a3c)
 }
 
 // North corner of 102beon-gil. Storefront glass returns around the bevel
@@ -507,7 +482,7 @@ export function addressBlock(m,glass,row,index,plan,detail,street){
     const primary=k===main
     const bevel=form==='chilbo'&&k===2||form==='woosung'&&k===6||form==='centa'&&row[5]==='금곡로102번길 20'&&k===3
     if(bevel)cornerShop(m,f,w,detail,plan.faces[main].bays.at(form==='centa'?0:-1).sign,form==='chilbo')
-    else if(!bays.length)service(m,f,w,index,detail,street,form==='garage')
+    else if(!bays.length&&!gaps?.length)service(m,f,w,index,detail,street,form==='garage')
     for(let j=0;j<bays.length;j++){
       const {sign,x,w:span,id}=bays[j]
       const loc=f.move(x,0)
@@ -525,8 +500,8 @@ export function addressBlock(m,glass,row,index,plan,detail,street){
     }
     for(const gap of gaps||[]){
       const loc=f.move(gap.x,0)
-      const done=detail&&beginBay(m,loc,gap.w,0,4.7,1.2)
-      podiumWall(m,loc,gap.w,detail)
+      const done=detail&&beginBay(m,loc,gap.w,0,gap.planter?7.5:4.7,gap.planter?5.2:1.2)
+      gapFront(m,glass,loc,gap.w,gap,detail,street)
       if(done)done()
     }
     if(w<.72){m.wall(f,0,4.48,0,w,top-4.48,0xbebdb6);continue}
@@ -560,6 +535,7 @@ export function addressBlock(m,glass,row,index,plan,detail,street){
       }
     }
     else commercial(m,f,w,form,index,top,step,levels,primary,detail,street,row[5])
+    if(row[5]==='금곡로197번길 18-73'&&k===3)sidingBand(m,f,w,4.6,step,detail)
     for(const b of bands)if(b.face===k){
       const a=w*(b.left+.5*b.width-.5)
       const scale=Math.min(b.scale,.67)

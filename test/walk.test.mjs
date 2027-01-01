@@ -1350,7 +1350,7 @@ test('a free kick waits at the placement spot, and the touch prompt retrieves or
   ph.reset()
 })
 
-test('LOFT 153 faces the park with one surveyed restaurant between closed podium walls',async()=>{
+test('LOFT 153 faces the park with the frontage seen on the road view',async()=>{
   const {directory}=await import('../src/directory.js')
   const {addressBlock}=await import('../src/blocks.js')
   const {shopFixtures}=await import('../src/shopFixtures.js')
@@ -1361,11 +1361,16 @@ test('LOFT 153 faces the park with one surveyed restaurant between closed podium
   const [ox,,oz]=park.f.point(0,0,30)
   assert.ok(Math.hypot(ox-398.16,oz+246.36)<Math.hypot(park.f.x-398.16,park.f.z+246.36))
   assert.deepEqual(park.bays.map(b=>b.sign.name),['화춘연가'])
-  assert.equal(park.gaps.length,2)
+  // From the east: a brick-red corner, a long glazed stretch, the
+  // restaurant west of the middle, and one more glazed unit.
+  assert.deepEqual(park.gaps.map(g=>g.kind),['terra','vacant','vacant'])
+  assert.ok(park.gaps.every(g=>g.planter))
   const covered=park.bays[0].w+park.gaps.reduce((s,g)=>s+g.w,0)
   assert.ok(Math.abs(covered-park.w)<1e-6)
-  assert.ok(park.bays[0].w>=12&&park.bays[0].w<=18)
-  assert.ok(Math.abs(park.bays[0].x)<.01)
+  assert.ok(park.bays[0].w>=11.5&&park.bays[0].w<=13.5)
+  assert.ok(Math.abs(park.bays[0].x-12.6)<.5)
+  assert.ok(park.gaps[0].x<park.gaps[1].x&&park.gaps[1].x<park.bays[0].x&&park.bays[0].x<park.gaps[2].x)
+  assert.equal(park.bays[0].sign.fg,'#ffffff')
   assert.deepEqual(plan.faces[1].bays.map(b=>b.sign.name),['밀가든','LOFT 153'])
   const entries=doors.filter(d=>d.building===index&&d.face===3)
   assert.equal(entries.length,1)
@@ -1373,17 +1378,22 @@ test('LOFT 153 faces the park with one surveyed restaurant between closed podium
   assert.equal(d.name,'화춘연가')
   assert.equal(d.kind,'diner')
   assert.deepEqual(forSale(d,goods).map(item=>item[0]),['왕갈비탕','제육정식','돼지양념구이'])
-  // Planters stand clear of the door, on the pavement, and stop a walker.
+  // Timber beds front the three unlet stretches and stop a walker. The
+  // restaurant forecourt between them stays open right up to the door.
   const local=new Barriers(map)
   const placed=shopFixtures(local,map).filter(p=>p.building===index)
-  assert.equal(placed.length,2)
+  assert.equal(placed.length,3)
   for(const {corners} of placed){
     const cx=corners.reduce((s,c)=>s+c[0],0)/4,cz=corners.reduce((s,c)=>s+c[1],0)/4
     assert.ok(local.check(cx,cz,.1))
     assert.ok(!barriers.check(cx,cz,.1))
-    assert.ok(Math.hypot(cx-d.x,cz-d.z)>2)
+    assert.ok(Math.hypot(cx-d.x,cz-d.z)>6)
   }
   assert.ok(!local.check(d.x,d.z,.42))
+  for(let step=1;step<=6;step++){
+    const [x,,z]=park.f.point(park.bays[0].x,0,step)
+    assert.ok(!local.check(x,z,.42))
+  }
   for(const detail of [true,false]){
     const m=new MeshData(),glass=new MeshData()
     addressBlock(m,glass,map.buildings[index],index,plan,detail,plans.street)
@@ -1391,6 +1401,72 @@ test('LOFT 153 faces the park with one surveyed restaurant between closed podium
     assert.ok(m.p.every(Number.isFinite))
     assert.equal(glass.indices.length>0,detail)
   }
+})
+
+test('the lanes behind 금곡로 keep the shop order and car park entries seen on the road view',async()=>{
+  const {directory}=await import('../src/directory.js')
+  const {addressBlock}=await import('../src/blocks.js')
+  const plans=directory(map)
+  const at=address=>{
+    const index=map.buildings.findIndex(row=>row[5]==='금곡로197번길 '+address)
+    return {index,plan:plans.buildings[index]}
+  }
+  const names=face=>face.bays.map(b=>b.sign.name)
+  // Left to right from the street. A gap takes its place in the same run.
+  const run=face=>[...face.bays.map(b=>[b.x,b.sign.name]),...face.gaps.map(g=>[g.x,'('+g.kind+')'])].sort((a,b)=>a[0]-b[0]).map(r=>r[1])
+  const paul=at('78'),happy=at('18-23'),avenue=at('18-24')
+  assert.deepEqual(run(paul.plan.faces[0]),['갈비꽃','세인트폴프라자','(vacant)','(drive)'])
+  assert.deepEqual(run(paul.plan.faces[2]),['(vacant)','카페더온','(vacant)'])
+  assert.deepEqual(names(happy.plan.faces[0]).slice(-3),['보영만두','해피라움블루','깡우동'])
+  assert.deepEqual(run(avenue.plan.faces[2]),['해물포차','호매실 애비뉴 8번가','YUM','세븐일레븐','(drive)'])
+  for(const {index,plan} of [paul,happy,avenue]){
+    for(const face of plan.faces){
+      const covered=[...face.bays,...face.gaps].reduce((s,b)=>s+b.w,0)
+      if(covered)assert.ok(Math.abs(covered-face.w)<1e-6)
+      // A door stands at every shop and never in unlet frontage or a ramp.
+      const here=doors.filter(d=>d.building===index&&d.face===face.k)
+      assert.equal(here.length,face.bays.length)
+    }
+    for(const detail of [true,false]){
+      const m=new MeshData(),glass=new MeshData()
+      addressBlock(m,glass,map.buildings[index],index,plan,detail,plans.street)
+      assert.ok(m.p.every(Number.isFinite))
+      assert.ok(glass.p.every(Number.isFinite))
+    }
+  }
+  // Every shop the register lists at these addresses can still be entered.
+  for(const name of ['김바비네','홍천맛소','동네포차주민','숯불집','호매실스포마트','명품수제어묵고로케','쏘삼208'])
+    assert.ok(doors.some(d=>d.name===name),name)
+})
+
+test('a planted foot stays where it lands at every walking pace and height',async()=>{
+  const {SWING,RUN_SWING,LEG,footfall,cycle}=await import('../src/gait.js')
+  const {readFile}=await import('node:fs/promises')
+  // The pacing only holds while the figure shader swings the same leg.
+  const shader=await readFile(new URL('../src/shaders.js',import.meta.url),'utf8')
+  const glsl=v=>String(v).replace(/^0\./,'.')
+  assert.ok(shader.includes(`float swing=${glsl(SWING)}+${glsl(RUN_SWING)}*run;`))
+  assert.ok(shader.includes('rotateLimb(p,n,vec2(.89,0.),leg);')&&shader.includes('vec2(.097,0.)'))
+  assert.ok(Math.abs(LEG-(.89-.097))<1e-9)
+  const sole=(phase,stride,run,scale)=>LEG*scale*Math.sin(Math.sin(phase)*stride*(SWING+RUN_SWING*run))
+  for(const scale of [.88,.95,1.017])for(const [rate,run] of [[1.04,0],[1.35,0],[1.65,0],[2.94,1]]){
+    const stride=Math.min(1,rate*.69),dt=1/60
+    let phase=Math.PI/2,body=0,seconds=0
+    const start=sole(phase,stride,run,scale)
+    // One stance: the leg on this side carries the weight for half a cycle.
+    while(phase<Math.PI*1.5){
+      const moved=rate*dt
+      phase+=cycle(moved,stride,run,scale);body+=moved;seconds+=dt
+    }
+    const foot=start-sole(phase,stride,run,scale)
+    assert.ok(Math.abs(body-foot)<.04*foot,`slides ${body-foot} at ${rate} m/s`)
+    assert.ok(Math.abs(body-footfall(stride,run,scale))<rate*dt+1e-9)
+    // Walkers keep a strolling cadence and a jogger a running one.
+    const cadence=1/seconds
+    assert.ok(run?cadence>2.4&&cadence<3.4:cadence>1.5&&cadence<2.5,`${cadence} steps a second at ${rate} m/s`)
+  }
+  // A walker easing to a halt never divides by a vanishing stride.
+  assert.ok(Number.isFinite(cycle(.01,0,0,1))&&cycle(.01,0,0,1)<.2)
 })
 
 test('a long fascia keeps its lettering at the drawn proportions',async()=>{

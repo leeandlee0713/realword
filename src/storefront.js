@@ -4,6 +4,7 @@ import {Frame,FX,origin,shade} from './mesh.js'
 import {shops} from './art.js'
 import {entrance,uniform} from './places.js'
 import {clamp,pointIn,random,TAU} from './space.js'
+import {cycle} from './gait.js'
 const white=0xffffff,chrome=0xc8c9c0,black=0x242b2a,cream=0xeae4d8
 const wood=0xa7774b
 const line=(m,f,x,y,z,w,h,c)=>m.wall(f,x,y,z,w,h,c,null,FX.metal)
@@ -23,14 +24,8 @@ export function signBand(m,f,x,y,z,w,h,key){
     m.quad(f.point(l,y,z),f.point(r,y,z),f.point(r,y+h,z),f.point(l,y+h,z),f.normal(0,0,1),white,key,FX.local,.003,1,.006)
   }
 }
-// Low planters either side of a centred door, in bay coordinates.
-// The same spans place the collision boxes in furniture.js.
-export function planterSpans(w,x){
-  const spans=[]
-  for(const [a,b] of [[-w/2+.45,x-1.55],[x+1.55,w/2-.45]])if(b-a>1.4)spans.push([(a+b)/2,b-a])
-  return spans
-}
-export const PLANTER={z:.86,depth:.52,height:.44}
+// Canvas colours seen over surveyed shopfronts.
+const awnings={빽다방:0x172f54,보영만두:0xb3262b,깡우동:0x9c3f38,YUM:0x2a66ad,해물포차:0xd98a2b}
 
 // A recessed shop bay. Near corners we taper the returns so an adjoining
 // frontage on the next wall still fits into the actual building footprint.
@@ -134,12 +129,11 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
       glass.wall(f,center,.182,.094,width/k,3.1,white,'street',FX.glaze)
       if(j)post(a+j*width/k,.062)
       if(galbi){
-        // Dark louvred dado under the clear glass and a top-hung vent above.
-        m.wall(f,center,.19,.15,width/k,.5,0x23282a)
-        for(let i=0;i<5;i++)m.box(f,center,.215+i*.094,.175,width/k-.05,.034,.05,0x3d4447)
-        m.box(f,center,2.62,.125,width/k-.13,.028,.09,frame)
-        m.box(f,center,3.18,.125,width/k-.13,.028,.09,frame)
-        for(const s of [-1,1])m.box(f,center+s*(width/k*.5-.08),2.62,.125,.028,.588,.09,frame)
+        // Olive panels: a solid stretch with the round mark beside the
+        // door, then a dado under the dining room windows.
+        const solid=a>x&&(center-a)<width*.45
+        m.wall(f,center,.19,.15,width/k,solid?2.36:.78,0x6b7650)
+        if(solid&&j===0)m.oval(f,center,1.62,.16,.62,.62,.02,0xe9e2cf,14,4)
       }else if(t===2||t===3||t===6){
         m.wall(f,center,.762,.157,width/k,.102,t===2?0xf5d37a:tint)
         m.wall(f,center,.878,.158,width/k,.042,0xf1ead9)
@@ -186,24 +180,15 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
   if(label?.style==='wood'){
     timberTerrace(m,f,w,x)
   }else if(galbi){
-    const {z,depth,height}=PLANTER
-    for(const [c,len] of planterSpans(w,x)){
-      m.box(f,c,.05,z,len,height,depth,0x8d8b86,0x77756f)
-      m.floor(f,c,.05+height+.004,z,len-.1,depth-.1,0x3a2c22)
-      const k=Math.max(2,Math.round(len/.42))
-      for(let j=0;j<k;j++){
-        const a=c+(len-.36)*((j+.5)/k-.5),r=.3+rng()*.13
-        m.oval(f,a,.05+height+r*.42,z+(rng()-.5)*.08,r*1.45,r,depth*.93,rng()<.3?0x4c6b38:0x3c5a31,7,4)
-      }
-    }
-    // Warning blocks across the doorway, as on the surveyed pavement.
+    // Warning blocks across the doorway. The forecourt itself is kept
+    // clear: on the road view it is the one stretch without a planter.
     m.floor(f,x,.074,1.32,1.86,.62,0xffd95f,'tactile',FX.tactile,6,2)
   }else if(label?.style==='optic'){
     for(const dir of [-1,1])m.box(f,dir*(span-.164),.066,.154,.317,4.49,.454,0x1544a6)
     m.box(f,0,3.192,.433,w,.127,.769,0x1649b9)
     for(let k=0;k<9;k++)m.box(f,w*(k-4)/9,3.18,.676,.372,.025,.058,white)
   }else if(['awning','paris','sim','fruit'].includes(label?.style)||[0,1,4,6].includes(t)&&id%5!==2&&!['sub','lobby'].includes(label?.style)){
-    const aw=label?.style==='fruit'?0xab3331:label?.style==='paris'?0x13274f:label?.style==='sim'?tint:label?.style==='awning'?(label.name==='빽다방'?0x172f54:0x1c4935):t===0?0x9e4230:t===1?0x263f39:t===6?0x5e3a2c:0x69765f
+    const aw=label?.style==='fruit'?0xab3331:label?.style==='paris'?0x13274f:label?.style==='sim'?tint:label?.style==='awning'?(awnings[label.name]??0x1c4935):t===0?0x9e4230:t===1?0x263f39:t===6?0x5e3a2c:0x69765f
     const panels=!label&&id%2===0&&t!==1?Math.max(10,Math.floor(w/.307)):6
     for(let j=0;j<panels;j++){
       const a=-span+w*j/panels,b=-span+w*(j+1)/panels
@@ -261,7 +246,7 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
       m.wall(face,0,3.401,.107,1.032,.286,0xdb3024,null,FX.light)
       m.wall(face,0,3.03,.114,.281,1.036,0xdb3024,null,FX.light)
     }
-  }else if(label&&w>6&&id!==7&&id%3){
+  }else if(label&&w>6&&id!==7&&id%3&&!galbi){
     const hang=f.move(span-.161,1.085,Math.PI*.5)
     m.box(hang,0,3.491,0,1.45,.59,.126,shade(tint,.52))
     for(const angle of [0,Math.PI])m.wall(hang.move(0,0,angle),0,3.519,.073,1.401,.533,white,label.key,FX.local)
@@ -362,7 +347,7 @@ function displayPeople(a,figures,visitors,life,dt){
     const walk=Math.abs(step)>.0001
     const heading=walk?Math.sign(step)*1.34:a.turn
     person.yaw+=(d.angle+heading-person.yaw)*(1-Math.exp(-dt*4.2))
-    person.phase+=Math.abs(step)*5
+    person.phase+=cycle(Math.abs(step),.65,0,person.scale)
     person.move+=((walk?.65:0)-person.move)*(1-Math.exp(-dt*8))
     person.pose=walk?0:a.working
     const [x,,z]=f.point(a.x,0,-back)
