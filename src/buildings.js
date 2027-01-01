@@ -1,5 +1,6 @@
 import {recess} from './storefront.js'
 import {upperFloors} from './architecture.js'
+import {beginBay,cullBays} from './facadeVisibility.js'
 import {MeshData,FX,Frame,edges,origin,shade,atlas} from './mesh.js'
 import {shops,publicNames} from './art.js'
 import {shopId} from './places.js'
@@ -46,7 +47,9 @@ function facade(m,p,type,l,name,index,detail,glass){
     const t=Math.max(.5,(l-1)/(fac===7?3:4))
     const end=apt && w>6.4 && w<12.8
     if(shopping&&detail&&w>4.7&&l>1){
+      const finish=beginBay(m,f,w,4.4,Math.min(height,22.2),1.73)
       const top=upperFloors(m,f,w,index,k,l)
+      finish()
       if(top<height-.06)m.wall(f,0,top,0,w,height-top,white,'fac'+fac,FX.window,s,(height-top)/13.92)
     }else if(!end && w>3.4)m.wall(f,0,bottom,0,w,height-bottom,white,'fac'+fac,FX.window,s,t)
     else m.wall(f,0,bottom,0,w,height-bottom,neutral)
@@ -78,8 +81,11 @@ function facade(m,p,type,l,name,index,detail,glass){
       for(let j=0;j<n;j++){
         const id=shopId(index,k,j)
         const loc=f.move(w*((j+.5)/n-.5),0)
-        if(detail)recess(m,glass,loc,w/n,id,p,j===0,j===n-1)
-        else front(m,loc,w/n,id)
+        if(detail){
+          const finish=beginBay(m,loc,w/n,0,5.1,4.68)
+          recess(m,glass,loc,w/n,id,p,j===0,j===n-1)
+          finish()
+        }else front(m,loc,w/n,id)
         if(j%2===0||n===1){
           if(detail)m.box(loc,0,4.796,.18,w/n*.795,.889,.149,0x25313c)
           m.wall(loc,0,detail?4.843:5.14,detail?.258:.104,w/n*(detail?.78:.95),detail?.794:1.3,white,'up'+(index+j+k)%16,FX.sign)
@@ -160,6 +166,7 @@ export function buildings(world,map){
       else facade(m,p,type,l,name,i,detail,glass)
     }
     const mesh=world.mesh(m)
+    if(detail)cullBays(mesh,m.segments,world.queues)
     if(glass.indices.length){
       const panes=world.mesh(glass,false,world.materials.glass)
       mesh.add(panes)

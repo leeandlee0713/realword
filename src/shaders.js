@@ -37,19 +37,25 @@ void main(){
     if(fx==8.)vCol.rgb*=.589+.709*gait.y;
   #endif
   #ifdef WALK
+    float pose=floor(gait.w+.001), amount=1.-smoothstep(0.,.5,gait.w-pose);
+    float joint=part;
+    if(part==11.){
+      if(pose!=3.||amount<.055){gl_Position=vec4(2.,2.,2.,1.);return;}
+      joint=8.;
+    }
     float phase=gait.x, stride=gait.y, run=gait.z;
     float wave=sin(phase)*stride;
-    float side=mod(part,2.)<.5?-1.:1.;
+    float side=mod(joint,2.)<.5?-1.:1.;
     float angle=wave*side;
     float swing=.43+.25*run;
     float bob=(.016*cos(phase*2.)-.018)*stride+.019*run;
-    if(part>0.5 && part<4.5){
+    if(joint>0.5 && joint<4.5){
       float knee=stride*(.10+(.49+.7*run)*pow(max(0.,cos(phase)*side),2.));
       float leg=angle*swing+knee*.37;
       // Analytic ankle height for a planted sole. During swing release
       // the heel first and bend the knee before advancing the toe.
       float swingT=pow(max(0.,cos(phase)*side),1.35)*stride;
-      if(part>2.5){
+      if(joint>2.5){
         float tilt=swingT*.18-.33*run*swingT;
         if(p.y<.16)rotateLimb(p,n,vec2(.097,0.),(knee-leg+tilt)*(1.-smoothstep(.118,.16,p.y)));
         rotateLimb(p,n,vec2(.485,.015),-knee);
@@ -60,46 +66,62 @@ void main(){
       float offset=.097-ankle.x-bob+swingT*(.127+.185*run);
       p.y+=offset*(1.-smoothstep(.154,.838,position.y));
     }else{
-      if(part>4.5 && part<8.5){
-        if(part>6.5)rotateLimb(p,n,vec2(1.065,-.008),.22+run*.83+.15*stride-.17*angle);
+      if(joint>4.5 && joint<8.5){
+        if(joint>6.5)rotateLimb(p,n,vec2(1.065,-.008),.22+run*.83+.15*stride-.17*angle);
         rotateLimb(p,n,vec2(1.395,0.),-angle*(.47+run*.28)-.08-.3*run);
       }
-      if(part>8.5) p.y+=sin(phase*2.-.8)*.011*stride;
+      if(joint>8.5) p.y+=sin(phase*2.-.8)*.011*stride;
       float twist=wave*.115;
       p.xz=turn(p.xz,twist);
       n.xz=turn(n.xz,twist);
       rotateLimb(p,n,vec2(.9,0.),.028+.14*run+.012*sin(phase*2.)*stride);
     }
-    if(gait.w==1. && (part==5.||part==7.)){
-      if(part==7.)rotateLimb(p,n,vec2(1.065,-.008),1.78);
-      rotateLimb(p,n,vec2(1.395,0.),1.06+sin(clockTime*7.)*.21);
+    if(pose==1. && (joint==6.||joint==8.)){
+      if(joint==8.)rotateLimb(p,n,vec2(1.065,-.008),1.78*amount);
+      rotateLimb(p,n,vec2(1.395,0.),amount*(1.06+sin(clockTime*7.)*.21));
     }
-    if(gait.w==2.){
-      if(part>.5 && part<4.5){
-        if(part>2.5)rotateLimb(p,n,vec2(.485,.015),-1.55);
+    if(pose==2.){
+      if(joint>.5 && joint<4.5){
+        if(joint>2.5)rotateLimb(p,n,vec2(.485,.015),-1.55);
         rotateLimb(p,n,vec2(.89,0.),1.55);
       }
-      if(part>6.5 && part<8.5)rotateLimb(p,n,vec2(1.065,-.008),1.19+.046*sin(clockTime*2.1+phase));
+      if(joint>6.5 && joint<8.5)rotateLimb(p,n,vec2(1.065,-.008),1.19+.046*sin(clockTime*2.1+phase));
       p.y-=.35;
     }
-    if(gait.w==3. && part>4.5 && part<8.5){
-      if(part>6.5)rotateLimb(p,n,vec2(1.065,-.008),1.13);
-      rotateLimb(p,n,vec2(1.395,0.),.54);
+    if(pose==3.){
+      if(joint==6.||joint==8.){
+        if(joint==8.){
+          rotateLimb(p,n,vec2(1.065,-.008),(1.81+.041*sin(clockTime*2.1+phase))*amount);
+          p.xz=turn(p.xz-vec2(-.226,0.),.34*amount)+vec2(-.226,0.);
+          n.xz=turn(n.xz,.34*amount);
+        }
+        rotateLimb(p,n,vec2(1.395,0.),.432*amount);
+      }
+      if(joint==9.)rotateLimb(p,n,vec2(1.505,.013),-.452*amount);
     }
-    if(gait.w==4. && part>4.5 && part<8.5)rotateLimb(p,n,vec2(1.395,0.),.96);
-    if(gait.w==5. && part>4.5 && part<8.5){
+    if(pose==4. && joint>4.5 && joint<8.5)rotateLimb(p,n,vec2(1.395,0.),.96);
+    if(pose==5. && joint>4.5 && joint<8.5){
       float work=sin(clockTime*3.37+phase+side*1.9);
-      if(part>6.5)rotateLimb(p,n,vec2(1.065,-.008),1.036+.18*work);
-      rotateLimb(p,n,vec2(1.395,0.),.709-.149*work);
+      if(joint>6.5)rotateLimb(p,n,vec2(1.065,-.008),(1.036+.18*work)*amount);
+      rotateLimb(p,n,vec2(1.395,0.),(.709-.149*work)*amount);
     }
-    if(gait.w==5. && part==9.)rotateLimb(p,n,vec2(1.472,.024),-.17);
-    if(part==9.){
+    if(pose==5. && joint==9.)rotateLimb(p,n,vec2(1.472,.024),-.17*amount);
+    if(pose==6.){
+      float choose=.5+.5*sin(clockTime*1.27+phase);
+      float reach=amount*smoothstep(.42,1.,choose);
+      if(joint==8.)rotateLimb(p,n,vec2(1.065,-.008),.38*reach);
+      if(joint==6.||joint==8.)rotateLimb(p,n,vec2(1.395,0.),.85*reach);
+      if(joint==9.)rotateLimb(p,n,vec2(1.505,.013),-(.13+.211*choose)*amount);
+      if(joint<.5||joint>4.5)rotateLimb(p,n,vec2(.91,0.),-.086*reach);
+    }
+    if(joint==9.){
       float idle=clockTime*.89+phase*.036;
       float glance=(.103*sin(idle)+.062*cos(idle*1.754))*(1.-.64*stride);
-      if(gait.w==1.)glance*=.32;
+      if(pose==1.)glance*=.32;
+      if(pose==3.)glance=mix(glance,-.274+.024*sin(idle*1.5),amount);
       p.xz=turn(p.xz,glance);
       n.xz=turn(n.xz,glance);
-      rotateLimb(p,n,vec2(1.505,.013),.028*sin(idle*2.231)+.034+(gait.w==1.?.058*sin(5.7*idle):0.));
+      rotateLimb(p,n,vec2(1.505,.013),.028*sin(idle*2.231)+.034+(pose==1.?.058*sin(5.7*idle):0.));
     }
     p.y+=bob+.003*sin(clockTime*2.);
     p.x+=.023*cos(phase)*stride;

@@ -27,6 +27,24 @@ export function citizen(id,x,z,skin,r=Math.random,role=''){
     friends:0,visits:0,chatCount:0,letter:0,said:'',speakUntil:0,quiet:0,gaze:0,
     task:'talk',radius:3.7,wrong:0,origin:point(x,z),cellar:0}
 }
+// Keep the old gesture while the hand falls, then raise it into the next
+// pose. The fractional half of the gait channel carries the eased blend.
+// Sitting and lifting a physical object have an exact contact frame.
+export function gesture(a,dt){
+  const next=a.pose||0
+  let current=a.armPose??0, t=a.armTime??0
+  if([2,4].includes(next)||[2,4].includes(current)){
+    current=next;t=1
+  }else{
+    if(current!==next){
+      t=Math.max(0,t-dt*4.85)
+      if(!t)current=next
+    }
+    if(current===next)t=current?Math.min(1,t+dt*(current===3?2.34:3.72)):0
+  }
+  a.armPose=current;a.armTime=t
+  return current?current+(1-t)*.5:0
+}
 export function speak(a,s,t,sec=3.45){
   a.said=s;a.speakUntil=t+sec;a.quiet=t+sec+5
 }
@@ -169,7 +187,7 @@ export class Society{
     }
     if(!a.path.length){
       if(!a.lookAt)a.lookAt=point(a.x+s*3,a.z)
-      a.pose=a.pay?3:(a.curiosity>.46?5:0)
+      a.pose=a.pay?3:a.curiosity>.29?6:0
     }
   }
   enter(room){
@@ -300,7 +318,7 @@ export class Society{
     a.decide=now+r()*.8
     if(a===this.pal)return
     if(a.mode==='shop'){
-      a.mode='browse';a.pose=3
+      a.mode='browse';a.pose=a.curiosity>.22?6:0
       a.yaw=a.target.angle+Math.PI;a.hunger=.03;a.curiosity=.05
       a.decide=now+5+r()*9
       if(r()>.35&&dist(a,a.target)<1.06){
@@ -362,7 +380,7 @@ export class Society{
             const x=visitor?visitor.x:side*(this.room.door.kind==='cafe'?3.75:2.68)
             a.path=Math.abs(a.x-x)>.35?[[x,-6.49]]:[]
             a.decide=now+2.6+r()*6.1
-            a.duty=visitor?3:choose([5,5,0,3],r)
+            a.duty=visitor?5:choose([5,5,0,6],r)
             a.lookAt=visitor||point(x+side*.91,-5.28)
           }
           a.pose=a.path.length?0:(a.duty||0)
@@ -425,6 +443,7 @@ export class Society{
       a.move=lerp(a.move,Math.min(1,moved/Math.max(.001,dt)*.69),1-Math.exp(-dt*11))
       a.effort=lerp(a.effort,moved>dt*2.2?1:0,1-Math.exp(-dt*7))
       a.phase+=Math.min(.37,moved)*4.31
+      a.renderPose=gesture(a,dt)
       if(d<1.3&&player.vulnerable!==false&&player.pose!==2&&!(player.lift>.57)){
         const dx=player.x-a.x,dz=player.z-a.z,range=Math.hypot(dx,dz)
         const min=.277+.294*a.scale

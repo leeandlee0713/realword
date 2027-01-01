@@ -8,6 +8,24 @@ import {tabby} from './tabby.js'
 const a=Math.atan2(-22.9,54.5),u=Math.cos(a),v=Math.sin(a)
 const streetAxis=Math.atan2(-u,-v)
 const ground=.051
+// Shape of the silhouette over the gait, in metres. A fixed envelope avoids
+// zooming in and out as the paws move or the tip of the tail flicks.
+const envelope=[
+  [-.106,.47,.302],[.106,.47,.302],[-.121,.34,.342],[.121,.34,.342],
+  [0,.305,.387],[0,.442,.357],[0,.24,.378],
+  [-.09,0,.329],[.09,0,.329],[-.09,0,-.304],[.09,0,-.304],
+  [-.118,.31,-.206],[.118,.31,-.206],
+  [-.28,.474,-.445],[-.066,.474,-.445],[-.275,.239,-.45],[-.062,.239,-.45]
+]
+function ramp(d){
+  const x=clamp(d,0,1)
+  return x*x*(3-2*x)
+}
+// Give the street trees, sign posts and parked bikes space. Both the
+// orientation and the stride follow the same curved path.
+function lateral(d){
+  return 1.982+.061*Math.sin(.51*d)+1.52*ramp((21.3-d)/8.8)+1.67*ramp((d-24.5)/6.84)
+}
 
 export class CatWalk{
   constructor(world){
@@ -57,7 +75,8 @@ export class CatWalk{
       this.lower=0
     }
     const moving=t>=this.resumeAt,pace=moving?.457+.037*Math.sin(t*1.97)+.085*Math.sin(t*.48):0
-    const desired=this.sign<0?streetAxis:streetAxis+Math.PI
+    const slope=(lateral(this.d+.05)-lateral(this.d-.05))*10
+    const desired=streetAxis+(this.sign<0?0:Math.PI)+Math.atan(slope)
     const diff=angleDiff(this.angle,desired)
     this.angle+=clamp(diff,-dt*1.97,dt*1.97)
     this.speed=lerp(this.speed,pace,1-Math.exp(-dt*5.5))
@@ -67,7 +86,7 @@ export class CatWalk{
     const step=clamp(this.speed/.37+(this.turnTime>t?.31:0),0,1)
     this.sniff=lerp(this.sniff,this.lower,1-Math.exp(-dt*2.54))
     this.interest=lerp(this.interest,this.target,1-Math.exp(-dt*2.99))
-    const offset=1.982+.061*Math.sin(.51*this.d)+.053*Math.sin(t*.51)
+    const offset=lateral(this.d)
     const x=187+u*this.d+v*offset,z=28.1+v*this.d-u*offset
     this.group.position.set(x,ground,z)
     this.group.rotation.y=this.angle+.019*Math.sin(t*1.29)
@@ -86,16 +105,48 @@ export class CatWalk{
     }
     return this.center
   }
-  camera(camera){
+  camera(camera,barriers){
     const {x,z}=this.center
     const yaw=this.angle+this.orbit+.247
-    const dx=Math.sin(yaw),dz=Math.cos(yaw),r=this.zoom*Math.cos(this.elevation)
-    const h=.19+this.zoom*Math.sin(this.elevation)
-    const portrait=camera.aspect<.82
-    const bias=portrait?.011:clamp(camera.aspect*.098-.024,.046,.135)
+    const dx=Math.sin(yaw),dz=Math.cos(yaw),r=1.245*Math.cos(this.elevation)
+    const h=.19+1.245*Math.sin(this.elevation)
+    const narrow=clamp((.975-camera.aspect)*2.49,0,1),side=Math.sin(this.orbit+.247)
+    const bias=lerp(clamp(camera.aspect*.098-.024,.046,.135),.029*side,narrow)
+    const fov=43.2+narrow*(7.8+6.28*side*side)
+    const aim=ground+.318-this.sniff*.011-.04*narrow
     camera.position.set(x+dx*r,ground+Math.max(.065,h),z+dz*r)
-    camera.lookAt(x+dz*bias,ground+.318-this.sniff*.011,z-dx*bias)
-    camera.fov=portrait?51:43.2
+    camera.lookAt(x+dz*bias,aim,z-dx*bias)
+    camera.updateMatrix()
+    const e=camera.matrix.elements,pos=camera.position
+    const sa=Math.sin(this.angle),ca=Math.cos(this.angle)
+    const half=Math.tan(fov*Math.PI/360)
+    let back=0
+    // Project the extremities onto the unmodified camera basis, then
+    // back up just enough for a full-body view on narrow screens.
+    for(const [a,b,c] of envelope){
+      const q=x+ca*a+sa*c-pos.x,g=ground+b-pos.y,k=z-sa*a+ca*c-pos.z
+      const sx=Math.abs(e[0]*q+e[1]*g+e[2]*k)/camera.aspect
+      const sy=Math.abs(e[4]*q+e[5]*g+e[6]*k)
+      const depth=-(e[8]*q+e[9]*g+e[10]*k)
+      back=Math.max(back,Math.max(sx,sy)/(.922*half)-depth)
+    }
+    back+=this.zoom-1.245
+    pos.x+=e[8]*back;pos.z+=e[10]*back
+    pos.y=Math.max(ground+.061,pos.y+e[9]*back)
+    camera.fov=fov
+    if(barriers){
+      const vx=pos.x-x,vy=pos.y-aim,vz=pos.z-z
+      const distance=Math.hypot(vx,vy,vz)
+      for(let d=.45;d<distance+.1;d+=.108){
+        const k=d/distance
+        if(!barriers.check(x+vx*k,z+vz*k,.134,aim+vy*k))continue
+        const q=clamp((d-.14)/distance,.32,1)
+        pos.set(x+vx*q,aim+vy*q,z+vz*q)
+        camera.fov=Math.min(85,Math.atan(half/q)*360/Math.PI)
+        break
+      }
+    }
+    camera.lookAt(x+dz*bias,aim,z-dx*bias)
     camera.near=.032
     camera.updateProjectionMatrix()
   }

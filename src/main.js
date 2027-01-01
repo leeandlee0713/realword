@@ -302,7 +302,7 @@ async function start(){
       }
     }
     const first=cat.active||player.camera(world.camera,dt,limited)
-    if(cat.active)cat.camera(world.camera)
+    if(cat.active)cat.camera(world.camera,barriers)
     else c.ph.camera(world.camera)
     if(!c.room&&(elapsed-lastUpdate>.41 || lastUpdate<0)){
       world.group(world.outside)

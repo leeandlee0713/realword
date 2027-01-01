@@ -22,6 +22,29 @@ const profiles=[
   [0x9ab6c7,0x27343d,0x243e5d,0x214155,0x312424,0xf4c8a2],
   [0xf7e9cd,0x46434e,0x655047,0x675144,0x403229,0xe8af8a],
 ]
+// A slim handset in the left palm. Vertices marked 11 share the wrist
+// pivot, with visibility controlled by the animated gesture in the shader.
+function handset(m){
+  m.part=11
+  const first=m.p.length/3
+  const x=-.246,y=.629,z=.042
+  m.box(f,x,y-.078,z,.092,.156,.011,0x35383f,0x727884)
+  m.wall(f,x,y-.073,z+.0057,.084,.146,0x46647a,null,FX.light)
+  m.wall(f,x,y-.073,z+.006,.084,.017,0x202e3d,null,FX.light)
+  for(let i=0;i<4;i++){
+    const dx=i%2?-.009:.011
+    m.wall(f,x+dx,y-.047+i*.024,z+.006,.049,.017,i%2?0xb0bfca:0x69dab7,null,FX.light)
+    m.wall(f,x+dx,y-.042+i*.024,z+.0062,.031,.004,0x627589,null,FX.light)
+  }
+  m.box(f,x+.023,y-.073,z-.006,.034,.034,.007,0x20232a)
+  for(const dx of [.016,.03])m.oval(f,x+dx,y-.057,z-.011,.012,.012,.006,0x515a72,7,4)
+  const c=Math.cos(.27),s=Math.sin(.27)
+  for(let j=first*3;j<m.p.length;j+=3){
+    const py=m.p[j+1]-y,pz=m.p[j+2]-z,ny=m.n[j+1],nz=m.n[j+2]
+    m.p[j+1]=y+py*c+pz*s;m.p[j+2]=z+pz*c-py*s
+    m.n[j+1]=Math.round(ny*c+nz*s);m.n[j+2]=Math.round(nz*c-ny*s)
+  }
+}
 // Joint identifiers pair the right and left sides. All parts follow one continuous gait.
 export function person(m,index,hatColor=0,detail=true){
   const [coat,pants,bag,cap,hair]=profiles[index],skin=skinFor(index)
@@ -150,6 +173,7 @@ export function person(m,index,hatColor=0,detail=true){
     for(let s of [-1,1])tube([.26,.71,.006],[.29,.604,s*.109],.009,0xab8159)
     block(.292,.315,0,.147,.29,.266,0xe3b983)
   }
+  if(!hero&&detail)handset(m)
   // The head has its own measurements. Taper jackets and vary shoulder
   // and hip width across the rest of the cast.
   const width=long?.801:index===6?.963:index===10?.907:hero?.843:.864
@@ -159,7 +183,7 @@ export function person(m,index,hatColor=0,detail=true){
     const k=i*3
     m.p[k]*=width
     m.p[k+2]*=(part>0&&part<5)?.943:.912
-    if(part>=5&&part<=8)m.p[k]+=Math.sign(m.p[k])*.011
+    if((part>=5&&part<=8)||part===11)m.p[k]+=Math.sign(m.p[k])*.011
   }
 }
 
@@ -234,7 +258,7 @@ export function people(world){
       const d=Math.hypot(a.x-player.x,a.z-player.z)
       if(a.cellar||d>(low?54:88)||(first&&d<.46))continue
       const pool=interior||d<(low?5:12)?pools[a.k]:(distant[a.k]||pools[0])
-      pool.place(a.x,a.z,a.yaw,a.scale,a.base??(interior?.065:.048),1,1,[a.phase,a.move,a.effort,a.pose])
+      pool.place(a.x,a.z,a.yaw,a.scale,a.base??(interior?.065:.048),1,1,[a.phase,a.move,a.effort,a.renderPose??a.pose])
       soft.place(a.x,a.z,a.yaw,a.scale,a.base?a.base+.009:interior?.092:.079)
     }
     for(const p of all)p.update()

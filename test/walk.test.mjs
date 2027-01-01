@@ -5,7 +5,7 @@ import * as T from 'three'
 import map from '../data/geumgok.json' with {type:'json'}
 import {Walker,places} from '../src/motion.js'
 import {Barriers,random} from '../src/space.js'
-import {Society,conversation,citizen} from '../src/society.js'
+import {Society,conversation,citizen,gesture} from '../src/society.js'
 import {Navigation} from '../src/navigation.js'
 import {Physics,vehicleHit,kickOff} from '../src/physics.js'
 import {traffic} from '../src/traffic.js'
@@ -384,6 +384,45 @@ test('a walking cat turns, pauses and blinks without moving the player or taking
   assert.deepEqual(origin,[pal.x,pal.z])
 })
 
+test('orbit framing keeps the walking cat in frame in portrait, square and landscape views',()=>{
+  const {world,p}=fixture()
+  world.outside=new T.Group();world.uniforms={}
+  const cat=new CatWalk(world),camera=new T.PerspectiveCamera(56,1.55,.1,880)
+  const q=new T.Vector3(),alt=new T.Vector3(),clip=new T.Vector3()
+  const {position,rig}=cat.rig.base.geometry.attributes,bones=cat.rig.bones
+  cat.set(true)
+  const danger=[]
+  for(const d of [7.9,11.6,18.4,25.25,31.85,39.1,41.6,44.7]){
+    cat.d=d
+    for(let i=0;i<34;i++)cat.step(1/60,p)
+    assert.ok(!barriers.check(cat.center.x,cat.center.z,.25))
+    cat.group.updateMatrixWorld()
+    // Apply the two bone weights exactly as the coat shader does, and
+    // sample the animated surface rather than the bind-pose bounding box.
+    const samples=[]
+    for(let j=0;j<position.count;j+=17){
+      q.fromBufferAttribute(position,j)
+      alt.copy(q).applyMatrix4(bones[rig.getY(j)])
+      q.applyMatrix4(bones[rig.getX(j)]).lerp(alt,rig.getZ(j)).applyMatrix4(cat.group.matrixWorld)
+      samples.push(q.clone())
+    }
+    for(const aspect of [360/844,390/844,1,16/9]){
+      camera.aspect=aspect
+      for(const elevation of [0,.78])for(let orbit=0;orbit<16;orbit++){
+        cat.orbit=orbit*Math.PI/8;cat.elevation=elevation
+        cat.camera(camera,barriers);camera.updateMatrixWorld()
+        let x=0,y=0
+        for(const sample of samples){
+          clip.copy(sample).project(camera)
+          x=Math.max(x,Math.abs(clip.x));y=Math.max(y,Math.abs(clip.y))
+        }
+        if(x>=1||y>=1)danger.push({d,aspect,elevation,orbit,x,y})
+      }
+    }
+  }
+  assert.equal(danger.length,0,JSON.stringify(danger.sort((a,b)=>Math.max(b.x,b.y)-Math.max(a.x,a.y)).slice(0,3)))
+})
+
 test('street lights, occlusion and the curbside bicycle footprints are spatially aligned',()=>{
   const field=lightField(map),{data,width,height}=field.tex.image
   const [l,t,r,b]=map.extent
@@ -457,6 +496,24 @@ test('the guard rail blocks a walker and low throws at its actual height',()=>{
   assert.ok((xx-x)*-v+(zz-z)*u>.306)
 })
 
+test('residents lower a phone before waving, without changing their social intent',()=>{
+  const a=citizen(72,0,0,3,random(638))
+  assert.equal(gesture(a,.08),0)
+  a.pose=3
+  const start=gesture(a,.04)
+  assert.ok(start>3&&start<3.5)
+  for(let i=0;i<15;i++)gesture(a,.04)
+  assert.equal(gesture(a,.04),3)
+  a.pose=1
+  assert.ok(gesture(a,.04)>3)
+  for(let i=0;i<20;i++)gesture(a,.04)
+  assert.equal(gesture(a,.04),1)
+  a.pose=2
+  assert.equal(gesture(a,.03),2)
+  assert.equal(a.said,'')
+  assert.equal(a.mode,'walk')
+})
+
 test('all coats, hair, faces and wheel assemblies have finite, closed index ranges',async()=>{
   const {person}=await import('../src/people.js')
   const {carDetails}=await import('../src/carArt.js')
@@ -471,11 +528,43 @@ test('all coats, hair, faces and wheel assemblies have finite, closed index rang
     const m=new MeshData(true)
     person(m,id,0,near);check(m)
     assert.ok(m.c.some((v,i)=>i%4===3&&v===30))
+    assert.equal(m.parts.includes(11),Boolean(id&&near))
   }
   for(let id=0;id<8;id++){
     const m=new MeshData(true)
     carDetails(m,id,0xe9e9ee,id===7);check(m)
     assert.ok(m.parts.includes(1)&&m.parts.includes(2))
   }
+})
+
+test('camera culling drops hidden shop bays, restores light-facing surfaces and releases resources',async()=>{
+  const {beginBay,cullBays}=await import('../src/facadeVisibility.js')
+  const m=new MeshData(),q=[]
+  const front=new Frame(0,-4),back=new Frame(0,-7,-1,0),side=new Frame(21,-1)
+  const inactive=()=>m.floor(front,0,.1,0,1,1,0xababab)
+  inactive()
+  for(const face of [back,front,side]){
+    const end=beginBay(m,face,2,0,4,.2)
+    m.wall(face,0,0,0,2,3,0xededed)
+    end()
+    inactive()
+  }
+  const mesh=new T.Mesh(m.geometry(),new T.MeshBasicMaterial())
+  const control=cullBays(mesh,m.segments,q)
+  const view=new T.PerspectiveCamera(57,1,.1,60)
+  const fr=new T.Frustum().setFromProjectionMatrix(view.projectionMatrix)
+  control.submit(fr,view,0)
+  assert.equal(mesh.geometry.drawRange.count,5*6)
+  const master=m.indices
+  assert.deepEqual(Array.from(mesh.geometry.index.array.slice(0,30)),
+    [...master.slice(0,6),...master.slice(12,30),...master.slice(36)])
+  const stable=mesh.geometry.index.version
+  control.submit(fr,view,0)
+  assert.equal(mesh.geometry.index.version,stable)
+  control.submit(new T.Frustum(),view,1)
+  assert.equal(mesh.geometry.drawRange.count,7*6)
+  assert.deepEqual(Array.from(mesh.geometry.index.array),master)
+  mesh.geometry.dispose()
+  assert.equal(q.length,0)
 })
 

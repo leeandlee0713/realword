@@ -151,7 +151,7 @@ export async function createRenderer(canvas,map){
     frustum.setFromProjectionMatrix(camMatrix)
     for(const group of queues){
       if(group.mesh.parent===outside&&!outside.visible)continue
-      if(!layer||group.mesh.layers.isEnabled(layer))group.submit(frustum)
+      if(!layer||group.mesh.layers.isEnabled(layer))group.submit(frustum,camera,layer)
     }
   }
   function shadows(view,matrix,buffer,layer){
