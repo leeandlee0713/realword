@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {lightField} from './lighting.js'
 import {makeAtlas} from './art.js'
 import {makeRetailAtlas} from './retailArt.js'
 import {vertex,fragment,depth,skyV,skyF} from './shaders.js'
@@ -8,7 +9,8 @@ export const times=[
   {name:'낮',hour:'14:20',sunVector:[.29,.84,.52],ambient:[.67,.735,.82],direct:[.56,.485,.37],zenith:[.21,.57,.90],haze:[.84,.91,.97],night:0,snow:0},
   {name:'노을',hour:'18:10',sunVector:[-.73,.27,.42],ambient:[.68,.60,.65],direct:[.82,.47,.20],zenith:[.36,.46,.77],haze:[1.,.74,.55],night:.31,snow:0},
   {name:'밤',hour:'21:30',sunVector:[-.8,.44,-.4],ambient:[.26,.31,.45],direct:[.09,.13,.24],zenith:[.024,.046,.139],haze:[.16,.22,.36],night:1,snow:0},
-  {name:'눈 오는 밤',hour:'20:40',sunVector:[.15,.64,.56],ambient:[.35,.4,.53],direct:[.165,.15,.16],zenith:[.125,.14,.255],haze:[.55,.56,.68],night:1,snow:1}
+  {name:'눈 오는 밤',hour:'20:40',sunVector:[.15,.64,.56],ambient:[.35,.4,.53],direct:[.165,.15,.16],zenith:[.125,.14,.255],haze:[.55,.56,.68],night:1,snow:1},
+  {name:'해질녘 골목',hour:'19:15',sunVector:[-.52,.63,-.46],ambient:[.326,.437,.558],direct:[.178,.179,.19],zenith:[.05,.108,.161],haze:[.255,.327,.392],night:.82,snow:0,dusk:1}
 ]
 export async function createRenderer(canvas,map){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
@@ -34,6 +36,10 @@ export async function createRenderer(canvas,map){
   const target=shadowMap(small?1024:2048),mobile=shadowMap(small?512:768)
   const uniforms={atlas:{value:atlas},shadows:{value:target.depthTexture},movingShadows:{value:mobile.depthTexture},lightMatrix:{value:new T.Matrix4()},movingMatrix:{value:new T.Matrix4()},clockTime:{value:0},quality:{value:1},indoors:{value:0}}
   uniforms.retail={value:retail}
+  const lighting=lightField(map)
+  uniforms.pools={value:lighting.tex}
+  uniforms.poolUV={value:lighting.uv}
+  uniforms.dusk={value:0}
   for(const k of ['sunVector','ambient','direct','zenith','haze'])uniforms[k]={value:vec()}
   for(const k of ['night','snow'])uniforms[k]={value:0}
   let weather=0,shadowAge=99,quality=1,ratio=small?.88:.84,transition=0
@@ -52,8 +58,9 @@ export async function createRenderer(canvas,map){
     }
     uniforms.sunVector.value.normalize()
     for(const k of ['night','snow'])uniforms[k].value+=(time[k]-uniforms[k].value)*rate
+    uniforms.dusk.value+=((time.dusk||0)-uniforms.dusk.value)*rate
   }
-  setTime(0,true)
+  setTime(4,true)
   const mat=(config)=>new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide,...config})
   const materials={
     base:mat({}), person:mat({defines:{WALK:1}}),

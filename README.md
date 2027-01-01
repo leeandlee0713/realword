@@ -1,10 +1,12 @@
 # Realword · 금곡동 산책
 
-[**브라우저에서 산책 시작하기**](https://leeandlee0713.github.io/realword/)
+[**브라우저에서 산책 시작하기**](https://leeandlee0713.github.io/realword/) · [**길고양이 따라가기**](https://leeandlee0713.github.io/realword/?cat)
 
 수원시 권선구 금곡동 일대를 1인칭과 3인칭으로 둘러보는 웹 게임입니다. 금곡로 가게들 사이에서 출발해 금곡천과 저수지를 따라 걷거나, LG빌리지 벚꽃길에서 노을을 구경해 보세요. 계정이나 설치 없이 WebGL 2를 지원하는 브라우저에서 실행할 수 있습니다.
 
 ## 처음 가 볼 만한 곳
+
+- **C**로 금곡로의 고양이를 따라가 보세요. 카메라가 보도 가까이 내려가면 유리창에 비치는 거리와 점자블록, 자전거, 가로등 불빛을 볼 수 있습니다. 드래그로 각도를 바꾸고 휠로 거리를 맞추세요. 화면 표시를 숨기려면 **H**, 사진을 저장하려면 **P**와 **Enter**를 누릅니다. 같은 자리에서 산책을 계속하려면 **C**를 한 번 더 누르거나 이동하세요.
 
 - 금곡로에서 왼쪽 꽃집을 바라보세요. 자동문 가운데로 걸어 들어가거나 화면의 입장 버튼을 누를 수 있습니다. 카운터 앞으로 가서 프리지어를 사 보세요.
 - 지나가는 이웃에게 말을 걸려면 사람을 직접 누르거나 가까이서 바라보며 **G**를 누르세요. 선물, 동행, 심부름, 동네 추천, 가위바위보를 선택할 수 있습니다. 스쳐 가는 사람은 먼저 대화를 열지 않습니다.
@@ -20,6 +22,7 @@
 | 둘러보기 | 마우스 드래그, Q와 R로 좌우 회전 |
 | FPS 시점 조작 | 빈 화면을 클릭해 마우스 고정, Esc로 해제 |
 | 1인칭과 3인칭 전환 | V, 3인칭 거리는 마우스 휠 |
+| 고양이 따라가기와 복귀 | 실외에서 C 또는 고양이 버튼 |
 | 건물 입장, 구매, 앉기, 물건 들기와 던지기 | E 또는 화면의 행동 버튼, Tab으로 대상 전환 |
 | 주민에게 먼저 말 걸기 | 사람 클릭 또는 G |
 | 가방과 소지품, 산책 도장 | I |
@@ -27,7 +30,7 @@
 | 점프, 내려놓기, 일어나기 | Space |
 | 농구공 꺼내기와 던지기 | B |
 | 지도와 장소 이동 | M, 지도에서 1~9 또는 지점 선택 |
-| 낮, 노을, 밤, 눈 오는 밤 | T |
+| 낮, 노을, 밤, 눈 오는 밤, 해질녘 골목 | T 또는 오른쪽 위 시계 |
 | 사진 모드 | P, Enter로 사진 저장 |
 | 전체 화면과 화면 표시 전환 | F, H |
 | 조작법과 그래픽 설정 | / 또는 오른쪽 위 설정 버튼 |
@@ -35,6 +38,8 @@
 모바일에서는 왼쪽 스틱과 오른쪽 달리기 버튼으로 이동하고, 화면의 빈 곳을 쓸어 시점을 돌리세요. 사람은 직접 누르고 물건은 아래쪽 행동 버튼으로 사용합니다. 기기 성능에 따라 설정에서 **가볍게**를 권합니다.
 
 ## 공간과 생활
+
+처음에는 19시 15분의 금곡로를 보여 줍니다. 건물마다 창틀과 커튼, 실외기와 배관을 조합하고 가로등과 창에서 새어 나오는 빛을 보도에 반영했습니다. 고양이와 가로수, 매장 안의 인물은 시점에 따라 옆모습과 뒷모습도 볼 수 있는 입체 모형입니다.
 
 - 약 2.44 × 1.28km의 직사각형 산책 구역에 공개 지도에서 가져온 도로, 건물 윤곽, 하천과 공원 자료를 배치했습니다. 주변 풍경을 위해 구역 밖의 일부 건물도 그립니다. 금곡동 행정구역 전체를 정밀 측량한 모델은 아닙니다.
 - 380개가 넘는 건물에 출입 지점을 두었습니다. 상점, 아파트 로비, 주택 현관, 체육관, 공공 안내 공간과 도서실 등 실내는 종류별로 설계한 가상의 3D 공간입니다. 개인 주거공간과 실제 영업 정보는 재현하지 않습니다.
@@ -59,11 +64,12 @@ python -m http.server 8080 --bind 127.0.0.1 --directory docs
 - `src/society.js`, `src/navigation.js`, `src/choices.js`, `src/notebook.js`에서 주민 행동과 대화, 기록을 관리합니다.
 - `src/physics.js`와 `src/traffic.js`에서 강체와 차량을 시뮬레이션합니다.
 - `src/renderer.js`, `src/shaders.js`, `src/storefront.js`, `src/rooms.js` 등에서 3D 화면을 만듭니다.
+- `src/tabby.js`, `src/coat.js`, `src/catWalk.js`에서 고양이의 몸과 털, 보행 동작과 낮은 시점의 카메라를 만듭니다.
 - 지도 변환은 선택 사항입니다. Python과 Shapely 2.1 환경에서 `python tools/geo.py path/to/map.osm`을 실행합니다. 추출 좌표와 자료 출처는 [공간 자료 설명](data/README.md)에 있습니다.
 
 ## 참고 및 출처
 
 건물과 길은 [© OpenStreetMap 기여자](https://www.openstreetmap.org/copyright)의 공개 지리 데이터를 활용했습니다. 가공한 [공간 데이터](data/geumgok.json)에는 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)을 적용합니다. 건물 높이와 상호, 버스 운행, 실내 및 일부 산책로는 게임용으로 조정했습니다. 공공시설 위치를 확인할 때 [권선구청 금곡동 안내](https://ksun.suwon.go.kr/submain_view.asp?MenuID=sub07120105&TopID=sub07)와 [수원도시공사](https://www.suwonudc.co.kr/PageLink.do?link=%2Fpotal%2Fmain%2Fintro%2Fintro10&menuNo=050000&subMenuNo=050106)를 참고했습니다.
 
-[참고 영상 1](https://www.youtube.com/shorts/BlnAswvZAuI), [참고 영상 2](https://www.youtube.com/shorts/gKi9BWkBU2k), [관련 도시 산책 영상](https://www.youtube.com/watch?v=AGZOq9WahUk)과 [금곡동 벚꽃길 보행 영상](https://www.youtube.com/watch?v=RvqQWeDS3V4)에서 시점과 거리 분위기를 참고했습니다. 사람, 건물, 차량과 인터페이스는 이 프로젝트를 위해 제작했습니다. [매장용 이미지와 생성 과정](data/README.md) 및 [Three.js와 cannon-es 라이선스](docs/NOTICE.txt)도 확인할 수 있습니다.
+[참고 영상 1](https://www.youtube.com/shorts/BlnAswvZAuI), [참고 영상 2](https://www.youtube.com/shorts/gKi9BWkBU2k), [관련 도시 산책 영상](https://www.youtube.com/watch?v=AGZOq9WahUk)과 [금곡동 벚꽃길 보행 영상](https://www.youtube.com/watch?v=RvqQWeDS3V4)에서 시점과 거리 분위기를 참고했습니다. 해질녘 보도와 고양이의 조명과 구도를 잡을 때 [게시글의 두 번째 사진](https://www.fmkorea.com/10709673031)을 참고했습니다. 고양이, 사람, 건물, 차량과 인터페이스는 이 프로젝트를 위해 제작했습니다. [매장용 이미지와 생성 과정](data/README.md) 및 [Three.js와 cannon-es 라이선스](docs/NOTICE.txt)도 확인할 수 있습니다.
 

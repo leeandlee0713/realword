@@ -1,5 +1,6 @@
 import * as T from 'three'
 import interiors from '../data/interiors.webp'
+import materials from '../data/materials.webp'
 import {random,TAU} from './space.js'
 import {atlas} from './mesh.js'
 
@@ -34,9 +35,9 @@ export const upper=['수학학원','바른치과','영어교실','필라테스',
 export const publicNames=['금곡동 행정복지센터','서수원칠보체육관','호매실파출소','홈플러스 서수원점','수원칠보고등학교','수원중촌초등학교','칠보중학교','수원가온초등학교','수원청소년문화의집','상촌중학교','상촌초등학교','수원금곡초등학교']
 export const roads=[['금곡로','Geumgok-ro'],['금곡로196번길','Geumgok-ro 196beon-gil'],['금곡로212번길','Geumgok-ro 212beon-gil'],['서수원로','Seosuwon-ro'],['금곡로102번길','Geumgok-ro 102beon-gil'],['금곡로37번길','Geumgok-ro 37beon-gil'],['칠보로','Chilbo-ro'],['당수로','Dangsu-ro']]
 export async function makeAtlas(map){
-  const img=new Image()
-  img.src=interiors
-  await img.decode()
+  const img=new Image(),surface=new Image()
+  img.src=interiors;surface.src=materials
+  await Promise.all([img.decode(),surface.decode()])
   const c=document.createElement('canvas'),r=random(382)
   c.width=c.height=4096
   const ctx=c.getContext('2d',{willReadFrequently:true})
@@ -77,8 +78,15 @@ export async function makeAtlas(map){
   function speckle(n,d){
     for(let i=0;i<n;i++)fill(r()<.45?'rgba(255,248,222,.17)':'rgba(28,24,31,.16)',r()*512,r()*512,1+r()*d,1+r()*d)
   }
+  function swatch(index,k=1){
+    const size=surface.width*.5
+    ctx.globalAlpha=k
+    ctx.drawImage(surface,size*(index%2)+2,size*Math.floor(index/2)+2,size-4,size-4,0,0,512,512)
+    ctx.globalAlpha=1
+  }
   tile('asphalt',0,0,512,512,()=>{
-    fill('#78797b');speckle(57000,2.3)
+    fill('#747778');swatch(2,.63)
+    speckle(3100,1.23)
     for(let i=0;i<16;i++){
       let x=r()*512,y=r()*512
       ctx.beginPath();ctx.moveTo(x,y)
@@ -87,13 +95,20 @@ export async function makeAtlas(map){
     }
   })
   tile('pave',512,0,512,512,()=>{
-    fill('#8f8c85')
-    for(let j=0;j<16;j++)for(let i=-1;i<8;i++){
-      let x=i*64+j%2*32,y=j*32,k=Math.floor(181+r()*34)-(i===1&&j%2===0?10:0)
-      fill('#d9d2c4',x+1,y+1,62.6,30.7)
-      fill('rgb('+k+','+(k-5)+','+(k-13)+')',x+1.8,y+2,61.4,29.2)
+    // Saw-cut granite squares with a dark joint, tiny chipped edges and
+    // a softer bevel on two sides of each slab.
+    fill('#b8aaa6');swatch(3,.456)
+    for(let j=0;j<8;j++)for(let i=0;i<8;i++){
+      const x=i*64,y=j*64
+      fill(r()<.5?'#493c350d':'#ffffff16',x,y,64,64)
+      fill('#251f20cd',x,y,64,1.55)
+      fill('#2b2a2ed5',x,y,1.49,64)
+      fill('#f6ebd588',x+1.6,y+1.6,62,.83)
+      fill('#f7e8de82',x+1.6,y+1.6,.74,62)
+      fill('#392e2438',x+63.2,y+2,.9,62)
+      for(let h=0;h<6;h++)fill('#332e2959',x+1+r()*61,y+.5,r()*2.3,.91+r()*1.25)
     }
-    speckle(24000,1.7)
+    speckle(17200,1.41)
   })
   tile('lawn',1024,0,512,512,()=>{
     fill('#94ac62')
@@ -102,26 +117,44 @@ export async function makeAtlas(map){
     for(let i=0;i<8300;i++)fill(r()<.5?'#ede46555':'#3b622a81',r()*512,r()*512,r()*2,r()*6)
   })
   tile('tactile',1536,0,512,512,()=>{
-    fill('#bb8d2d')
-    fill('#f5bf35',2,2,507,507)
+    fill('#513c22')
+    fill('#e7a51a',4,4,504,504)
     for(let i=0;i<4;i++){
-      fill('#b17927',i*128+36,32,66,456);fill('#ffe472',i*128+30,25,66,456)
-      fill('#ffd244',i*128+38,36,54,440)
+      const x=24+i*124
+      fill('#86581e',x+3,30,83,462)
+      grad('#ffe358','#e4a41d',x+1,23,79,465)
+      fill('#ffe88c',x+1,38,7.2,436)
+      fill('#d89112',x+69,31,9,451)
     }
-    speckle(5000,4)
+    for(let i=0;i<24000;i++)disk(r()*512,r()*512,r()*2.3,'#68482021')
+    swatch(3,.14)
   })
   tile('bark',2048,0,512,512,()=>{
-    fill('#836349')
-    for(let i=0;i<3200;i++)fill(r()<.6?'#3128204d':'#b7aa8c44',r()*512,r()*512,r()*16,r()*72)
-    speckle(20000,3)
+    swatch(0)
+    ctx.globalCompositeOperation='multiply'
+    grad('#fcfbfa','#efeae6',0,0,512,512)
+    ctx.globalCompositeOperation='source-over'
   })
   tile('foliage',2560,0,512,512,()=>{
-    for(let j=0;j<82;j++){
-      let a=r()*TAU,rad=Math.sqrt(r())*192,px=256+Math.cos(a)*rad,py=256+Math.sin(a)*rad
-      for(let i=0;i<60;i++){
-        let x=px+(r()-.5)*78,y=py+(r()-.5)*65,br=Math.round(130+r()*100-(y-230)*.08)
-        ctx.fillStyle='rgb('+br+','+br+','+br+')';ctx.beginPath()
-        ctx.ellipse(x,y,4+r()*8,2+r()*3,r()*TAU,0,TAU);ctx.fill()
+    // Distinct tapered leaves and the twigs connecting them stay open
+    // to the sky instead of forming a dark, opaque canopy.
+    for(let j=0;j<115;j++){
+      const a=j*2.391,rad=Math.sqrt(r())*187,px=256+Math.cos(a)*rad,py=256+Math.sin(a)*rad
+      const theta=a+(r()-.5)*1.49
+      const u=Math.cos(theta),v=Math.sin(theta)
+      ctx.beginPath();ctx.moveTo(px-u*54,py-v*54);ctx.lineTo(px+u*37,py+v*37)
+      ctx.lineWidth=.69+r()*1.7;ctx.strokeStyle='#675e4d';ctx.stroke()
+      for(let i=0;i<23;i++){
+        const b=theta+(i%2?1:-1)*(.42+r()*.85),dx=Math.cos(b),dy=Math.sin(b)
+        const x=px+u*(i*3-29)+(r()-.5)*28,y=py+v*(i*3-29)+(r()-.5)*28
+        const br=Math.round(109+r()*131-(y-194)*.1)
+        const length=r()*18+9,side=.22*length
+        ctx.fillStyle='rgb('+br+','+br+','+br+')'
+        ctx.beginPath();ctx.moveTo(x,y)
+        for(const sign of [1,-1]){
+          ctx.quadraticCurveTo(x+dx*length*.5+dy*sign*side*2,y+dy*length*.5-dx*sign*side*2,x+(sign===1?dx*length:0),y+(sign===1?dy*length:0))
+        }
+        ctx.fill()
       }
     }
   })

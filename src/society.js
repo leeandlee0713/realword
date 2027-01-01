@@ -56,7 +56,8 @@ export function conversation(a,life,topic='hello'){
     ['오늘은 그늘 쪽으로 걸으려고요.','이 햇살이면 사진이 잘 나오겠어요.','낮에 보니까 거리가 더 넓어 보여요.'],
     ['이제 해가 기울기 시작하네요.','금곡천 쪽에서 노을 보셨어요?','해 지기 전에 한 바퀴 더 걸으려고요.'],
     ['가게 불빛이 참 따뜻하죠?','밤에는 간판이 길잡이가 돼요.','가로등이 켜질 때가 특히 좋아요.'],
-    ['어깨에 눈이 쌓였네요.','따뜻한 데서 잠깐 쉬었다 갈까 봐요.','눈이 오니까 발자국 소리도 달라요.']
+    ['어깨에 눈이 쌓였네요.','따뜻한 데서 잠깐 쉬었다 갈까 봐요.','눈이 오니까 발자국 소리도 달라요.'],
+    ['벌써 가로등이 하나둘 켜지네요.','지금쯤 금곡천에 가면 물에 불빛이 비쳐요.','해가 지고 나면 이 길이 한결 한산해져요.']
   ][t]
   const aim=a.target?.name
   const guest=a.role==='손님'||a.role==='방문객'
@@ -327,6 +328,7 @@ export class Society{
     let planned=0
     const walls=this.room?.collision||this.barriers
     for(const a of this.active){
+      if(player.observer&&a===this.pal)continue
       const d=dist(player,a)
       if(d>.92)a.contact=false
       if(a.touched){

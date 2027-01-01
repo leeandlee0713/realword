@@ -1,6 +1,8 @@
 import map from '../data/geumgok.json'
 import {Interaction} from './interact.js'
 import {slidingDoors} from './storefront.js'
+import {CatWalk} from './catWalk.js'
+import {bikeObstacles} from './bikes.js'
 import {createRenderer,times} from './renderer.js'
 import {ground} from './ground.js'
 import {buildings} from './buildings.js'
@@ -28,6 +30,7 @@ async function start(){
   await progress('금곡동 지도를 펼치고 있어요',18)
   const world=await createRenderer(canvas,map)
   const barriers=new Barriers(map),player=new Walker(barriers)
+  bikeObstacles(barriers)
   await progress('건물과 산책로를 그리는 중이에요',38)
   ground(world,map)
   const blocks=buildings(world,map)
@@ -38,7 +41,7 @@ async function start(){
   const crowd=people(world)
   await progress('동네 사람들을 만나러 가는 중이에요',86)
   const keys=new Set(),stick=[0,0]
-  let camGrab,joyGrab,photo=false,hide=false,time=0,elapsed=0,quality=1,toastTimer,lastFrame=0,lastUpdate=-1,lastMap=-1,lastLabel=-1
+  let camGrab,joyGrab,photo=false,hide=false,time=4,elapsed=0,quality=1,toastTimer,lastFrame=0,lastUpdate=-1,lastMap=-1,lastLabel=-1
   const limited=matchMedia('(prefers-reduced-motion:reduce)').matches
   const dialogs=[...document.querySelectorAll('dialog')]
   const locked=()=>document.pointerLockElement===canvas
@@ -52,6 +55,24 @@ async function start(){
   const c=new Interaction({world,player,map,barriers,toast,close,unlock,resetKeys,travel,showMap,redraw:()=>{lastUpdate=lastMap=lastLabel=-1}})
   world.group(world.outside)
   const shopDoors=slidingDoors(world,c.doors)
+  const cat=new CatWalk(world)
+  function catMode(enabled){
+    if(enabled && (c.room||c.ph.ragdoll)){
+      toast(c.room?'밖으로 나가면 길고양이를 볼 수 있어요.':'일어선 뒤 고양이를 따라갈 수 있어요.')
+      return
+    }
+    unlock();close()
+    player.vx=player.vz=0
+    cat.set(enabled)
+    world.camera.near=enabled?.032:.14
+    hud.classList.toggle('cat',enabled)
+    $('watchCat').setAttribute('aria-pressed',String(enabled))
+    $('watchCat').title=enabled?'산책으로 돌아가기 (C)':'길고양이 따라가기 (C)'
+    $('watchCat').setAttribute('aria-label',$('watchCat').title)
+    $('reticle').hidden=enabled||!player.first
+    lastUpdate=lastMap=lastLabel=c.life.last=-99
+  }
+  $('watchCat').onclick=()=>catMode(!cat.active)
   const windowPeople=[]
   world.group()
   const atlas=makeMap(map,player,travel)
@@ -69,8 +90,9 @@ async function start(){
     for(const d of dialogs)if(d.open)d.close()
     resetKeys()
   }
-  function showMap(){unlock();close();atlas.open(c.room?c.back:null)}
+  function showMap(){if(cat.active)catMode(false);unlock();close();atlas.open(c.room?c.back:null)}
   function travel(place){
+    if(cat.active)catMode(false)
     close();c.beforeTravel()
     if(!player.go(...place.slice(1,4))){toast('이동할 공간을 찾지 못했어요.');return}
     c.boxes()
@@ -79,6 +101,7 @@ async function start(){
     toast(place[0])
   }
   function viewMode(){
+    if(cat.active){catMode(false);return}
     player.toggle()
     $('mode').textContent=player.first?'1인칭':'3인칭'
     $('camIcon').innerHTML=icon(player.first?'first':'third')
@@ -86,7 +109,7 @@ async function start(){
   }
   function weather(n){
     time=n;world.setTime(n);close()
-    $('skyIcon').innerHTML=icon(['sun','sunset','moon','snow'][n])
+    $('skyIcon').innerHTML=icon(['sun','sunset','moon','snow','dusk'][n])
     $('hour').textContent=times[n].hour
     Array.from($('skyMenu').children).forEach((el,i)=>el.classList.toggle('active',n===i))
     toast(times[n].name)
@@ -127,8 +150,8 @@ async function start(){
   }
   times.forEach((t,i)=>{
     const btn=document.createElement('button')
-    btn.innerHTML=icon(['sun','sunset','moon','snow'][i])+t.name+'<small>'+t.hour+'</small>'
-    btn.classList.toggle('active',i===0)
+    btn.innerHTML=icon(['sun','sunset','moon','snow','dusk'][i])+t.name+'<small>'+t.hour+'</small>'
+    btn.classList.toggle('active',i===time)
     btn.onclick=()=>weather(i)
     $('skyMenu').appendChild(btn)
   })
@@ -151,6 +174,10 @@ async function start(){
       else if(/Digit[1-9]/.test(k)&&$('mapPanel').open)travel(places[Number(k.slice(-1))-1])
       return
     }
+    if(!e.repeat&&k==='KeyC'){catMode(!cat.active);return}
+    if(cat.active && k==='Escape'&&!photo&&!hide){catMode(false);return}
+    if(cat.active && (k.startsWith('Arrow')||['KeyW','KeyS','KeyA','KeyD','KeyI','KeyG','KeyE','KeyB','Space'].includes(k)))catMode(false)
+    if(cat.active&&k==='Tab')return
     if(k==='Tab'&&!photo&&c.candidates.length>1){e.preventDefault();if(!e.repeat)c.cycle();return}
     if(handled.has(k)){e.preventDefault();keys.add(k);return}
     if(e.repeat)return
@@ -176,10 +203,14 @@ async function start(){
   document.addEventListener('keyup',e=>keys.delete(e.code))
   window.addEventListener('blur',resetKeys)
   document.addEventListener('visibilitychange',()=>{resetKeys();lastFrame=0})
-  const aim=(x,y,m)=>player.look(x*m*Number($('sensitivity').value),y*m*Number($('sensitivity').value))
+  function aim(x,y,m){
+    const gain=m*Number($('sensitivity').value)
+    if(cat.active)cat.turn(x*gain,y*gain)
+    else player.look(x*gain,y*gain)
+  }
   document.addEventListener('mousemove',e=>{if(locked()&&!modal())aim(e.movementX,e.movementY,.0023)})
   document.addEventListener('pointerlockchange',()=>{
-    $('reticle').hidden=!player.first&&!locked()
+    $('reticle').hidden=cat.active||!player.first&&!locked()
     if(locked())toast('Esc를 누르면 마우스가 풀려요',1600)
   })
   document.addEventListener('pointerlockerror',()=>toast('화면을 드래그해서 둘러보세요'))
@@ -199,6 +230,7 @@ async function start(){
   canvas.onpointerup=async e=>{
     if(camGrab?.id!==e.pointerId)return
     const grab=camGrab;camGrab=null
+    if(cat.active)return
     if(grab.d<5&&!photo&&!locked()&&c.greet(e.clientX,e.clientY))return
     if(grab.d<4&&e.pointerType==='mouse'&&!photo&&!locked()){
       try{await canvas.requestPointerLock()}catch{toast('마우스를 드래그해서 둘러보세요')}
@@ -206,7 +238,9 @@ async function start(){
   }
   canvas.onpointercancel=()=>{camGrab=null}
   canvas.addEventListener('wheel',e=>{
-    e.preventDefault();player.zoom=clamp(player.zoom+e.deltaY*.003,2.53,8)
+    e.preventDefault()
+    if(cat.active)cat.zoom=clamp(cat.zoom+e.deltaY*.00091,.947,2.48)
+    else player.zoom=clamp(player.zoom+e.deltaY*.003,2.53,8)
   },{passive:false})
   function joystick(e){
     if(e.pointerId!==joyGrab)return
@@ -219,6 +253,7 @@ async function start(){
   $('stick').onpointermove=joystick
   $('stick').onpointerup=$('stick').onpointercancel=e=>{if(e.pointerId===joyGrab){joyGrab=null;stick.fill(0);$('stick').firstElementChild.style.transform=''}}
   const key=(...a)=>Number(a.some(s=>keys.has(s)))
+  if(new URLSearchParams(location.search).has('cat'))catMode(true)
   function frame(now){
     const wall=lastFrame?(now-lastFrame)/1000:0,dt=clamp(wall,0,.09)
     lastFrame=now
@@ -229,13 +264,20 @@ async function start(){
     const strafe=key('KeyD','ArrowRight')-key('KeyA','ArrowLeft')+stick[0]
     if(c.stool&&Math.hypot(strafe,fwd)>.1)c.stand()
     const turn=key('KeyR')-key('KeyQ')
-    const d=c.ph.ragdoll||c.stool?0:player.stepInput(dt,strafe,fwd,turn,fast,locked())
-    if(c.stool&&turn)player.look(turn*dt*1.98,0)
-    let agents=c.update(dt,elapsed,time,cars)
+    const center=cat.step(dt,player)
+    const focus=cat.active?center:player
+    if(cat.active&&turn)cat.turn(turn*dt*1.7,0)
+    const d=cat.active||c.ph.ragdoll||c.stool?0:player.stepInput(dt,strafe,fwd,turn,fast,locked())
+    if(!cat.active&&c.stool&&turn)player.look(turn*dt*1.98,0)
+    let agents
+    if(cat.active){
+      agents=c.life.update(focus,dt,elapsed,time,c.vehicles)
+      c.vehicles=cars(focus,dt,elapsed,agents)
+    }else agents=c.update(dt,elapsed,time,cars)
     if(!c.room){
       windowPeople.length=0
-      const through=shopDoors(player,dt,agents,c.life,windowPeople)
-      if(through&&!c.ph.ragdoll&&!c.ph.held&&!c.stool&&!photo&&elapsed>(c.unlockDoor||0)){
+      const through=shopDoors(focus,dt,agents,c.life,windowPeople)
+      if(!cat.active&&through&&!c.ph.ragdoll&&!c.ph.held&&!c.stool&&!photo&&elapsed>(c.unlockDoor||0)){
         c.enter(through);agents=c.life.active
       }
     }else if(Math.abs(player.x)<1&&player.z>c.room.len-.56&&player.vz>.55&&!c.ph.held&&!photo){
@@ -246,16 +288,17 @@ async function start(){
         toast('산책 구역 끝이에요. M으로 다른 장소를 골라보세요.');player.lastLimit=elapsed
       }
     }
-    const first=player.camera(world.camera,dt,limited)
-    c.ph.camera(world.camera)
+    const first=cat.active||player.camera(world.camera,dt,limited)
+    if(cat.active)cat.camera(world.camera)
+    else c.ph.camera(world.camera)
     if(!c.room&&(elapsed-lastUpdate>.41 || lastUpdate<0)){
       world.group(world.outside)
-      blocks(player.x,player.z);street(player.x,player.z,quality===0);lastUpdate=elapsed
+      blocks(focus.x,focus.z);street(focus.x,focus.z,quality===0);lastUpdate=elapsed
       world.group()
     }
     const visible=!c.room&&windowPeople.length?agents.concat(windowPeople):agents
-    crowd(player,visible,first||!!c.ph.ragdoll,quality===0,c.room)
-    world.render(player,dt,elapsed,wall)
+    crowd(focus,visible,first||!!c.ph.ragdoll,quality===0,c.room)
+    world.render(focus,dt,elapsed,wall)
     if(!diagnostics.hidden){
       count++
       if(now-lastSample>980){
@@ -264,7 +307,7 @@ async function start(){
         count=0;lastSample=now
       }
     }
-    if(elapsed-lastMap>.06||lastMap<0){
+    if(!cat.active&&(elapsed-lastMap>.06||lastMap<0)){
       if(!c.room)atlas.render()
       drawCompass(player.yaw)
       c.hud()
@@ -272,7 +315,7 @@ async function start(){
       lastMap=elapsed
     }
     if(elapsed-lastLabel>.4){
-      $('nearby').textContent=c.room?c.room.door.name:nearest(map,player)
+      $('nearby').textContent=cat.active?'금곡로 · 길고양이':c.room?c.room.door.name:nearest(map,player)
       lastLabel=elapsed
     }
     requestAnimationFrame(frame)

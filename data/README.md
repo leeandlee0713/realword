@@ -69,3 +69,14 @@ The last 25 percent consists of LEFT one row of tightly packed beautiful book sp
 Eight individual strips with the same proportions, tile edge to tile edge, each strip 3:1. No surroundings. Maximise photorealism; this is the actual shelf content for the model.
 
 </details>
+
+## 거리 재질
+
+`materials.webp`는 나무껍질, 콘크리트, 아스팔트와 보도용 화강석의 원본 재질을 묶은 이미지입니다. 이미지 생성 도구로 별도 제작한 뒤 `src/art.js`에서 도로와 건물 텍스처에 사용합니다. 참고 게시글의 사진은 게임에 포함하지 않았습니다.
+
+<details>
+<summary>materials.webp 생성 프롬프트</summary>
+
+An original SQUARE physically realistic material atlas for high-quality real-time 3D environments. A square texture sheet made of FOUR separate equal square top-down seamless natural material swatches, each is exactly 50% by 50%. 2x2 layout, no frames or padding. Every material photographed orthogonally in soft flat light with no perspective and no baked cast shadow, no objects or text. Crisp surface microstructure, scanned natural material appearance. TOP LEFT: the rough dark gray-brown bark of a mature zelkova street tree, deeply furrowed with irregular vertical fissures, mottled grey scales, richly dimensional and ridged. TOP RIGHT: continuous pale cool-gray fine-grained poured and weathered exterior concrete facade with wisps of grey, tiny scattered dark pores and subtle discoloration; no cracks, no joints or panels. BOTTOM LEFT: a uniform sample of fine charcoal urban asphalt, dark grey with thousands of tiny grey quartz inclusions and rough grain on an older South Korean street. No lines. BOTTOM RIGHT: continuous even close-up of the gritty surface of a single pale warm-gray sandblasted granite sidewalk tile with cloudy mineral patches and tiny black and white aggregate speckling, some age, fine scuffs and pinprick chips; no joints or boundaries or bevels. Exactly four separate flat-lay tiles, fill to all edges, no furniture, no shadows, high photographic realism, meticulously detailed.
+
+</details>

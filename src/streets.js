@@ -2,6 +2,7 @@ import {origin as o,MeshData,FX,Frame,shade} from './mesh.js'
 import {Instances} from './instances.js'
 import {random,TAU,nearLine} from './space.js'
 import {roads} from './art.js'
+import {bikesAtStreet} from './bikes.js'
 
 const iron=0x37474b,steel=0x929a9b,white=0xffffff
 function spray(m,x,y,z,r,h,col,a,tilt=0){
@@ -14,8 +15,16 @@ function tree(m,index,near){
   const rng=random(index*1678+4421)
   const blossom=index===2
   const col=[0x83b64a,0xa7bf43,0xffc5cc,0x519364,0x6ca23c][index],h=blossom?4.7:5.7+index*.24
-  const trunk=m=>m.beam([0,-.09,0],[.054,h*.79,0],.177,0xb5b1a7,.085,near?8:4,'bark',FX.bark)
-  trunk(m)
+  if(near){
+    const sway=blossom?-.18:.127-.041*index
+    m.lathe(o,[[-.038,.278,.251],[.094,.231,.225],[.42,.191,.197,.013,.019],
+      [1.2,.164,.172,sway*.74,.048],[2.16,.17,.161,sway,.034],[2.74,.162,.174,.021,0],
+      [h*.61,.132,.13,.019,.036],[h*.79,.081,.104,.04,.041]],0xede4d8,14,'bark',FX.bark)
+    for(let j=0;j<6;j++){
+      const a=j*1.05+index*.41,x=Math.cos(a),z=Math.sin(a)
+      m.beam([.244*x,.045,.244*z],[.124*x,.405,.124*z],.064,0xc5bdaf,.035,4,'bark',FX.bark)
+    }
+  }else m.beam([0,-.09,0],[.054,h*.79,0],.184,0xe2dac8,.085,5,'bark',FX.bark)
   if(!near){
     for(let i=0;i<3;i++)spray(m,0,h,0,6.44,5.89,shade(col,1.07),i*1.04,i*.12)
     return
@@ -60,7 +69,10 @@ function bush(m,type){
     const a=i*2.395
     spray(m,.41*Math.cos(a),.51,.29*Math.sin(a),1.45,1.09,[0x79a845,0x649239,0x91b342][i%3],a,.274)
   }
-  if(type)for(let j=0;j<11;j++)m.oval(o,.69*Math.cos(j*2.48),.79+.12*Math.sin(j),Math.sin(j*2.48)*.36,.24,.17,.21,j%3?0xed6b72:0xffe185,5,2)
+  if(type)for(let j=0;j<14;j++){
+    const x=.672*Math.cos(j*2.48),y=.801+.137*Math.sin(j),z=Math.sin(j*2.48)*.353
+    m.oval(o,x,y,z,.087,.073,.09,j%3?0xd07670:0xffd790,5,3)
+  }
 }
 function guards(m){
   for(const x of [-1,1])m.box(o,x*1.36,.012,0,.078,.941,.074,iron)
@@ -103,6 +115,9 @@ function busStop(m,b,index){
 }
 export function streets(world,map){
   const m=new MeshData()
+  const bikeShade=new MeshData()
+  bikesAtStreet(m,bikeShade)
+  world.mesh(bikeShade,false,world.materials.shade)
   routeSign(m,227.9,10.04,.922,-.388,0,-1)
   routeSign(m,215,67,.391,.92,1,1)
   routeSign(m,-684,-6.6,-.998,-.052,0,1)
@@ -137,10 +152,14 @@ export function streets(world,map){
   const light=make(lamp,197),seats=make(bench,100),hedge=make(m=>bush(m,false),390),flowers=make(m=>bush(m,true),130)
   const fence=make(guards,164),shadow=make(m=>m.floor(o,0,0,0,2.58,2.85,white,'shadow',FX.shade),760,world.materials.shade,false)
   const bed=make(m=>{
-    m.floor(o,0,.024,0,1.66,1.46,0x674e3e,'bark')
+    m.floor(o,0,.016,0,1.69,1.52,0x726960,'bark')
     for(let s of [-1,1]){
-      m.box(o,s*.871,.006,0,.106,.094,1.61,0x9e998c)
-      m.box(o,0,.006,s*.759,1.69,.096,.112,0x9e998c)
+      m.floor(o,0,.052,s*.531,1.732,.496,0x939ea4,'grate',0,3,1)
+      m.floor(o,s*.591,.052,0,.539,.563,0x939ea4,'grate')
+      m.box(o,s*.856,.006,0,.064,.058,1.616,iron,0x748087)
+      m.box(o,0,.006,s*.764,1.696,.057,.064,iron,0x737e85)
+      m.box(o,0,.006,s*.294,.638,.056,.042,iron,0x545960)
+      m.box(o,s*.308,.006,0,.041,.056,.606,iron,0x545960)
     }
   },291)
   const glow=make(m=>{for(let i=0;i<2;i++)m.wall(o.move(0,0,i*Math.PI/2),0,-1.79,0,3.58,3.58,white,'glow',FX.glow)},365,world.materials.halo,false)
@@ -169,9 +188,11 @@ export function streets(world,map){
         if(d2>111**2)continue
         if(t!==4)bed.place(x,z,yaw,1,.052)
         if(d2<79**2){
-          shadow.place(x,z,yaw,scale*1.54,.121)
+          shadow.place(x,z,yaw,scale*1.67,.081)
           if(t===4){
             hedge.place(x+1.3,z,a,scale*1.33)
+          }else if(x>180&&x<241&&z<28&&z>4){
+            fence.place(x+2.69*dx+dz*.685,z+2.69*dz-dx*.685,yaw)
           }else if(i%4!==0){
             for(let j=0;j<3;j++){
               const dist=1.29+j*1.19

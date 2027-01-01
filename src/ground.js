@@ -4,14 +4,14 @@ const white=0xffffff, steel=0x65747d
 export function ground(world,map){
   const m=new MeshData(),decor=new MeshData()
   m.floor(origin,0,-.016,0,5900,5900,0xe0dbba,'lawn',FX.ground,710,710)
-  for(const [p,k] of map.lots)m.poly(p,.001,k?0xd7d9dc:0xe3dfd6,k?'pave':'lawn',FX.ground,k?7:9)
+  for(const [p,k] of map.lots)m.poly(p,.001,k?0xd7d9dc:0xe3dfd6,k?'pave':'lawn',k?FX.paving:FX.ground,k?7:9)
   for(const [p,type] of map.buildings){
     if(['shop','center','public','school','mart','arena'].includes(type)){
       const xs=p.map(a=>a[0]),zs=p.map(a=>a[1]),x=(Math.min(...xs)+Math.max(...xs))*.5,z=(Math.min(...zs)+Math.max(...zs))*.5
       const pad=type==='shop'?12:6
       const apron=p.map(([a,b])=>{const l=Math.hypot(a-x,b-z)||1;return [a+pad*(a-x)/l,b+pad*(b-z)/l]})
-      m.poly(apron,.012,0xeceaea,'pave',FX.ground,6)
-      m.ribbon([...p,p[0]],0,pad*1.75,.013,0xeceaea,'pave',FX.ground,6)
+      m.poly(apron,.012,0xeceaea,'pave',FX.paving,6)
+      m.ribbon([...p,p[0]],0,pad*1.75,.013,0xeceaea,'pave',FX.paving,6)
     }
   }
   for(const p of map.green)m.poly(p,.016,0xe6f0ca,'lawn',FX.ground,5)
@@ -42,7 +42,7 @@ export function ground(world,map){
     }
   }
   for(const [n,w,s,p] of map.roads){
-    m.ribbon(p,0,w+2*s,.05,0xf9fafa,'pave',FX.ground,5.6)
+    m.ribbon(p,0,w+2*s,.05,0xf9fafa,'pave',FX.paving,5.6)
     m.ribbon(p,0,w,.072,0xd0d0d7,'asphalt',FX.road,7)
   }
   for(const [w,p] of map.marks){
@@ -69,8 +69,17 @@ export function ground(world,map){
     m.ribbon(p,.13,.043,.098,0xefeee1)
     m.ribbon(p,-.165,.05,.10,0x85888b)
     if(s>=4.5){
-      m.ribbon(p,2.42,.335,.069,white,'tactile',FX.ground,.335,true)
-      m.ribbon(p,s-.47,.31,.063,0xad9a8e,'pave',FX.ground,5.6)
+      m.ribbon(p,2.42,.407,.053,0x56524e)
+      for(let i=1;i<p.length;i++){
+        const [x,z]=p[i-1],[a,b]=p[i],d=Math.hypot(a-x,b-z)
+        if(d<.003)continue
+        const f=new Frame((x+a)*.5,(z+b)*.5,(a-x)/d,(b-z)/d)
+        for(const side of [-1,1])m.wall(f,0,.049,2.42+side*.167,.001+d,.022,0x644b23)
+        m.wall(f,0,.049,.169,d,.043,0x817e7a)
+        m.wall(f,0,.051,-.169,d,.04,0x65656a)
+      }
+      m.ribbon(p,2.42,.335,.069,white,'tactile',FX.tactile,.335,true)
+      m.ribbon(p,s-.47,.31,.063,0xad9a8e,'pave',FX.paving,5.6)
       const track=new Track(p)
       for(let j=5;j<track.length;j+=21){
         const [x,z,u,v]=track.at(j,-.54)

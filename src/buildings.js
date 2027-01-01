@@ -1,4 +1,5 @@
 import {recess} from './storefront.js'
+import {upperFloors} from './architecture.js'
 import {MeshData,FX,Frame,edges,origin,shade,atlas} from './mesh.js'
 import {shops,publicNames} from './art.js'
 import {shopId} from './places.js'
@@ -44,7 +45,10 @@ function facade(m,p,type,l,name,index,detail,glass){
     const s=Math.max(.3,Math.round(w/mod*2)*.5)
     const t=Math.max(.5,(l-1)/(fac===7?3:4))
     const end=apt && w>6.4 && w<12.8
-    if(!end && w>3.4)m.wall(f,0,bottom,0,w,height-bottom,white,'fac'+fac,FX.window,s,t)
+    if(shopping&&detail&&w>4.7&&l>1){
+      const top=upperFloors(m,f,w,index,k,l)
+      if(top<height-.06)m.wall(f,0,top,0,w,height-top,white,'fac'+fac,FX.window,s,(height-top)/13.92)
+    }else if(!end && w>3.4)m.wall(f,0,bottom,0,w,height-bottom,white,'fac'+fac,FX.window,s,t)
     else m.wall(f,0,bottom,0,w,height-bottom,neutral)
     if(!shopping||w<=4.7||!detail)m.wall(f,0,0,0,w,bottom+.02,shade(neutral,.67))
     m.wall(f,0,height-.035,0,w,.53,trim)
@@ -77,13 +81,10 @@ function facade(m,p,type,l,name,index,detail,glass){
         if(detail)recess(m,glass,loc,w/n,id,p,j===0,j===n-1)
         else front(m,loc,w/n,id)
         if(j%2===0||n===1){
-          m.wall(loc,0,5.14,.104,w/n*.95,1.3,white,'up'+(index+j+k)%16,FX.sign)
+          if(detail)m.box(loc,0,4.796,.18,w/n*.795,.889,.149,0x25313c)
+          m.wall(loc,0,detail?4.843:5.14,detail?.258:.104,w/n*(detail?.78:.95),detail?.794:1.3,white,'up'+(index+j+k)%16,FX.sign)
         }
-        if(l>4 && (j+index)%3===0)m.wall(loc,0,9.25,.109,w/n*.99,1.48,white,'up'+(index+j+5)%16,FX.sign)
-      }
-      if(detail){
-        for(let j=0;j<n+1;j++)m.box(f,w*(j/n-.5),4.52,.09,.34,height-4.25,.295,0x99a2a6)
-        for(let y=4.59;y<height-.2;y+=3.46)m.box(f,0,y,.14,w,.225,.365,trim,0xc8cbd0)
+        if(l>4&&(j+index)%3===0)m.wall(loc,0,8.312,detail?.252:.109,w/n*.85,1.24,white,'up'+(index+j+5)%16,FX.sign)
       }
     }else{
       if(w>5){

@@ -4,6 +4,7 @@ import retailPhoto from '../data/shelves.webp'
 import streetPhoto from '../data/street.webp'
 import blooms from '../data/flowers.webp'
 import products from '../data/goods.webp'
+import streetSurfaces from '../data/materials.webp'
 import {atlas} from './mesh.js'
 import {random,TAU} from './space.js'
 import {shops} from './art.js'
@@ -11,7 +12,7 @@ import {goods,types} from './places.js'
 
 // A second atlas holds the high-resolution shop walls, materials, lettering and glazing references.
 export async function makeRetailAtlas(){
-  const images=await Promise.all([cafePhoto,retailPhoto,streetPhoto,blooms,products].map(async src=>{
+  const images=await Promise.all([cafePhoto,retailPhoto,streetPhoto,blooms,products,streetSurfaces].map(async src=>{
     const image=new Image();image.src=src;await image.decode();return image
   }))
   const dim=3072,rand=random(9273),canvas=document.createElement('canvas')
@@ -230,6 +231,57 @@ export async function makeRetailAtlas(){
     })
     fill(col,30,286,164,1)
     label('수원   ·   금곡동',112,312,14,180,500,ink)
+  })
+  tile('concrete',3072,2816,224,384,(w,h)=>{
+    const n=images[5].width*.5
+    g.drawImage(images[5],n+5,8,n-12,n-18,0,0,w,h)
+    fill('#e3e3da35',0,0,w,h)
+    for(let i=0;i<45;i++)fill('#4b433910',rand()*w,rand()*h,.47+rand()*.81,rand()*68)
+  })
+  for(let i=0;i<3;i++)tile('curtain'+i,3072,3200+i*224,224,224,()=>{
+    const light=i===1
+    grad(0,0,224,224,light?'#a47746':'#273a4a',light?'#ffde99':'#7393a3')
+    if(i===2){
+      for(let j=0;j<21;j++){
+        const y=j*8
+        fill('#aeb8bc',0,y,224,6)
+        fill('#cdd0c8',0,y,224,1)
+        fill('#465360',0,y+6,224,2)
+      }
+    }else{
+      for(let j=0;j<19;j++){
+        const x=j*12
+        grad(x,0,12,224,'#140f1968','#f4dfb619',true)
+        if(j%2===0)fill('#1017253c',x+10,0,1.86,224)
+      }
+      if(i===1){
+        fill('#3229219a',36,0,15,224);fill('#211d1f84',189,0,10,224)
+        fill('#fff7ce67',76,6,4,218)
+      }else{
+        fill('#162c38aa',0,123,224,101)
+        fill('#21303bcc',39,42,4,182)
+      }
+    }
+    grad(0,0,224,21,'#10111aa7','#0000')
+    grad(0,184,224,40,'#0000','#110c146b')
+    grad(0,0,22,224,'#0f0e177e','#0000',true)
+    grad(203,0,21,224,'#0000','#100d185a',true)
+  })
+  tile('extractor',3072,3872,224,224,()=>{
+    fill('#b8c0c1',0,0,224,224)
+    circle(112,112,108,'#5d6367');circle(112,112,103,'#161f26')
+    g.save();g.translate(112,112)
+    for(let i=0;i<5;i++){
+      g.fillStyle='#535e60'
+      g.beginPath();g.moveTo(8,1);g.bezierCurveTo(85,-50,108,-23,85,26)
+      g.quadraticCurveTo(68,44,5,8);g.fill();g.rotate(TAU/5)
+    }
+    circle(0,0,24,'#787f7e')
+    for(let j=1;j<14;j++){
+      g.beginPath();g.arc(0,0,j*7.6,0,TAU);g.lineWidth=1.4;g.strokeStyle='#909a98';g.stroke()
+      g.fillStyle='#929a95';g.fillRect(0,-97,1.47,194);g.rotate(Math.PI/13)
+    }
+    circle(0,0,15,'#adb9b5');g.restore()
   })
   const tex=new T.CanvasTexture(canvas)
   tex.flipY=false;tex.anisotropy=4

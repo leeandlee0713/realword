@@ -13,7 +13,7 @@ export class Frame{
 }
 export const origin=new Frame()
 export const FX={plain:0,glass:1,sign:2,leaf:3,water:4,window:5,light:6,ground:7,tail:8,shade:9,road:10,store:11,signal:12,signal2:13,glow:14,bark:15,
-  photo:16,brand:17,glaze:18,street:19,metal:20,finish:21,interior:22,plant:23,tiles:24}
+  photo:16,brand:17,glaze:18,street:19,metal:20,finish:21,interior:22,plant:23,tiles:24,plaster:25,curtain:26,vent:27,paving:28,tactile:29}
 export const palette={}
 export function color(c){
   if(Array.isArray(c))return c

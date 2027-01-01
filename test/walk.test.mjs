@@ -10,6 +10,9 @@ import {Navigation} from '../src/navigation.js'
 import {Physics,vehicleHit,kickOff} from '../src/physics.js'
 import {traffic} from '../src/traffic.js'
 import {Instances} from '../src/instances.js'
+import {CatWalk} from '../src/catWalk.js'
+import {bikeObstacles,parked} from '../src/bikes.js'
+import {lightField} from '../src/lighting.js'
 
 // Browser-only texture imports have no bearing on geometry or simulation tests.
 registerHooks({load(url,context,next){
@@ -332,5 +335,59 @@ test('separate shadow and camera passes cull instances without losing animation 
   pool.submit(new T.Frustum().setFromProjectionMatrix(camera.projectionMatrix))
   assert.equal(pool.mesh.count,1);assert.equal(pool.anim.getX(0),2)
   pool.submit();assert.equal(pool.mesh.count,2)
+})
+
+test('a walking cat turns, pauses and blinks without moving the player or taking a companion',()=>{
+  const {world}=fixture()
+  world.outside=new T.Group();world.uniforms={}
+  const cat=new CatWalk(world),p=new Walker(barriers),initial=[p.x,p.z,p.yaw]
+  const camera=new T.PerspectiveCamera(56,1.55,.1,880)
+  const life=new Society({...map,walks:[]},barriers,near,grid())
+  const pal=life.residents[0]
+  life.residents=[pal]
+  life.follow(pal);life.rng=random(6)
+  const origin=[pal.x,pal.z]
+  for(const mesh of [cat.rig.base,cat.rig.coat]){
+    for(const a of Object.values(mesh.geometry.attributes))assert.ok(a.array.every(Number.isFinite))
+    const rig=mesh.geometry.attributes.rig
+    for(let i=0;i<rig.count;i++){
+      if(rig.getX(i)<0||rig.getY(i)>23||rig.getZ(i)<0||rig.getZ(i)>1)assert.fail('invalid bone weights')
+    }
+  }
+  let stopped=false,turned=false,blinked=false,lifted=false
+  cat.set(true)
+  for(let step=0;step<60*115;step++){
+    const prev=cat.group.position.clone()
+    const q=cat.step(1/60,p)
+    if(step<240)life.update(q,1/60,step/60,4,[])
+    assert.ok(cat.group.position.distanceTo(prev)<.013)
+    if(step%12===0){
+      assert.ok(!barriers.check(q.x,q.z,.118))
+      cat.camera(camera)
+      assert.ok(camera.position.y>.13&&camera.position.y<.41)
+      for(const m of cat.rig.bones)assert.ok(m.elements.every(Number.isFinite))
+      assert.ok([4,7,10,13].some(i=>cat.rig.bones[i].elements[13]<.004))
+    }
+    turned||=cat.sign>0
+    stopped||=cat.speed<.01
+    blinked||=cat.rig.uniforms.blink.value<.13
+    lifted||=cat.rig.bones[4].elements[13]>.048
+  }
+  assert.ok(stopped&&turned&&blinked&&lifted)
+  cat.set(false)
+  assert.deepEqual(initial,[p.x,p.z,p.yaw])
+  assert.deepEqual(origin,[pal.x,pal.z])
+})
+
+test('street lights, occlusion and the curbside bicycle footprints are spatially aligned',()=>{
+  const field=lightField(map),{data,width,height}=field.tex.image
+  const [l,t,r,b]=map.extent
+  const sample=(x,z,ch)=>data[4*(Math.floor((z-t)/(b-t)*height)*width+Math.floor((x-l)/(r-l)*width))+ch]
+  assert.ok(sample(209.3,16.43,0)>108)
+  assert.ok(sample(213.12,16.13,2)>129)
+  const scene=new Barriers(map)
+  bikeObstacles(scene)
+  for(const [x,z] of parked)assert.ok(scene.check(x,z,.2))
+  assert.ok(!scene.check(208.95,16.7,.224))
 })
 

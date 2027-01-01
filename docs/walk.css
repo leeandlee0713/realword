@@ -146,6 +146,18 @@ input[type="checkbox"]:checked:before{transform:translateX(17px)}
 .sideActions,#context,#goal,#stats,#talkBubbles span{position:absolute}
 .sideActions{top:calc(var(--top) + 55px);right:var(--edge);display:flex;flex-direction:column;align-items:flex-end;gap:9px}
 #out{padding:13px 17px;font-size:14px;font-weight:650;color:var(--mint)}
+#watchCat b,#watchCat kbd,#hud.inside #watchCat{display:none}
+#watchCat span{font-size:18px;color:#ffdfa9}
+#hud.cat :is(.helpbar,.compass,#mini,#bag,#jump,#stick,#sprint,#context,#goal,#talkBubbles,#reticle,#cam){display:none}
+#hud.cat .sideActions{top:auto;bottom:var(--bottom)}
+#hud.cat .camControls{left:var(--edge);right:auto;bottom:var(--bottom)}
+#hud.cat #watchCat{width:auto;font-size:13px;gap:8px;padding:0 14px;white-space:nowrap}
+#hud.cat #watchCat b,#hud.cat #watchCat kbd{display:inline-flex}
+#hud.cat #watchCat kbd{height:21px;font-size:11px}
+@media(pointer:coarse),(max-width:650px){
+  #hud.cat #watchCat kbd{display:none}
+  #hud.cat .sideActions,#hud.cat .camControls{bottom:calc(var(--bottom) + 21px)}
+}
 #jump{display:none}
 .northEast{z-index:3}
 #context{display:flex;align-items:stretch;bottom:calc(var(--bottom) + 70px);left:50%;transform:translateX(-50%);box-shadow:0 5px 24px #14212540;border-radius:16px;max-width:88vw;overflow:hidden;transition:bottom .24s}
