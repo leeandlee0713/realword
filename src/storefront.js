@@ -5,6 +5,7 @@ import {shops} from './art.js'
 import {entrance,uniform} from './places.js'
 import {clamp,pointIn,random,TAU} from './space.js'
 import {cycle} from './gait.js'
+import {plazaFront,plazaShops} from './saintPaul.js'
 const white=0xffffff,chrome=0xc8c9c0,black=0x242b2a,cream=0xeae4d8
 const wood=0xa7774b
 const line=(m,f,x,y,z,w,h,c)=>m.wall(f,x,y,z,w,h,c,null,FX.metal)
@@ -128,7 +129,7 @@ export function upperFront(m,f,w,sign,detail){
 const awnings={빽다방:0x172f54,보영만두:0xb3262b,깡우동:0x9c3f38,YUM:0x2a66ad,해물포차:0xd98a2b,상록회관:0x1c9a58,배부장찌개:0xb5373b,
   샤브당:0x7fc241,쉼:0x8b9092,타코의정석:0x1c1c1e,무인치즈실내복:0xf0872b}
 // Shop fronts rebuilt piece by piece from the road view.
-const fronts=['hall','estate9','tavern','pharm']
+const fronts=['hall','estate9','tavern','pharm','plaza']
 
 // A recessed shop bay. Near corners we taper the returns so an adjoining
 // frontage on the next wall still fits into the actual building footprint.
@@ -138,7 +139,10 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
   const office=!!label&&id===7,board=label?.menu
   const galbi=label?.style==='galbi'
   const custom=fronts.includes(label?.style)?label.style:''
-  const frame=galbi?0x1b1f20:t===0||t===6?0x44312b:t===4?0x3d5348:t===2||t===3?0x59636b:black
+  // A shop of 세인트폴프라자 brings its own frame colour and carries nothing
+  // that was not seen on it: no stock posters, stickers, boards or flowers.
+  const plaza=custom==='plaza'?plazaShops[label.name]||{}:null
+  const frame=galbi?0x1b1f20:plaza?.trim??(t===0||t===6?0x44312b:t===4?0x3d5348:t===2||t===3?0x59636b:black)
   const wall=t===3||t===2?0xe3e9ec:t===1?0x514b3d:0xead9ba
   const rng=random(8113+id*413+Math.floor(f.x*13))
   const inside=(a,b)=>{const [u,,v]=f.point(a,0,b);return pointIn(u,v,polygon)}
@@ -221,7 +225,8 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
   m.box(f,0,.132,.114,w,.084,.186,frame)
   const post=(a,b=.099)=>{
     m.box(f,a,.106,.098,b,3.18,.174,frame)
-    line(m,f,a-.007,.157,.188,b*.55,3.059,shade(frame,1.6))
+    // Painted timber and dark steel take no bright bead.
+    line(m,f,a-.007,.157,.188,b*.55,3.059,shade(frame,plaza?1.14:1.6))
   }
   post(-span+.061,.173);post(span-.061,.173)
   post(x-.897);post(x+.897)
@@ -238,8 +243,8 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
         const solid=a>x&&(center-a)<width*.45
         m.wall(f,center,.19,.15,width/k,solid?2.36:.78,0x6b7650)
         if(solid&&j===0)m.oval(f,center,1.62,.16,.62,.62,.02,0xe9e2cf,14,4)
-      }else if(t===2||t===3||t===6){
-        m.wall(f,center,.762,.157,width/k,.102,t===2?0xf5d37a:tint)
+      }else if(plaza?plaza.stripe:t===2||t===3||t===6){
+        m.wall(f,center,.762,.157,width/k,.102,plaza?.stripe??(t===2?0xf5d37a:tint))
         m.wall(f,center,.878,.158,width/k,.042,0xf1ead9)
       }
     }
@@ -250,10 +255,12 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
   m.box(f,x,2.467,.313,.218,.104,.107,black)
   m.oval(f,x,2.5,.379,.056,.02,.024,0x87ecac,6,3,FX.light)
   // Stickers belong to the fixed side lights, outside the clear doorway.
-  m.wall(f,x-1.141,1.56,.147,.224,.16,white,'notice1',FX.brand)
-  if(!office)m.wall(f,x+1.153,1.26,.147,.278,.211,white,'hours'+t,FX.brand)
+  if(!plaza){
+    m.wall(f,x-1.141,1.56,.147,.224,.16,white,'notice1',FX.brand)
+    if(!office)m.wall(f,x+1.153,1.26,.147,.278,.211,white,'hours'+t,FX.brand)
+  }
   const far=(x>0?-1:1)*(span-.711)
-  if(id%3!==0&&(!label||id!==7))m.wall(f,far,1.129,.219,.407,.76,white,board?.key||'poster'+t,board?FX.local:FX.brand)
+  if(id%3!==0&&(!label||id!==7)&&!plaza)m.wall(f,far,1.129,.219,.407,.76,white,board?.key||'poster'+t,board?FX.local:FX.brand)
   // The top and side of the fascia are solid, and the face has a lit relief print.
   if(galbi){
     // A russet sign box stands proud of pale cladding panels on either side.
@@ -263,7 +270,8 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
     m.wall(f,0,3.905,.3415,w-.06,.018,0xa7aaa8)
     m.box(f,0,3.33,.345,plate+.14,1.184,.19,shade(tint,.58),shade(tint,.8))
     signBand(m,f,0,3.352,.442,plate,1.14,label.key)
-  }else if(custom)customFascia(m,f,w,x,label,custom)
+  }else if(plaza)plazaFront(m,glass,f,w,x,label,true)
+  else if(custom)customFascia(m,f,w,x,label,custom)
   else{
     m.box(f,0,3.286,.147,w-.023,1.272,.385,shade(tint,.61),chrome)
     if(label)signBand(m,f,0,3.317,.402,w-.114,1.201,label.key)
@@ -281,8 +289,10 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
     m.box(f,a,2.275,.179,.621,.33,.067,0xd6dadd)
     m.wall(f,a,2.287,.233,.597,.306,white,plate.key,FX.local)
   }
-  m.box(f,0,3.296,.384,w-.038,.039,.119,frame)
-  m.box(f,0,4.513,.384,w-.038,.039,.118,shade(frame,1.4))
+  if(!plaza){
+    m.box(f,0,3.296,.384,w-.038,.039,.119,frame)
+    m.box(f,0,4.513,.384,w-.038,.039,.118,shade(frame,1.4))
+  }
   if(t!==2&&t!==3&&id%3!==1&&!custom)for(let k=-1;k<=1;k++){
     const a=w*k*.3
     m.beam(f.point(a,4.489,.326),f.point(a,4.66,.848),.021,frame)
@@ -299,8 +309,9 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
     for(const dir of [-1,1])m.box(f,dir*(span-.164),.066,.154,.317,4.49,.454,0x1544a6)
     m.box(f,0,3.192,.433,w,.127,.769,0x1649b9)
     for(let k=0;k<9;k++)m.box(f,w*(k-4)/9,3.18,.676,.372,.025,.058,white)
-  }else if(custom==='estate9'||custom==='pharm'){
-    // No canopy: the sheets on the glass are the whole front.
+  }else if(custom==='estate9'||custom==='pharm'||plaza){
+    // No canopy: the sheets on the glass are the whole front, or the shop
+    // hangs its own.
   }else if(['awning','paris','sim','fruit','hall','tavern'].includes(label?.style)||[0,1,4,6].includes(t)&&id%5!==2&&!['sub','lobby'].includes(label?.style)){
     const aw=label?.style==='fruit'?0xab3331:label?.style==='paris'?0x13274f:label?.style==='sim'?tint:label?.style==='awning'||custom?(awnings[label.name]??0x1c4935):t===0?0x9e4230:t===1?0x263f39:t===6?0x5e3a2c:0x69765f
     const panels=custom==='tavern'?2*Math.round(w/.84):!label&&id%2===0&&t!==1?Math.max(10,Math.floor(w/.307)):6
@@ -372,14 +383,14 @@ export function recess(m,glass,f,w,id,polygon,first,last,label=null,plate=null){
     for(const dir of [0,Math.PI])m.wall(sign.move(0,0,dir),0,3.37,.115,.986,sh-.11,white,'v'+id,FX.sign)
     for(const y of [3.69,3+sh])m.box(sign,.519,y,0,.74,.063,.088,frame)
   }
-  if((id%2===1||t===0)&&(!label||id!==7&&label.style!=='optic')){
+  if((id%2===1||t===0)&&(!label||id!==7&&label.style!=='optic')&&!plaza){
     const loc=f.move((x>0?-1:1)*(span-.855),1.088,-.34)
     m.box(loc,0,.211,0,.551,.887,.092,frame)
     m.wall(loc,0,.241,.052,.492,.822,white,board?.key||'poster'+t,board?FX.local:FX.brand)
     for(const s of [-1,1])m.beam(loc.point(.219*s,.058,-.36),loc.point(.219*s,1.137,.009),.026,wood)
     m.box(loc,0,.082,.02,.614,.134,.248,0x423829)
   }
-  if(!galbi&&(t===4||rng()<.634)){
+  if(!galbi&&!plaza&&(t===4||rng()<.634)){
     const l=x>0?-1:1
     for(let j=0;j<(t===4?4:1);j++)bouquet(m,f,l*(span-.34-.386*j),.086,.465+(.056*j),id+j,.8+rng()*.33)
   }

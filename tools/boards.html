@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>간판 미리보기</title>
+<style>body{margin:0;background:#6d7072;color:#fff;font:12px system-ui}canvas{display:block}p{margin:4px 8px}</style>
+<canvas></canvas>
+<!-- node tools/preview.mjs, then:
+  ?b=이름,이름      boards as they hang, ?s=3 pixels to the unit
+  ?b=이름&raw=x0,y0,x1,y1   only the traced strokes of one board, in the
+                    coordinates of the view they were read from; &g=1 adds
+                    the ruled grid that the view was read against -->
+<script type="module">
+import {paintBoard} from '../src/boardArt.js'
+import {boardShape} from '../src/survey.js'
+const q=new URLSearchParams(location.search)
+const names=(q.get('b')||Object.keys(boardShape).join(',')).split(',').filter(n=>boardShape[n])
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
+if(q.get('raw')){
+  const [x0,y0,x1,y1]=q.get('raw').split(',').map(Number),k=+q.get('k')||1.75
+  canvas.width=(x1-x0)*k;canvas.height=(y1-y0)*k
+  ctx.fillStyle=q.get('bg')||'#9a9c9b';ctx.fillRect(0,0,canvas.width,canvas.height)
+  ctx.scale(k,k);ctx.translate(-x0,-y0)
+  for(const name of names)paintBoard(ctx,name,{raw:true})
+  if(q.get('g')){
+    const line=1/k
+    for(let x=Math.ceil(x0/10)*10;x<x1;x+=10){ctx.fillStyle=x%100?x%50?'#ff2bd650':'#19e6ffb0':'#fff200';ctx.fillRect(x,y0,line,y1-y0)}
+    for(let y=Math.ceil(y0/10)*10;y<y1;y+=10){ctx.fillStyle=y%100?y%50?'#ff2bd650':'#19e6ffb0':'#fff200';ctx.fillRect(x0,y,x1-x0,line)}
+  }
+}else{
+  const s=+q.get('s')||3,gap=10
+  canvas.width=Math.max(...names.map(n=>boardShape[n][0]))*s+2*gap
+  canvas.height=names.reduce((a,n)=>a+boardShape[n][1]*s+gap,gap)
+  ctx.fillStyle='#6d7072';ctx.fillRect(0,0,canvas.width,canvas.height)
+  let y=gap
+  for(const name of names){
+    const [w,h]=boardShape[name]
+    ctx.save();ctx.translate(gap,y);ctx.scale(s,s)
+    ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip()
+    paintBoard(ctx,name)
+    ctx.restore()
+    y+=h*s+gap
+  }
+}
+</script>
+</html>

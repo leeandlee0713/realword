@@ -187,9 +187,13 @@ const locations=[
   ['금곡로197번길 18-82',1,[['요거트월드',17],['아이스가챠',2],['제릿',13],['아주리센 테라스파크',-1],['네일라벨',-1]],[],'towers'],
   ['금곡로197번길 23',4,[['스카이시티',-1]],[[2,'수 풀']],'garage'],
   ['금곡로197번길 28',3,[['달리는커피',1],['천해수산',6],['에이스카운티부동산',-1],['그냥포차',22]],[],'towers'],
-  // South face from the west: 갈비꽃, the stair hall, an unlet unit and the
-  // car park ramp. The park side is listed from the east.
-  ['금곡로197번길 78',0,[['갈비꽃',14,'ece3cf','2b2422',10],['세인트폴프라자',-1,'4a4744','f3eee2',3.5],['',0,'','',8.3,'','','vacant'],['',0,'','',5.5,'','','drive']],[[2,'하비맥주'],[2,'롤링파스타'],[3,'사계진미']],'ribbon',2,[['',0,'','',7,'','','vacant'],['카페더온',9,'f3e7b5','3b3a33',5.5,'','cafe theonn'],['',0,'','',13.5,'','','vacant']]],
+  // 세인트폴프라자, walked all the way round on the road view of September
+  // 2026. Its outline has six walls, numbered from the south one; the other
+  // four are listed after this table. Widths are metres measured on the
+  // views. South wall from the west: the windows of 갈비꽃 (its door is on the
+  // cut corner), the stair hall, an unlet unit and the car park ramp. The
+  // park side is listed from the east. The signs upstairs follow this table.
+  ['금곡로197번길 78',0,[['',0,'','',7.02,'','','oriel'],['세인트폴프라자',-1,'b9b5ab','2a2d30',3.02,'','세인트폴프라자','plaza'],['',0,'','',6.94,'','','letting'],['',0,'','',4.87,'','','ramp']],[],'plaza',2,[['',0,'','',6.3,'','','shut'],['카페더온',9,'f1e7b0','3b3a33',3.9,'','cafe theonn','plaza'],['',0,'','',4.65,'','','rear'],['',0,'','',7.24,'','','unlet']]],
   ['금곡로196번길 15',2,[['열두달달',17],['헬로블룸',4],['커피브라더',9],['노가리앤비어',14],['유어미에스테틱',-1]],[],'towers'],
   ['금곡로196번길 35',0,[['미스트짐',-1],['참조은약국',3],['호매실 더리브 스타일',-1],['모크몽',13]],[[2,'바디키 필라테스']],'towers'],
   ['금곡로196번길 61',0,[['메가MGC커피',9,'ffce2c','2a211c'],['안경을부탁해',5],['팡드슈',0],['본도시락',6]],[[2,'하얀모자 명인뷔페'],[3,'메카코딩학원']]],
@@ -225,8 +229,32 @@ for(const [address,main,list,signs=[],form='ribbon',back,more] of locations){
     return [floor,offset,count===1?Math.min(75,17+title.length*4):37,title,bg,ink]
   })
   boulevard[address]={main,sides,bands,form}
-  // Registered at this address but not on either surveyed face.
-  if(address==='금곡로197번길 78')sides[3]=[['김바비네',20]]
+  // The other walls of 세인트폴프라자: the blank east side over the way in to
+  // the parking, the cut north-west corner with its side door between two
+  // letting banners, the west wall from the north (김바비네, KUDOS, 카페진 and
+  // the windows of 갈비꽃) and the cut south-west corner with the door of
+  // 갈비꽃. 'boards' are what the building carries besides its tenants' names.
+  if(address==='금곡로197번길 78'){
+    sides[1]=[['',0,'','',29.3,'','','east']]
+    sides[3]=[['',0,'','',5.4,'','','corner']]
+    sides[4]=[['김바비네',6,'f4d21f','fbfaf3',6,'','김바비네','plaza'],['KUDOS',8,'d9cbb6','2f2925',3.28,'','KUDOS','plaza'],
+      ['카페진',17,'e6e9ec','2a2c31',4.06,'','Cafe Jin','plaza'],['',0,'','',8.04,'','','orielW']]
+    sides[5]=[['갈비꽃',21,'ebe7dc','1e1c1b',5.7,'','갈비꽃','plaza']]
+    boulevard[address].boards=['갈비꽃 호매실점','갈비꽃 가맹점','수제갈비전문점','하비맥주 남쪽','하비맥주 서쪽','밥도 먹는 술집','한남동 목판',
+      '김밥분식 현수막','김밥분식 연중무휴','김밥 돌출','세인트폴 분양','KUDOS 차양','KUDOS 창','카페진 차양','카페진 입간판','대박 필름',
+      '상가문의 빨강','임대문의 빨강','상가문의 파랑','하비맥주 배너','미상 6층 간판','미상 옥상 간판']
+    // The tenants signed on the floors above, on the wall each sign hangs on
+    // and where along it: the beer hall's band crosses the cut south-west
+    // corner, 한남동, 그집 is on the west wall, the PC room on the south and the
+    // postnatal clinic's letters high on the corner. 롤링파스타 and 사계진미 of
+    // the register were not seen in September 2026 and are left off.
+    bands.push(
+      [2,2,96,'하비맥주','e9ae2f','3f4450','',.373,5],
+      [2,35,31,'한남동 그집','d9dde0','15161a','',.373,4],
+      [2,62,23,'대박 PC','2b3034','ffd51f','',.373,0],
+      [4,10,80,'더온 산후조리원','b9b5ab','ffffff','',.373,5],
+    )
+  }
   // Letters on the dark cladding over 상록회관 and the hair salon signed on
   // the pier; 코드뮤직 is from the register and was not seen.
   if(address==='금곡로197번길 18-37')bands.push(

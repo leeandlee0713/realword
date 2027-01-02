@@ -135,7 +135,7 @@ INFILL=[
     ('금곡로197번길 18-23',268.3,-11.6,42.6,26.1),
     ('금곡로197번길 18-24',275.5,34.8,32.6,28.1),
     ('금곡로197번길 18-39',361,-12.5,22.8,28.4),
-    ('금곡로197번길 78',430.4,-12.5,26.5,26.7),
+    ('금곡로197번길 78',430.4,-13.0,25.9,29.25),
     ('금곡로212번길 13',334.8,179.4,23,22.2),
     ('금곡로196번길 67',388.9,179.4,22.1,22.2),
     ('금곡로212번길 25',328.3,237,24.2,35.1),
@@ -153,6 +153,13 @@ for number,u,v in [('53-8',317,-91),('59-5',316,-77),('59-6',343,-75),
                    ('59-31',389,-97),('59-33',391,-84),('59-36',363,-70),
                    ('59-37',391,-70),('61',344,-57),('65',359,-55),('73-3',390,-56)]:
     INFILL.append(('금곡로197번길 '+number,u,v,11.45,10 if number=='59-14' else 12.25,'','house'))
+# Outlines measured on the map and the aerial photograph of January 2027,
+# in the same axes, where a rectangle is too far from the building.
+# 세인트폴프라자 is 25.9 m by 29.25 m and both its west corners are cut off;
+# the six walls are numbered from the south one in frontages.js.
+OUTLINES={
+    '금곡로197번길 78':[(421.5,1.625),(443.35,1.625),(443.35,-27.625),(421.25,-27.625),(417.45,-23.825),(417.45,-2.425)],
+}
 def grid(u,v):
     a=math.radians(-23)
     return (u*math.cos(a)-v*math.sin(a),v*math.cos(a)+u*math.sin(a))
@@ -298,7 +305,7 @@ def combine(items,keys,titles,register,shop_file,over_file,asphalt,zone,water,pi
         label=data[0] if data else ''
         kind=data[1] if len(data)>1 else 'shop'
         chamfer=data[2] if len(data)>2 else 0
-        g=block(u,v,w,d,chamfer)
+        g=Polygon([grid(*p) for p in OUTLINES[key]]) if key in OUTLINES else block(u,v,w,d,chamfer)
         if key not in rows:raise ValueError(key)
         if g.intersects(forbidden) or any(g.distance(q)<.44 for q,*_ in result):
             print('Check footprint',key, 'road',round(g.distance(asphalt),1),'neighbors',

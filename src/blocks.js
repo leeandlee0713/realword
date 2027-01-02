@@ -5,6 +5,7 @@ import {recess,signBand,upperFront} from './storefront.js'
 import {gapFront} from './frontGaps.js'
 import {shops} from './art.js'
 import {heightOf} from './directory.js'
+import {PLAZA,plazaFront,plazaGaps,plazaRoof,plazaUpper} from './saintPaul.js'
 
 const white=0xffffff,ivory=0xe8e8de,dark=0x252c30,black=0x202527
 const frame=0x44525b
@@ -475,9 +476,12 @@ export function addressBlock(m,glass,row,index,plan,detail,street){
   const reserve=form==='gangnam'?.409:form==='sejong'?3.61:form==='palace'?4.23:form==='hotel'?2.33:levels>=7?2.09:levels>3?1.18:.114
   const top=Math.max(4.642,roof-reserve)
   const step=form==='sejong'?3.438:form==='palace'?4.98:(top-4.6)/Math.max(1,levels-1)
-  m.poly(p,top,0x808b86)
+  // 세인트폴프라자 is built wall by wall from its own survey (saintPaul.js).
+  const plaza=form==='plaza'
+  if(plaza)plazaRoof(m,p,plan.faces,detail)
+  else m.poly(p,top,0x808b86)
   const [cx,cz]=p.reduce(([a,b],[x,z])=>[a+x/p.length,b+z/p.length],[0,0])
-  if(reserve>1){
+  if(reserve>1&&!plaza){
     const f=plan.faces[main].f
     const loc=new Frame(cx,cz,f.u,f.v)
     m.box(loc,0,top,0,Math.min(11.1,plan.faces[main].w*.423),reserve,6.418,0x989a98,0xbabbb4,false)
@@ -501,7 +505,8 @@ export function addressBlock(m,glass,row,index,plan,detail,street){
         done()
       }else{
         m.wall(loc,0,.038,.02,span,3.312,white,'shop'+shops[id][4],FX.store,Math.max(1,Math.round(span/7)),1)
-        if(sign.style==='galbi'){
+        if(sign.style==='plaza')plazaFront(m,glass,loc,span,0,sign,false)
+        else if(sign.style==='galbi'){
           m.wall(loc,0,3.324,.28,span,1.265,0xe5e3dd)
           signBand(m,loc,0,3.36,.3,Math.min(span*.5,7.2),1.14,sign.key)
         }else signBand(m,loc,0,3.324,.284,span,1.265,sign.key)
@@ -509,9 +514,16 @@ export function addressBlock(m,glass,row,index,plan,detail,street){
     }
     for(const gap of gaps||[]){
       const loc=f.move(gap.x,0)
-      const done=detail&&beginBay(m,loc,gap.w,0,gap.planter?7.5:4.7,gap.planter?5.2:gap.kind==='booth'?3.4:1.2)
+      const [high,reach]=plazaGaps[gap.kind]||[gap.planter?7.5:4.7,gap.planter?5.2:gap.kind==='booth'?3.4:1.2]
+      const done=detail&&beginBay(m,loc,gap.w,0,high,reach)
       gapFront(m,glass,loc,gap.w,gap,detail,street)
       if(done)done()
+    }
+    if(plaza){
+      const done=detail&&beginBay(m,f,w,PLAZA.base-.1,PLAZA.top+.5,1.5)
+      plazaUpper(m,f,w,k,detail)
+      if(done)done()
+      continue
     }
     if(w<.72){m.wall(f,0,4.48,0,w,top-4.48,0xbebdb6);continue}
     const done=detail&&beginBay(m,f,w,4.426,form==='lg'?roof+5:roof,2.77)

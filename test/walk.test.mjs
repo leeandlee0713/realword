@@ -1415,8 +1415,20 @@ test('the lanes behind 금곡로 keep the shop order and car park entries seen o
   // Left to right from the street. A gap takes its place in the same run.
   const run=face=>[...face.bays.map(b=>[b.x,b.sign.name]),...face.gaps.map(g=>[g.x,'('+g.kind+')'])].sort((a,b)=>a[0]-b[0]).map(r=>r[1])
   const paul=at('78'),happy=at('18-23'),avenue=at('18-24')
-  assert.deepEqual(run(paul.plan.faces[0]),['갈비꽃','세인트폴프라자','(vacant)','(drive)'])
-  assert.deepEqual(run(paul.plan.faces[2]),['(vacant)','카페더온','(vacant)'])
+  // 세인트폴프라자 has six walls: south, east, north, the cut north-west
+  // corner, west and the cut south-west corner where 갈비꽃 has its door.
+  assert.deepEqual(paul.plan.faces.map(run),[
+    ['(oriel)','세인트폴프라자','(letting)','(ramp)'],
+    ['(east)'],
+    ['(shut)','카페더온','(rear)','(unlet)'],
+    ['(corner)'],
+    ['김바비네','KUDOS','카페진','(orielW)'],
+    ['갈비꽃']])
+  // The signs upstairs hang on the wall they were seen on.
+  assert.deepEqual(paul.plan.bands.map(b=>[b.sign.name,b.floor,b.face]),
+    [['하비맥주',2,5],['한남동 그집',2,4],['대박 PC',2,0],['더온 산후조리원',4,5]])
+  assert.equal(paul.plan.form,'plaza')
+  assert.ok(paul.plan.hung.length>=20&&paul.plan.hung.every(p=>p.hd))
   assert.deepEqual(names(happy.plan.faces[0]).slice(-3),['보영만두','해피라움블루','깡우동'])
   assert.deepEqual(run(avenue.plan.faces[2]),['해물포차','호매실 애비뉴 8번가','YUM','세븐일레븐','(drive)'])
   for(const {index,plan} of [paul,happy,avenue]){
@@ -1437,6 +1449,40 @@ test('the lanes behind 금곡로 keep the shop order and car park entries seen o
   // Every shop the register lists at these addresses can still be entered.
   for(const name of ['김바비네','홍천맛소','동네포차주민','숯불집','호매실스포마트','명품수제어묵고로케','쏘삼208'])
     assert.ok(doors.some(d=>d.name===name),name)
+  // Cars drive in under the east side of 세인트폴프라자, and a walker can
+  // follow them: in by the south wall, past the corner pier and the column,
+  // as far as the wall that closes the drive. What stands in it, the yard
+  // of the cabinets and the rest of the ground floor stay shut.
+  {
+    const {DRIVE,PILOTI,plazaYard}=await import('../src/plazaDrive.js')
+    const {shopFixtures}=await import('../src/shopFixtures.js')
+    const east=paul.plan.faces[1],a0=-east.w/2,mid=DRIVE.deep-DRIVE.wide/2
+    const at=(s,d)=>{const [x,,z]=east.f.point(a0+s,0,-d);return [x,z]}
+    const fitted=new Barriers(map)
+    shopFixtures(fitted,map)
+    for(const s of [-1.5,0,1,5,10,15,PILOTI.end-.6])assert.ok(!fitted.check(...at(s,mid),.36),'drive at '+s)
+    assert.ok(fitted.check(...at(PILOTI.end+.5,mid),.36))
+    assert.ok(fitted.check(...at(5,DRIVE.deep+.5),.36))
+    assert.ok(fitted.check(...at(.2,DRIVE.deep+.2),.1))
+    assert.ok(fitted.check(...at(PILOTI.south/2,.2),.1))
+    assert.ok(fitted.check(...at((PILOTI.column[0]+PILOTI.column[1])/2,.2),.1))
+    assert.ok(fitted.check(...at((plazaYard.from+plazaYard.to)/2,-plazaYard.out/2),.1))
+    assert.ok(fitted.check(...at(15,-.1),.1))
+    // The open side: between the yard and the column, and from there out
+    // to the lot, whose fences and heaps stop a walker in turn.
+    assert.ok(!fitted.check(...at((plazaYard.to+PILOTI.column[0])/2,-1),.3))
+    assert.ok(!fitted.check(...at(15,-1.5),.36))
+    const {vacantLots}=await import('../src/ground.js')
+    for(const lot of vacantLots){
+      for(const [[x,z],[a,b]] of lot.fences)assert.ok(fitted.check((x+a)/2,(z+b)/2,.1)&&!barriers.check((x+a)/2,(z+b)/2,.1))
+      for(const [x,z] of lot.heaps)assert.ok(fitted.check(x,z,.1)&&!barriers.check(x,z,.1))
+    }
+    // The way in is as wide as it is drawn: the jambs of the south wall
+    // stand where the drive's walls do.
+    const ramp=paul.plan.faces[0].gaps.find(g=>g.kind==='ramp')
+    assert.ok(ramp.w>DRIVE.deep&&ramp.w-DRIVE.deep<.6)
+    assert.ok(Math.abs(ramp.x+ramp.w/2-paul.plan.faces[0].w/2)<1e-6)
+  }
 })
 
 test('surveyed boards keep their own shape on a fine page and 18-37 follows the road view',async()=>{

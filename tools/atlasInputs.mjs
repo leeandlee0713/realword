@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto'
 export const files=['surfaces','stores','signs','boards']
 export async function signature(){
   const hash=createHash('sha256')
-  const paths=['src/art.js','src/retailArt.js','src/localArt.js','src/survey.js','src/directory.js','src/frontages.js',
+  const paths=['src/art.js','src/retailArt.js','src/localArt.js','src/boardArt.js','src/trace.js','src/lettering.js','src/survey.js','src/directory.js','src/frontages.js',
     'src/westEnd.js','src/specialties.js','src/places.js','data/geumgok.json',
     ...['materials','interiors','street','cafes','flowers','goods','shelves','roster'].map(s=>'data/'+s+'.webp')]
   for(const path of paths){

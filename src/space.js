@@ -1,3 +1,4 @@
+import {plazaStanding} from './plazaDrive.js'
 // World coordinates are in metres. Heading is measured clockwise from north.
 export const TAU=Math.PI*2, rad=Math.PI/180, clamp=(n,a,b)=>Math.max(a,Math.min(n,b))
 export const wrap=(n,m=TAU)=>((n%m)+m)%m
@@ -57,6 +58,9 @@ export class Barriers{
         const [a,b]=p,n=Math.hypot(b[0]-a[0],b[1]-a[1])
         const dx=(b[1]-a[1])/n,dz=(a[0]-b[0])/n
         this.polygon(p.map(([x,z],i)=>i>1?[x,z]:[x+dx*4.91,z+dz*4.91]))
+      }else if(address==='금곡로197번길 78'){
+        // Cars drive in under the east side of 세인트폴프라자.
+        for(const [outline,h] of plazaStanding(p))this.polygon(outline,h)
       }else this.polygon(p)
     }
     for(const p of map.banks)this.polygon(p,0)

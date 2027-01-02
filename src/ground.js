@@ -9,6 +9,53 @@ import {MeshData,FX,Frame,origin} from './mesh.js'
 import {Track} from './space.js'
 import {waterLevel} from './water.js'
 const white=0xffffff, steel=0x65747d
+// Pavements seen in the road view to be small red-brown bricks with a yellow
+// guide line along them: rings [x,z,radius] round the blocks whose streets
+// were looked at. Elsewhere the pavement keeps the pale slabs of the map.
+export const brickRings=[[392,-180,52]]
+// Ground the map data does not know. East of 세인트폴프라자 lies a vacant lot:
+// bare soil and weeds and sheeted heaps behind a green mesh fence along both
+// streets. Its outline runs from the back of one pavement to the back of the
+// other between the two buildings; weeds and heaps [x,z,long,wide,high,turn,
+// colour] are placed by eye from two road views of September 2026.
+export const vacantLots=[{
+  outline:[[409.8,-169.2],[439.5,-182.3],[428.4,-207.6],[426,-213.2],[396.5,-200.5],[397.3,-198.7],[408.7,-171.7]],
+  weeds:[[[412,-176],[420,-179],[418,-186],[411,-183]],[[404,-196],[414,-200],[412,-205],[401,-201]],[[426,-190],[432,-193],[428,-203],[423,-199]]],
+  fences:[[[411.4,-169.9],[439.3,-182.2]],[[397.4,-200.9],[425.8,-213.1]]],
+  heaps:[[419,-196,7,4.2,.9,.4,0x232527],[428.5,-184.5,5,2.6,.28,-.4,0x6f7c86],[412.5,-191,3.2,2.2,.5,.2,0x2b2d30]],
+}]
+// A road's line cut where it enters and leaves the rings of brick pavement:
+// the pieces in order, each with whether it lies inside one. The cuts fall
+// within straight stretches, so the pieces meet square.
+export function pavement(p,rings=brickRings){
+  const inside=([x,z])=>rings.some(([a,b,r])=>Math.hypot(x-a,z-b)<r)
+  const out=[]
+  let piece=[p[0]],brick=inside(p[0])
+  for(let i=1;i<p.length;i++){
+    const [x,z]=p[i-1],[a,b]=p[i],n=Math.max(1,Math.ceil(Math.hypot(a-x,b-z)/2))
+    for(let k=1;k<=n;k++){
+      const now=inside([x+(a-x)*k/n,z+(b-z)*k/n])
+      if(now!==brick){
+        const t=(k-.5)/n,cut=[x+(a-x)*t,z+(b-z)*t]
+        piece.push(cut)
+        out.push([piece,brick])
+        piece=[cut]
+        brick=now
+      }
+    }
+    piece.push(p[i])
+  }
+  out.push([piece,brick])
+  return out.filter(([q])=>q.length>1)
+}
+// A green mesh fence from a to b: posts, two rails and wires.
+function meshFence(m,[a,b],h=1.5,green=0x2f8f57){
+  const len=Math.hypot(b[0]-a[0],b[1]-a[1]),f=new Frame((a[0]+b[0])/2,(a[1]+b[1])/2,(b[0]-a[0])/len,(b[1]-a[1])/len)
+  const n=Math.max(1,Math.round(len/2))
+  for(let i=0;i<=n;i++)m.beam(f.point(-len/2+len*i/n,.02,0),f.point(-len/2+len*i/n,h+.08,0),.03,green)
+  for(const y of [.12,h])m.box(f,0,y,0,len,.03,.03,green)
+  for(let j=1;j<8;j++)m.box(f,0,.12+j*(h-.12)/8,0,len,.01,.01,0x3d9a63)
+}
 export function ground(world,map){
   const m=new MeshData(),decor=new MeshData()
   m.floor(origin,0,-.016,0,5900,5900,0xe0dbba,'lawn',FX.ground,710,710)
@@ -21,6 +68,13 @@ export function ground(world,map){
       m.poly(apron,.012,0xeceaea,'pave',FX.paving,6)
       m.ribbon([...p,p[0]],0,pad*1.75,.013,0xeceaea,'pave',FX.paving,6)
     }
+  }
+  // Vacant lots lie over the paving laid round the buildings beside them.
+  for(const lot of vacantLots){
+    m.poly(lot.outline,.02,0x8b8d86,'sand',FX.ground,4)
+    for(const p of lot.weeds)m.poly(p,.024,0x8b9670,'lawn',FX.ground,4)
+    for(const [x,z,long,wide,high,turn,col] of lot.heaps)decor.oval(new Frame(x,z,Math.cos(turn),Math.sin(turn)),0,0,0,long,high*2,wide,col,9,4)
+    for(const line of lot.fences)meshFence(decor,line)
   }
   for(const p of map.green)m.poly(p,.016,0xe6f0ca,'lawn',FX.ground,5)
   for(const p of map.pitches){
@@ -52,7 +106,10 @@ export function ground(world,map){
   const arena=map.buildings.find(row=>row[1]==='arena')
   if(arena)plazaFloor(m,arena[0])
   for(const [n,w,s,p] of map.roads){
-    m.ribbon(p,0,w+2*s,.05,0xf9fafa,'pave',FX.paving,5.6)
+    for(const [q,brick] of pavement(p)){
+      m.ribbon(q,0,w+2*s,.05,brick?0xc9917c:0xf9fafa,'pave',FX.paving,brick?1.7:5.6)
+      if(brick)for(const side of [-1,1])m.ribbon(q,side*(w+s)/2,.3,.064,white,'tactile',FX.tactile,.3,true)
+    }
     m.ribbon(p,0,w,.072,0xd0d0d7,'asphalt',FX.road,7)
   }
   for(const [w,p] of map.marks){

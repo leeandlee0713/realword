@@ -2,7 +2,7 @@ import {counters,specialty} from './specialties.js'
 import {boulevard} from './frontages.js'
 import {podia} from './westEnd.js'
 import {shops} from './art.js'
-import {edges,boards} from './mesh.js'
+import {edges,boards,named} from './mesh.js'
 import {boardShape,attached,boardStyles} from './survey.js'
 
 const cache=new WeakMap()
@@ -22,7 +22,7 @@ export function directory(map){
       panels.set(id,v)
       // A board redrawn from the road view is kept on the fine page.
       const shape=boardStyles.includes(style)&&boardShape[name]
-      if(shape){v.hd=shape;boards.set(v.key,shape[0]/shape[1])}
+      if(shape){v.hd=shape;boards.set(v.key,shape[0]/shape[1]);named.set(name,v.key)}
     }else v.size=Math.max(size,v.size)
     return v
   }
@@ -67,6 +67,9 @@ export function directory(map){
       floor,left:left*.01,width:width*.01,scale,face,rise,
       sign:panel(name,bg,ink,second,name,scale>.5&&info.advertised!==false?'poster':'strip',info.form==='happy'||info.form==='palace'?2:1)
     }))
+    // Boards a surveyed building hangs by itself: banners, notices, letters
+    // on the wall. They are not tenants, so the finder does not list them.
+    const hung=(info?.boards||[]).map(board=>panel(board,'f4f6f8','1c1d1f'))
     const identity=label&&label!==address&&!/^\d+$/.test(label)?
       panel(label,type==='apt'?'e4e2dc':'38424a',type==='apt'?'344b60':'fffaea','',''+label,type==='apt'?'estate':'title',type==='apt'?1:0):null
     const plate=address?panel(address,'134687','ffffff',address.split(' ')[0],address.split(' ')[1],'address',-1):null
@@ -97,7 +100,7 @@ export function directory(map){
       badge:panel('강남','000000','ffffff','','강  남','cut',1),
       name:panel('GANGNAM','000000','ffffff','','GANGNAM','cut',2)
     }:null
-    return {faces,entrances,info,main,form:info?.form,bands,identity,plate,longest,civic,star,gangnam,schoolTitle,schoolBadge}
+    return {faces,entrances,info,main,form:info?.form,bands,hung,identity,plate,longest,civic,star,gangnam,schoolTitle,schoolBadge}
   })
   const street={}
   function add(key,...data){street[key]=panel(...data)}

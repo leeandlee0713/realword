@@ -1,6 +1,7 @@
 import {FX,shade,boards} from './mesh.js'
 import {random} from './space.js'
 import {signBand} from './storefront.js'
+import {plazaGap,plazaGaps} from './saintPaul.js'
 
 const white=0xffffff,ink=0x1d2123
 // Raised timber bed that stands clear of the wall and leaves a path to the
@@ -10,7 +11,8 @@ export const bedLength=w=>Math.max(0,w-BED.path*2)
 
 // Frontage between surveyed shops that has nothing to enter.
 export function gapFront(m,glass,f,w,gap,detail,street){
-  if(gap.kind==='drive')drive(m,f,w,detail,street,gap.sign)
+  if(plazaGaps[gap.kind])plazaGap(m,glass,f,w,gap,detail)
+  else if(gap.kind==='drive')drive(m,f,w,detail,street,gap.sign)
   else if(gap.kind==='terra')terra(m,glass,f,w,detail)
   else if(gap.kind==='booth'){vacant(m,glass,f,w,detail,true);booth(m,f,gap.sign)}
   else if(gap.kind==='blinds'){vacant(m,glass,f,w,detail,true);blinds(m,f,w,gap.sign)}

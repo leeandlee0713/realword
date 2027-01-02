@@ -212,7 +212,15 @@ vec4 getTex(){
   if(vRect.z!=0.&&(fx<41.||fx>57.)&&fx!=34.&&fx!=35.){
     vec2 coord=vRect.xy+fract(vUV)*vRect.zw;
     if(fx==40.||fx==63.)result=textureGrad(localSigns,coord,dx*vRect.zw,dy*vRect.zw);
-    else if(fx==64.)result=textureGrad(surveyBoards,coord,dx*vRect.zw,dy*vRect.zw);
+    else if(fx>63.&&fx<67.){
+      result=textureGrad(surveyBoards,coord,dx*vRect.zw,dy*vRect.zw);
+      // Letters drawn bright on black keep only themselves: what is black
+      // on the page is cut away, and the wall behind shows between them.
+      if(fx==66.){
+        float cut=max(result.r,max(result.g,result.b));
+        result=vec4(result.rgb/max(cut,.004),cut);
+      }
+    }
     else if(fx>15.&&fx<28.)result=textureGrad(retail,coord,dx*vRect.zw,dy*vRect.zw);
     else result=textureGrad(atlas,coord,dx*vRect.zw,dy*vRect.zw);
   }
@@ -775,7 +783,7 @@ ${bulbColour}
     if(fx==16.)lit*=mix(vec3(1.),vec3(.69,.612,.518),dusk);
     if(fx==17.||fx==40.||fx==63.||fx==64.)lit*=mix(vec3(1.),vec3(.743,.67,.633),dusk);
     if(fx==20.||fx==21.||fx==23.)lit*=1.-.34*dusk;
-    if(fx==0.||fx==15.||fx==25.||fx==27.)lit*=1.-.102*dusk;
+    if(fx==0.||fx==15.||fx==25.||fx==27.||fx==65.||fx==66.)lit*=1.-.102*dusk;
     if(fx==3.||fx==61.)lit*=mix(vec3(1.),vec3(.58,.676,.787),dusk);
     float vibrance=dot(lit,vec3(.2126,.7152,.0722));
     lit=mix(lit,vec3(vibrance),.089*dusk+.137*(1.-night));
